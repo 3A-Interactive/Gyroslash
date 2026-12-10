@@ -1,0 +1,17 @@
+{
+    "name": "EnemyDefense.Sandbox",
+    "rootNamespace": "EnemyDefense.Sandbox",
+    "references": [
+        "EnemyDefense.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
