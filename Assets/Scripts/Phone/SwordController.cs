@@ -1,0 +1,129 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Gyroslash.Phone
+{
+    /// <summary>
+    /// Telefonun yönelimini kılıca 1:1 uygular. Bu scripti kılıcın PİVOT objesine koy
+    /// (el gibi düşün: kameranın child'ı, ekranın sağ altında). Kılıç modeli pivot'un child'ı olur
+    /// ve bıçağı pivot'un +Z yönüne uzanır.
+    ///
+    /// Zincir:  final = yawFix * telefonUnity * mountOffset
+    ///   telefonUnity : Android quaternion'unun Unity'ye çevrilmiş hali
+    ///   yawFix       : kalibrasyonda bulunan "ileri neresi" düzeltmesi (sadece Y ekseninde)
+    ///   mountOffset  : telefonun eksenleri ile kılıç modelinin eksenleri arasındaki sabit fark
+    /// </summary>
+    public class SwordController : MonoBehaviour
+    {
+        [Header("Bağlantılar")]
+        public PhoneReceiver receiver;
+
+        [Tooltip("Kılıç kimin yönüne göre dönsün? Boşsa dünya. Genelde kamera (oyuncu düşmana bakar).")]
+        public Transform reference;
+
+        [Header("Ayarlar")]
+        [Tooltip("Telefon eksenleri ile kılıç modeli arasındaki sabit açı farkı. Kılıç yanlış eksende duruyorsa buradan çevir.")]
+        public Vector3 mountOffsetEuler = Vector3.zero;
+
+        [Tooltip("0 = yumuşatma yok (en düşük gecikme). Titreme olursa 0.2-0.5 dene; her yumuşatma gecikme ekler.")]
+        [Range(0f, 0.95f)]
+        public float smoothing = 0f;
+
+        [Tooltip("PC'de yeniden ortalama tuşu.")]
+        public Key recenterKey = Key.R;
+
+        [Tooltip("İlk örnek gelince otomatik kalibre et.")]
+        public bool autoRecenterOnFirstSample = true;
+
+        /// <summary>Kılıcın dünyadaki yönelimi (pivot'un rotation'ı).</summary>
+        public Quaternion SwordRotation { get; private set; } = Quaternion.identity;
+
+        /// <summary>Bıçağın baktığı yön, dünya koordinatlarında. AttackDetector kullanacak.</summary>
+        public Vector3 BladeDirection => SwordRotation * Vector3.forward;
+
+        /// <summary>Kılıcın açısal hızı, dünya koordinatlarında, rad/s. AttackDetector kullanacak.</summary>
+        public Vector3 AngularVelocity { get; private set; }
+
+        private Quaternion _yawFix = Quaternion.identity;
+        private bool _calibrated;
+        private Quaternion _lastPhoneUnity = Quaternion.identity;
+
+        private void OnEnable()
+        {
+            if (receiver != null)
+                receiver.RecenterRequested += Recenter;
+        }
+
+        private void OnDisable()
+        {
+            if (receiver != null)
+                receiver.RecenterRequested -= Recenter;
+        }
+
+        private void Update()
+        {
+            if (Keyboard.current != null && Keyboard.current[recenterKey].wasPressedThisFrame)
+                Recenter();
+
+            if (receiver == null || !receiver.HasSample)
+                return;
+
+            var s = receiver.LatestSample;
+            var phoneUnity = PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw);
+            _lastPhoneUnity = phoneUnity;
+
+            if (!_calibrated && autoRecenterOnFirstSample)
+                Recenter();
+
+            var phoneWorld = _yawFix * phoneUnity;              // telefonun düzeltilmiş yönelimi
+            var target = phoneWorld * Quaternion.Euler(mountOffsetEuler);
+
+            // Açısal hız: telefon-yerel → dünya. (mountOffset açısal hızı değiştirmez, aynı cisim.)
+            var omegaLocal = PhoneOrientation.GyroToUnityLocal(s.Gx, s.Gy, s.Gz);
+            var omegaWorld = phoneWorld * omegaLocal;
+
+            if (reference != null)
+            {
+                target = reference.rotation * target;
+                omegaWorld = reference.rotation * omegaWorld;
+            }
+
+            SwordRotation = smoothing <= 0f
+                ? target
+                : Quaternion.Slerp(SwordRotation, target, 1f - smoothing);
+            AngularVelocity = omegaWorld;
+
+            transform.rotation = SwordRotation;
+        }
+
+        /// <summary>
+        /// Yeniden ortala: telefonun şu an baktığı yatay yönü "ileri" kabul et.
+        ///
+        /// GAME_ROTATION_VECTOR yerçekimini bilir, yani eğim (pitch) ve yatış (roll) zaten doğru.
+        /// Bilmediği tek şey yaw, yani "ileri neresi". O yüzden SADECE yaw'ı sıfırlarız.
+        /// Tüm quaternion'u sıfırlasaydık, oyuncu telefonu eğik tutarken kalibre edince kılıç hep eğik kalırdı.
+        /// </summary>
+        public void Recenter()
+        {
+            if (receiver == null || !receiver.HasSample)
+                return;
+
+            var bladeForward = _lastPhoneUnity * Vector3.forward;   // telefonun üst kenarı
+            var flat = new Vector3(bladeForward.x, 0f, bladeForward.z);
+
+            // Telefon dümdüz yukarı/aşağı bakıyorsa üst kenarın yatay izdüşümü yok olur;
+            // o durumda ekranın baktığı yönü kullan.
+            if (flat.sqrMagnitude < 0.04f)
+            {
+                var screenNormal = _lastPhoneUnity * Vector3.up;
+                flat = new Vector3(screenNormal.x, 0f, screenNormal.z);
+            }
+            if (flat.sqrMagnitude < 1e-6f)
+                return;
+
+            var yawDegrees = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            _yawFix = Quaternion.Euler(0f, -yawDegrees, 0f);
+            _calibrated = true;
+        }
+    }
+}

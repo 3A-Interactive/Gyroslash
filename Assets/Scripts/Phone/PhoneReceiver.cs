@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+
+namespace Gyroslash.Phone
+{
+    /// <summary>
+    /// UDP 9000'i dinleyip telefondan gelen paketleri alır (plans/02-PROTOKOL.md).
+    ///
+    /// Nasıl çalışır:
+    /// - Socket.Receive beklerken bloklar. Update'te yapsaydık oyun donardı, o yüzden ayrı thread'de çalışır.
+    /// - Arka plan thread'i Unity API'sine (transform, Time vs.) DOKUNAMAZ. Sadece paketi parse edip
+    ///   "son örnek" değişkenine kilitle (lock) yazar. Ana thread Update'te oradan okur.
+    /// - Kılıç için sadece EN SON örnek önemli; eski örnekleri biriktirmeyiz.
+    /// - "recenter" gibi komutlar kaybolmasın diye ayrı bir kuyruğa girer.
+    /// </summary>
+    public class PhoneReceiver : MonoBehaviour
+    {
+        [Tooltip("PC'nin dinlediği UDP portu. Protokolde 9000.")]
+        public int port = 9000;
+
+        [Tooltip("Bu kadar ms paket gelmezse telefon koptu sayılır.")]
+        public int timeoutMs = 3000;
+
+        /// <summary>Telefon "yeniden ortala" butonuna basınca tetiklenir (ana thread'de).</summary>
+        public event Action RecenterRequested;
+
+        public bool IsConnected { get; private set; }
+        public bool HasSample { get; private set; }
+        public PhoneSample LatestSample { get; private set; }
+
+        /// <summary>Son saniyede gelen örnek sayısı (Hz).</summary>
+        public int PacketsPerSecond { get; private set; }
+
+        /// <summary>seq boşluklarına göre kayıp yüzdesi (son saniye).</summary>
+        public float LossPercent { get; private set; }
+
+        /// <summary>Son örneğin yaşı, ms.</summary>
+        public double LastPacketAgeMs => _hasAnyPacket ? NowMs - _lastPacketAtMs : double.PositiveInfinity;
+
+        public string DeviceName { get; private set; } = "-";
+
+        // ---- thread'ler arası paylaşılan veriler (hepsi _lock ile korunur) ----
+        private readonly object _lock = new object();
+        private PhoneSample _sharedSample;
+        private bool _sharedHasNew;
+        private int _sharedCountThisSecond;
+        private long _sharedLostThisSecond;
+        private long _lastSeq = -1;
+        private string _sharedDeviceName;
+
+        private readonly ConcurrentQueue<string> _commands = new ConcurrentQueue<string>();
+
+        private UdpClient _client;
+        private Thread _thread;
+        private volatile bool _running;
+
+        // Stopwatch thread güvenlidir; Time.time ise sadece ana thread'de okunabilir.
+        private static readonly Stopwatch Clock = Stopwatch.StartNew();
+        private static double NowMs => Clock.Elapsed.TotalMilliseconds;
+
+        private volatile bool _hasAnyPacket;
+        private double _lastPacketAtMs;
+        private double _statsWindowStartMs;
+
+        private void OnEnable()
+        {
+            // Editör odak kaybedince oyun durmasın, yoksa paket alımı da durur.
+            Application.runInBackground = true;
+            StartListening();
+        }
+
+        private void OnDisable()
+        {
+            // Socket'i kapatmazsak Play'den çıkıp girince "port zaten kullanımda" hatası alırız.
+            StopListening();
+        }
+
+        private void StartListening()
+        {
+            try
+            {
+                _client = new UdpClient(port);
+                DisableWindowsConnReset(_client);
+            }
+            catch (SocketException e)
+            {
+                Debug.LogError($"[PhoneReceiver] {port} portu açılamadı: {e.Message}. Başka bir program (ya da ikinci bir PhoneReceiver) kullanıyor olabilir.");
+                enabled = false;
+                return;
+            }
+
+            _running = true;
+            _statsWindowStartMs = NowMs;
+            _thread = new Thread(ReceiveLoop) { IsBackground = true, Name = "PhoneReceiver" };
+            _thread.Start();
+            Debug.Log($"[PhoneReceiver] UDP {port} dinleniyor.");
+        }
+
+        private void StopListening()
+        {
+            _running = false;
+            _client?.Close();   // Bloklanmış Receive'i bir exception ile uyandırır.
+            _client = null;
+            if (_thread != null && _thread.IsAlive)
+                _thread.Join(500);
+            _thread = null;
+            IsConnected = false;
+        }
+
+        /// <summary>
+        /// Windows'ta UDP ile bir adrese cevap yollayıp karşı taraf kapanınca, sonraki Receive
+        /// "bağlantı karşı tarafça kapatıldı" (10054) hatası fırlatır ve alım ölür. Bu ayar onu kapatır.
+        /// </summary>
+        private static void DisableWindowsConnReset(UdpClient client)
+        {
+            if (Application.platform != RuntimePlatform.WindowsEditor &&
+                Application.platform != RuntimePlatform.WindowsPlayer)
+                return;
+
+            const int SIO_UDP_CONNRESET = -1744830452;
+            try { client.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null); }
+            catch (Exception) { /* desteklenmiyorsa sorun değil */ }
+        }
+
+        // ================= ARKA PLAN THREAD'İ =================
+        private void ReceiveLoop()
+        {
+            var remote = new IPEndPoint(IPAddress.Any, 0);
+            while (_running)
+            {
+                byte[] data;
+                try
+                {
+                    data = _client.Receive(ref remote);
+                }
+                catch (SocketException)
+                {
+                    if (!_running) return;   // Close() çağrıldı, normal çıkış.
+                    continue;
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+
+                HandlePacket(data, remote);
+            }
+        }
+
+        private void HandlePacket(byte[] data, IPEndPoint sender)
+        {
+            PhonePacket packet;
+            try
+            {
+                packet = JsonUtility.FromJson<PhonePacket>(Encoding.UTF8.GetString(data));
+            }
+            catch (Exception)
+            {
+                return; // Bozuk paket: sessizce at.
+            }
+            if (packet == null || packet.type == null)
+                return;
+
+            _lastPacketAtMs = NowMs;
+            _hasAnyPacket = true;
+
+            switch (packet.type)
+            {
+                case PhonePacket.TypeSample:
+                    HandleSample(packet);
+                    break;
+
+                case PhonePacket.TypeHello:
+                    lock (_lock)
+                    {
+                        _sharedDeviceName = string.IsNullOrEmpty(packet.device) ? sender.Address.ToString() : packet.device;
+                        _lastSeq = -1; // Yeni bağlantı: telefonun seq sayacı sıfırdan başlar.
+                    }
+                    SendAck(sender);
+                    break;
+
+                case PhonePacket.TypeRecenter:
+                    _commands.Enqueue(PhonePacket.TypeRecenter);
+                    break;
+            }
+        }
+
+        private void HandleSample(PhonePacket p)
+        {
+            if (p.q == null || p.q.Length < 4)
+                return;
+
+            var sample = new PhoneSample
+            {
+                Seq = p.seq,
+                PhoneTimeMs = p.t,
+                ReceivedAtMs = NowMs,
+                Qx = p.q[0], Qy = p.q[1], Qz = p.q[2], Qw = p.q[3],
+            };
+            if (p.g != null && p.g.Length >= 3)
+            {
+                sample.Gx = p.g[0]; sample.Gy = p.g[1]; sample.Gz = p.g[2];
+            }
+
+            lock (_lock)
+            {
+                // UDP sırayı garanti etmez: eski bir paket geç gelirse onu at.
+                if (_lastSeq >= 0 && p.seq <= _lastSeq && _lastSeq - p.seq < 1000)
+                    return;
+                if (_lastSeq >= 0 && p.seq > _lastSeq + 1)
+                    _sharedLostThisSecond += p.seq - _lastSeq - 1;
+                _lastSeq = p.seq;
+
+                _sharedSample = sample;
+                _sharedHasNew = true;
+                _sharedCountThisSecond++;
+            }
+        }
+
+        private void SendAck(IPEndPoint to)
+        {
+            try
+            {
+                var bytes = Encoding.UTF8.GetBytes("{\"type\":\"ack\"}");
+                _client?.Send(bytes, bytes.Length, to);
+            }
+            catch (Exception) { /* telefon gitmiş olabilir */ }
+        }
+
+        // ================= ANA THREAD =================
+        private void Update()
+        {
+            lock (_lock)
+            {
+                if (_sharedHasNew)
+                {
+                    LatestSample = _sharedSample;
+                    HasSample = true;
+                    _sharedHasNew = false;
+                }
+                if (_sharedDeviceName != null)
+                {
+                    DeviceName = _sharedDeviceName;
+                    _sharedDeviceName = null;
+                }
+
+                // Saniyede bir istatistikleri güncelle.
+                var now = NowMs;
+                if (now - _statsWindowStartMs >= 1000)
+                {
+                    PacketsPerSecond = _sharedCountThisSecond;
+                    var expected = _sharedCountThisSecond + _sharedLostThisSecond;
+                    LossPercent = expected > 0 ? 100f * _sharedLostThisSecond / expected : 0f;
+                    _sharedCountThisSecond = 0;
+                    _sharedLostThisSecond = 0;
+                    _statsWindowStartMs = now;
+                }
+            }
+
+            IsConnected = LastPacketAgeMs < timeoutMs;
+
+            while (_commands.TryDequeue(out var cmd))
+            {
+                if (cmd == PhonePacket.TypeRecenter)
+                    RecenterRequested?.Invoke();
+            }
+        }
+
+        /// <summary>Yeni bir telefon bağlanınca (ya da telefon uygulaması yeniden başlayınca) seq sıfırdan başlar.</summary>
+        public void ResetSequence()
+        {
+            lock (_lock) _lastSeq = -1;
+        }
+    }
+}

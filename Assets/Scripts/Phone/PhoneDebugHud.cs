@@ -1,0 +1,81 @@
+using UnityEngine;
+
+namespace Gyroslash.Phone
+{
+    /// <summary>
+    /// Ekranın sol üstünde telefon bağlantısını gösterir: bağlı mı, kaç Hz, kayıp, gecikme, açılar.
+    /// Gecikme sorunlarını anında görürsün; sunumda da havalı durur. F1 ile aç/kapa.
+    /// OnGUI kullanır, sahnede Canvas gerekmez.
+    /// </summary>
+    public class PhoneDebugHud : MonoBehaviour
+    {
+        public PhoneReceiver receiver;
+        public SwordController sword;
+        public bool visible = true;
+
+        [Tooltip("Boşsa sahnede otomatik bulunur. F2 ile açılıp kapanır (sunumda yedek giriş).")]
+        public FakePhone fakePhone;
+
+        private GUIStyle _style;
+
+        private void Start()
+        {
+            if (fakePhone == null)
+                fakePhone = FindAnyObjectByType<FakePhone>(FindObjectsInactive.Include);
+        }
+
+        private void Update()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.f1Key.wasPressedThisFrame)
+                visible = !visible;
+
+            if (kb != null && kb.f2Key.wasPressedThisFrame)
+            {
+                if (fakePhone == null)
+                    fakePhone = FindAnyObjectByType<FakePhone>(FindObjectsInactive.Include);
+                if (fakePhone != null)
+                    fakePhone.enabled = !fakePhone.enabled;
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!visible || receiver == null)
+                return;
+
+            if (_style == null)
+            {
+                _style = new GUIStyle(GUI.skin.box)
+                {
+                    alignment = TextAnchor.UpperLeft,
+                    fontSize = 14,
+                    richText = true,
+                    padding = new RectOffset(10, 10, 8, 8),
+                };
+            }
+
+            var status = receiver.IsConnected ? "<color=#5f5>BAĞLI</color>" : "<color=#f55>BAĞLI DEĞİL</color>";
+            var age = double.IsInfinity(receiver.LastPacketAgeMs) ? "-" : $"{receiver.LastPacketAgeMs:0} ms";
+            var text =
+                $"Telefon: {status}  ({receiver.DeviceName})\n" +
+                $"Paket: {receiver.PacketsPerSecond} Hz   Kayıp: %{receiver.LossPercent:0.0}\n" +
+                $"Son paket: {age} önce\n";
+
+            if (sword != null)
+            {
+                var e = sword.SwordRotation.eulerAngles;
+                var w = sword.AngularVelocity.magnitude;
+                text += $"Kılıç: pitch {Wrap(e.x):0}°  yaw {Wrap(e.y):0}°  roll {Wrap(e.z):0}°\n" +
+                        $"Açısal hız: {w:0.0} rad/s\n";
+            }
+            var fakeOn = fakePhone != null && fakePhone.enabled;
+            text += $"FakePhone (fare): {(fakeOn ? "AÇIK" : "kapalı")}\n";
+            text += "R: ortala   F1: gizle   F2: FakePhone aç/kapa";
+
+            GUI.Box(new Rect(10, 10, 360, sword != null ? 150 : 110), text, _style);
+        }
+
+        private static float Wrap(float deg) => deg > 180f ? deg - 360f : deg;
+    }
+}
