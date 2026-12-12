@@ -112,3 +112,14 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Asset Store paketleri: lisans kişiye özel, public repoya konmaz.
+# Herkes kendi Unity hesabından import eder (Package Manager → My Assets), sonra menü: Gyroslash → Asset'leri Sahneye Tak
+/[Aa]ssets/Axe Warrior/
+/[Aa]ssets/Axe Warrior.meta
+/[Aa]ssets/Korzanowski/
+/[Aa]ssets/Korzanowski.meta
+/[Aa]ssets/OtherworldForge/
+/[Aa]ssets/OtherworldForge.meta
+/[Aa]ssets/SwordSoundPack/
+/[Aa]ssets/SwordSoundPack.meta
