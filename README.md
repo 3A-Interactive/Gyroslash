@@ -9,10 +9,10 @@ public olduğu için **repoda yoklar** (`.gitignore`'da). Herkes kendi Unity hes
 
 | Paket (Asset Store adı) | Yayıncı | Projede beklenen klasör |
 |---|---|---|
-| Low Poly Axe Warrior | (Asset Store'da "Axe Warrior" diye ara) | `Assets/Axe Warrior/` |
-| Wooden Shield Pack | Bartosz Korzanowski | `Assets/Korzanowski/Wooden shield pack/` |
+| Low Poly Axe Warrior | (Asset Store'da adıyla ara) | `Assets/Axe Warrior/` |
+| Low poly 3D wooden shield pack | Korzanowski | `Assets/Korzanowski/Wooden shield pack/` |
 | Stylized Medieval Sword - Free | Otherworld Forge Studio | `Assets/OtherworldForge/MedievalSword/` |
-| Sword Sound Pack | (Asset Store'da "Sword Sound Pack" diye ara) | `Assets/SwordSoundPack/` |
+| SwordSoundPack | (Asset Store'da adıyla ara) | `Assets/SwordSoundPack/` |
 
 1. Asset Store'da paketleri hesabına ekle (ücretsizler "Add to My Assets").
 2. Unity'de **Window → Package Manager → My Assets**, her paket için **Download → Import** (hepsi seçili kalsın).
