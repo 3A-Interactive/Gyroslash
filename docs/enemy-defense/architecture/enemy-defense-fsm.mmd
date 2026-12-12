@@ -1,0 +1,26 @@
+stateDiagram-v2
+    direction TB
+
+    [*] --> Inactive
+    Inactive --> RoundActive: RoundStarted
+    RoundActive --> Inactive: RoundEnded / Disconnect
+
+    state RoundActive {
+        [*] --> Observing
+
+        Observing --> Reacting: DefenseCommand
+        Reacting --> Guarding: reactionDelayMs + guardRaiseDurationMs elapsed
+        Reacting --> Dodging: reactionDelayMs elapsed / action = Dodge
+        Reacting --> Recovering: Attack Ended / Cancelled / Missed / Hit
+
+        Guarding --> Recovering: Blocked / Hit / Missed / Attack Ended / Cancelled / activeDurationMs elapsed
+        Dodging --> Recovering: dodgeDurationMs elapsed / Hit
+        Recovering --> Observing: recoveryDurationMs elapsed
+
+        Observing --> KnockedOut: EnemyKnockedOut
+        Reacting --> KnockedOut: EnemyKnockedOut
+        Guarding --> KnockedOut: EnemyKnockedOut
+        Dodging --> KnockedOut: EnemyKnockedOut
+        Recovering --> KnockedOut: EnemyKnockedOut
+        KnockedOut --> Observing: respawnDurationMs elapsed
+    }
