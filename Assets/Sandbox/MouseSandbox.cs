@@ -53,7 +53,7 @@ namespace EnemyDefense.Sandbox
         private static void AutoCreate()
         {
             // Oyun reposunda kapalıdır (kendi sahnelerini bozmasın); orada bileşeni boş bir GameObject'e ekleyin.
-            if (!AutoStart || FindFirstObjectByType<MouseSandbox>() != null) return;
+            if (!AutoStart || FindAnyObjectByType<MouseSandbox>() != null) return;
             new GameObject("MouseSandbox").AddComponent<MouseSandbox>();
         }
 

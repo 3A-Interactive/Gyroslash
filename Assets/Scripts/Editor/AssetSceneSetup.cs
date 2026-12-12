@@ -67,7 +67,7 @@ namespace Gyroslash.EditorTools
             if (shieldAsset == null) missing += " Wooden Shield Pack,";
             if (warriorAsset != null && Object.FindAnyObjectByType<EnemyVisual>() == null)
             {
-                foreach (var old in Object.FindObjectsByType<SwordTarget>(FindObjectsSortMode.None))
+                foreach (var old in Object.FindObjectsByType<SwordTarget>())
                     if (old.name == "TestEnemy") Undo.DestroyObjectImmediate(old.gameObject);
 
                 var enemy = new GameObject("Enemy");
