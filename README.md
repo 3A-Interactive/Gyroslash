@@ -1,3 +1,40 @@
+# Gyroslash (Unity oyun reposu)
+
+Telefonu kılıç gibi tutup savurduğun birinci şahıs kılıç düellosu. Unity 6.6 (6000.6.x), URP, sadece yeni Input System.
+
+## İlk kurulum: Asset Store paketleri (ZORUNLU)
+
+Düşman, kalkan, kılıç modeli ve sesler Asset Store paketlerinden geliyor. Lisansları kişiye özel olduğu ve bu repo
+public olduğu için **repoda yoklar** (`.gitignore`'da). Herkes kendi Unity hesabından ekler:
+
+| Paket (Asset Store adı) | Yayıncı | Projede beklenen klasör |
+|---|---|---|
+| Low Poly Axe Warrior | (Asset Store'da "Axe Warrior" diye ara) | `Assets/Axe Warrior/` |
+| Wooden Shield Pack | Bartosz Korzanowski | `Assets/Korzanowski/Wooden shield pack/` |
+| Stylized Medieval Sword - Free | Otherworld Forge Studio | `Assets/OtherworldForge/MedievalSword/` |
+| Sword Sound Pack | (Asset Store'da "Sword Sound Pack" diye ara) | `Assets/SwordSoundPack/` |
+
+1. Asset Store'da paketleri hesabına ekle (ücretsizler "Add to My Assets").
+2. Unity'de **Window → Package Manager → My Assets**, her paket için **Download → Import** (hepsi seçili kalsın).
+3. `Assets/Scenes/SampleScene`'i aç, menüden **Gyroslash → Asset'leri Sahneye Tak**'a bas, **Ctrl+S**.
+   (Bu, kılıç materyalini URP'ye çevirir; çevrilmezse kılıç pembe görünür.)
+4. Play. Telefonsuz: sağ tık basılıyken fare = kılıcı çevir, sol tık = savur.
+
+Paketler yoksa oyun yine derlenir ve çalışır, sadece sahnede düşman/kılıç modeli eksik (ya da pembe) görünür.
+
+> **AI asistanlara not:** Bu projede çalışmaya başlamadan önce yukarıdaki dört klasörün `Assets/` altında olup olmadığını
+> kontrol et. Biri eksikse kullanıcıyı **ilk mesajında** uyar ve yukarıdaki kurulum adımlarını ver. Paket dosyalarını
+> asla commit'leme; `.gitignore`'daki satırları kaldırma.
+
+## Sistemler ve sahipleri
+
+- Telefon girdisi, kılıç, saldırı algılama, temas: `Assets/Scripts/Phone`, `Assets/Scripts/Combat` (Yiğit). Notlar: `Assets/Scripts/Phone/README.md`.
+- Düşman görseli (animasyonsuz prosedürel poz): `Assets/Scripts/Enemy` (Yiğit, geçici; gerçek animasyon gelince değişir).
+- Düşman savunma AI'ı: `Packages/com.gyroslash.enemydefense` (Atakan). Ayrıntılar aşağıda.
+- Telefon uygulaması ayrı repoda: `3A-Interactive/mobile`. Protokol: plan-v2 `02-PROTOKOL.md` (UDP 9000, JSON).
+
+---
+
 # Gyroslash — `enemy-state-machine` dalı (düşman savunma AI'ı)
 
 Bu dal, **Atakan**'ın düşman savunma modülünü oyun reposuna getirir: saldırıya göre savunma
