@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.gyroslash.enemydefense": {
+      "version": "file:com.gyroslash.enemydefense",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 2,

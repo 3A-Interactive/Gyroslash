@@ -16,6 +16,9 @@ namespace Gyroslash.Phone
     /// Kontroller (sağ tık basılıyken):
     ///   Fare sağa-sola  → yaw      Fare yukarı-aşağı → pitch      Tekerlek → roll
     ///   C               → telefondaki "yeniden ortala" butonu gibi recenter yollar
+    ///   Sol tık         → saldırı: kılıç ekran ortasından fareye doğru hızla savrulur (K10).
+    ///                     Ayrı bir "sahte saldırı" yolu yok; savuruş gerçek telefon gibi paketle gider,
+    ///                     AttackDetector onu gerçek hareketten algılar. Yani tüm zincir test edilmiş olur.
     ///
     /// Gerçek telefon bağlanınca (FakePhone dışında bir cihazdan "hello" gelince) kendini OTOMATİK kapatır,
     /// iki kaynak birbirine karışmasın diye. Tekrar açmak için oyunda F2 (PhoneDebugHud).
@@ -34,6 +37,16 @@ namespace Gyroslash.Phone
 
         public Key recenterKey = Key.C;
 
+        [Header("Sol tık savuruşu")]
+        [Tooltip("Savuruşun toplam açısı, derece.")]
+        public float swingArcDegrees = 100f;
+        [Tooltip("Geri çekme (yavaş, saldırı sayılmaz), saniye.")]
+        public float windupSeconds = 0.35f;
+        [Tooltip("Vuruş (hızlı, saldırı), saniye.")]
+        public float strikeSeconds = 0.15f;
+        [Tooltip("Ortaya geri dönüş (yavaş), saniye.")]
+        public float recoverSeconds = 0.5f;
+
         [Tooltip("Gerçek telefon bağlanınca FakePhone kendini kapatsın.")]
         public bool autoDisableOnRealPhone = true;
 
@@ -45,10 +58,17 @@ namespace Gyroslash.Phone
         private UdpClient _client;
         private long _seq;
         private float _yaw, _pitch, _roll;
+        private float _sentYaw, _sentPitch, _sentRoll;   // en son paketle yollanan açılar
         private float _sendAccumulator;
         private Quaternion _previousUnity = Quaternion.identity;
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private string _nameAtEnable;
+
+        // Sol tık savuruşu: _swingDir yönünde, zamanla değişen bir ofset (derece).
+        private bool _swinging;
+        private float _swingTime;
+        private Vector2 _swingDir;
+        private Vector2 _swingOffset;
 
         private void OnEnable()
         {
@@ -94,22 +114,75 @@ namespace Gyroslash.Phone
             if (Keyboard.current != null && Keyboard.current[recenterKey].wasPressedThisFrame)
                 Send("{\"type\":\"recenter\"}");
 
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_swinging)
+            {
+                var fromCenter = mouse.position.ReadValue() - new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+                // Tam ortaya tıklanırsa sağa savur.
+                _swingDir = fromCenter.sqrMagnitude > 400f ? fromCenter.normalized : Vector2.right;
+                _swingTime = 0f;
+                _swinging = true;
+            }
+
             // Kare hızından bağımsız, sabit hızda yolla.
-            _sendAccumulator += Time.unscaledDeltaTime;
+            // Fare açıları kare başına bir kez değişir; bunu bu karenin paketlerine EŞİT dağıtırız.
+            // Dağıtmasak 60 FPS'te 100 Hz yollarken paketlerin biri tüm hareketi, öbürü sıfırı taşır,
+            // açısal hız titrer ve AttackDetector saldırıyı yarıda "bitti" sanar.
             var interval = 1f / sendRateHz;
-            var sentThisFrame = 0;
-            while (_sendAccumulator >= interval && sentThisFrame < 10)
+            _sendAccumulator += Time.unscaledDeltaTime;
+            var count = Mathf.Min(Mathf.FloorToInt(_sendAccumulator / interval), 10);
+            var fromYaw = _sentYaw;
+            var fromPitch = _sentPitch;
+            var fromRoll = _sentRoll;
+            for (var i = 0; i < count; i++)
             {
                 _sendAccumulator -= interval;
-                sentThisFrame++;
+                var f = (i + 1f) / count;
+                _sentYaw = Mathf.Lerp(fromYaw, _yaw, f);
+                _sentPitch = Mathf.Lerp(fromPitch, _pitch, f);
+                _sentRoll = Mathf.Lerp(fromRoll, _roll, f);
+                UpdateSwing(interval);   // savuruş paket zamanıyla ilerler, kare hızından etkilenmez
                 SendSample(interval);
             }
+            // Uzun bir takılmadan sonra birikmiş paketleri topluca yollama.
+            _sendAccumulator = Mathf.Min(_sendAccumulator, interval);
+        }
+
+        /// <summary>
+        /// Savuruş üç parça: yavaşça geri çek (-yarım yay), hızla öbür tarafa vur (+yay), yavaşça ortaya dön.
+        /// Hızlar: geri çekme ve dönüş AttackDetector eşiğinin altında, vuruş üstünde kalacak şekilde ayarlı.
+        /// </summary>
+        private void UpdateSwing(float dt)
+        {
+            if (!_swinging)
+            {
+                _swingOffset = Vector2.zero;
+                return;
+            }
+
+            _swingTime += dt;
+            var back = -0.5f * swingArcDegrees;
+            var front = 0.5f * swingArcDegrees;
+            float amount;
+            var t = _swingTime;
+            if (t < windupSeconds)
+                amount = Mathf.Lerp(0f, back, t / windupSeconds);
+            else if ((t -= windupSeconds) < strikeSeconds)
+                amount = Mathf.Lerp(back, front, t / strikeSeconds);
+            else if ((t -= strikeSeconds) < recoverSeconds)
+                amount = Mathf.Lerp(front, 0f, t / recoverSeconds);
+            else
+            {
+                amount = 0f;
+                _swinging = false;
+            }
+            _swingOffset = _swingDir * amount;
         }
 
         private void SendSample(float dt)
         {
             // Sanal telefonun Unity'deki yönelimi: düz duruyor, üst kenarı ileri (+Z).
-            var unity = Quaternion.Euler(_pitch, _yaw, _roll);
+            // Ekranda sağa savuruş = yaw artar, yukarı savuruş = pitch azalır (Unity'de +pitch aşağı eğer).
+            var unity = Quaternion.Euler(_sentPitch - _swingOffset.y, _sentYaw + _swingOffset.x, _sentRoll);
 
             // Açısal hız: önceki ve şimdiki yönelimin farkından, telefon-yerel eksende.
             var deltaRot = Quaternion.Inverse(_previousUnity) * unity;

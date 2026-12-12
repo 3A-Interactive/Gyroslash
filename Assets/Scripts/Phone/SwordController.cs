@@ -44,6 +44,14 @@ namespace Gyroslash.Phone
         /// <summary>Kılıcın açısal hızı, dünya koordinatlarında, rad/s. AttackDetector kullanacak.</summary>
         public Vector3 AngularVelocity { get; private set; }
 
+        /// <summary>Kılıcı en son süren örneğin bilgileri (AttackEvent'in zaman/sıra alanları için).</summary>
+        public long LastSourceTimestampMs { get; private set; }
+        public long LastReceivedTimestampMs { get; private set; }
+        public long LastSequence { get; private set; }
+
+        /// <summary>Kılıç şu an canlı veriyle mi dönüyor? (telefon bağlı ve en az bir örnek gelmiş)</summary>
+        public bool HasLiveData => receiver != null && receiver.HasSample && receiver.IsConnected;
+
         private Quaternion _yawFix = Quaternion.identity;
         private bool _calibrated;
         private Quaternion _lastPhoneUnity = Quaternion.identity;
@@ -92,6 +100,9 @@ namespace Gyroslash.Phone
                 ? target
                 : Quaternion.Slerp(SwordRotation, target, 1f - smoothing);
             AngularVelocity = omegaWorld;
+            LastSourceTimestampMs = s.PhoneTimeMs;
+            LastReceivedTimestampMs = (long)s.ReceivedAtMs;
+            LastSequence = s.Seq;
 
             transform.rotation = SwordRotation;
         }

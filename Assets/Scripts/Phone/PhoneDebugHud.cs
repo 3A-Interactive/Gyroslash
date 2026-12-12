@@ -1,3 +1,4 @@
+using Gyroslash.Combat;
 using UnityEngine;
 
 namespace Gyroslash.Phone
@@ -16,12 +17,22 @@ namespace Gyroslash.Phone
         [Tooltip("Boşsa sahnede otomatik bulunur. F2 ile açılıp kapanır (sunumda yedek giriş).")]
         public FakePhone fakePhone;
 
+        [Tooltip("Boşsa sahnede otomatik bulunur.")]
+        public AttackDetector detector;
+
+        [Tooltip("Boşsa sahnede otomatik bulunur.")]
+        public EnemyDefenseLink defense;
+
         private GUIStyle _style;
 
         private void Start()
         {
             if (fakePhone == null)
                 fakePhone = FindAnyObjectByType<FakePhone>(FindObjectsInactive.Include);
+            if (detector == null)
+                detector = FindAnyObjectByType<AttackDetector>();
+            if (defense == null)
+                defense = FindAnyObjectByType<EnemyDefenseLink>();
         }
 
         private void Update()
@@ -69,11 +80,26 @@ namespace Gyroslash.Phone
                 text += $"Kılıç: pitch {Wrap(e.x):0}°  yaw {Wrap(e.y):0}°  roll {Wrap(e.z):0}°\n" +
                         $"Açısal hız: {w:0.0} rad/s\n";
             }
+            if (detector != null)
+            {
+                var state = detector.IsAttacking ? $"<color=#fd5>SALDIRI #{detector.CurrentAttackId}</color>" : "bekliyor";
+                text += $"Uç hızı: {detector.CurrentTipSpeed:0.0}   {state}\n";
+                var e = detector.LastEvent;
+                if (e != null)
+                    text += $"Son: #{e.AttackId} {e.Phase}  geliş {e.IncomingAngle:0}°  hız {e.Speed:0.00}  güven {e.Confidence:0.00}\n";
+            }
+            if (defense != null && defense.Fsm != null)
+            {
+                var r = defense.LastResult;
+                text += $"Düşman: {defense.Fsm.CurrentState}   Son sonuç: {(r != null ? $"#{r.AttackId} {r.Outcome}" : "-")}\n";
+            }
+
             var fakeOn = fakePhone != null && fakePhone.enabled;
             text += $"FakePhone (fare): {(fakeOn ? "AÇIK" : "kapalı")}\n";
-            text += "R: ortala   F1: gizle   F2: FakePhone aç/kapa";
+            text += "R: ortala   Sol tık: savur   F1: gizle   F2: FakePhone aç/kapa";
 
-            GUI.Box(new Rect(10, 10, 360, sword != null ? 150 : 110), text, _style);
+            var lines = text.Split('\n').Length;
+            GUI.Box(new Rect(10, 10, 440, 18 * lines + 20), text, _style);
         }
 
         private static float Wrap(float deg) => deg > 180f ? deg - 360f : deg;
