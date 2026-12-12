@@ -92,6 +92,13 @@ namespace Gyroslash.Phone
             {
                 var r = defense.LastResult;
                 text += $"Düşman: {defense.Fsm.CurrentState}   Son sonuç: {(r != null ? $"#{r.AttackId} {r.Outcome}" : "-")}\n";
+                if (defense.AdaptiveStrategy != null)
+                {
+                    var ai = defense.AdaptiveStrategy;
+                    var beklenen = ai.AnticipatedSector.HasValue ? $"{ai.AnticipatedSector.Value} ({ai.AnticipatedAction})" : "yok";
+                    var kilit = ai.LockedSector.HasValue ? $"<color=#f66>KİLİTLİ: {ai.LockedSector.Value}</color>" : "yok";
+                    text += $"AI Tahmin: {beklenen}   Kilit: {kilit}   Hazırlıklı: {(ai.LastWasPrepared ? "EVET" : "hayır")}\n";
+                }
             }
 
             var fakeOn = fakePhone != null && fakePhone.enabled;
@@ -99,7 +106,7 @@ namespace Gyroslash.Phone
             text += "R: ortala   Sol tık: savur   F1: gizle   F2: FakePhone aç/kapa";
 
             var lines = text.Split('\n').Length;
-            GUI.Box(new Rect(10, 10, 440, 18 * lines + 20), text, _style);
+            GUI.Box(new Rect(10, 10, 540, 18 * lines + 20), text, _style);
         }
 
         private static float Wrap(float deg) => deg > 180f ? deg - 360f : deg;

@@ -22,7 +22,7 @@ namespace EnemyDefense.Decision
             float rhythmBreakMultiplier = 1.8f,
             int lockdownWindowCount = 5,
             int lockdownStreak = 4,
-            float dodgeSpeedThreshold = 0.85f)
+            float dodgeSpeedThreshold = 0f)
         {
             ContractGuard.Positive(windowSize, nameof(windowSize));
             ContractGuard.Positive(minSamples, nameof(minSamples));
@@ -119,6 +119,6 @@ namespace EnemyDefense.Decision
                 decayFactor: 0.85f, hitWeight: 0.35f,
                 maxConsecutivePrepared: 3, rhythmBreakMultiplier: 1.8f,
                 lockdownWindowCount: 5, lockdownStreak: 4,
-                dodgeSpeedThreshold: 0.85f);
+                dodgeSpeedThreshold: 0f);
     }
 }

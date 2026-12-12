@@ -65,7 +65,7 @@ namespace EnemyDefense.Sandbox
         private float _rhythmBreakMultiplier = 1.8f; // ritim bozma eşiği (0 = kapalı)
         private int _lockdownWindowCount = 5;     // son pencerede bu kadar aynı yön → kilit (0 = kapalı)
         private int _lockdownStreak = 4;          // arka arkaya bu kadar aynı yön → kilit (0 = kapalı)
-        private float _dodgeSpeedThreshold = 0.85f; // bu hız ve üstünde sektörden bağımsız Dodge (0 = kapalı)
+        private float _dodgeSpeedThreshold = 0f; // bu hız ve üstünde sektörden bağımsız Dodge (0 = kapalı)
         private float _attackSpeed = 0.7f;        // sandbox'ta gönderilen saldırı hızı [0, 1]
         private Vector2 _panelScroll;
         private const float PanelWidth = 340f;

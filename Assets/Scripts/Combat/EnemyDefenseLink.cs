@@ -28,23 +28,23 @@ namespace Gyroslash.Combat
 
         [Header("Atakan'ın paketinin ayarları (gerçek sahne ~20-150 ms savuruş süresine göre)")]
         [Tooltip("Kalkanı kaldırma süresi. Düşman saldırı başladıktan reactionDelayMs + bu kadar ms sonra bloklamaya başlar.")]
-        public int guardRaiseDurationMs = 40;
+        public int guardRaiseDurationMs = 1;
         public int dodgeDurationMs = 400;
         public int recoveryDurationMs = 200;
         public int respawnDurationMs = 2000;
         [Range(0f, 1f)] public float minConfidence = 0.5f;
-        [Tooltip("Normal (tahmin tutmayan / yön değişen) tepki süresi. 90+40=130 ms: hızlı savuruşlar geçer (HIT).")]
+        [Tooltip("Normal (tahmin tutmayan / yön değişen) tepki süresi. 90+1=91 ms: savuruşlar (10-80 ms) geçer (HIT).")]
         public int reactionDelayMs = 90;
         public int activeDurationMs = 300;
 
         [Header("Adaptif AI (Atakan)")]
         [Tooltip("Kapalıysa eski sabit DirectDefenseStrategy çalışır.")]
         public bool useAdaptiveStrategy = true;
-        [Tooltip("Tahmin tutunca veya baskın yön kilitlenince tepki süresi. 15+40=55 ms: çoğu savuruş bloklanır/kaçılır.")]
-        public int preparedReactionDelayMs = 15;
+        [Tooltip("Tahmin tutunca veya baskın yön kilitlenince tepki süresi. 0+1=1 ms: hem sol (<40 ms) hem sağ (~70 ms) yakalanır.")]
+        public int preparedReactionDelayMs = 0;
         [Range(0f, 1f)] public float maxPreparedRatio = 0.75f;
         [Tooltip("Bu hız ve üstündeki savuruşlarda düşman sektörden bağımsız Dodge yapar (0 = kapalı).")]
-        [Range(0f, 1f)] public float dodgeSpeedThreshold = 0.85f;
+        [Range(0f, 1f)] public float dodgeSpeedThreshold = 0f;
         [Tooltip("Son 10 saldırıda aynı sektör bu sayıya ulaşırsa %100 kilitlenir (0 = kapalı).")]
         public int lockdownWindowCount = 5;
         [Tooltip("Aynı sektöre üst üste bu kadar vurulursa %100 kilitlenir (0 = kapalı).")]

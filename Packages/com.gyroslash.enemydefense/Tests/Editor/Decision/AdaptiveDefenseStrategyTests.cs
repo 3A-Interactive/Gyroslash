@@ -491,9 +491,13 @@ namespace EnemyDefense.Tests.Decision
         [TestCase(Right)]
         public void GivenFastAttackAtOrAboveThreshold_ActionIsDodgeRegardlessOfSector(float angle)
         {
+            var decision = new DecisionConfig(0.5f, Normal, 300);
+            var config = new AdaptationConfig(10, 3, 0.4f, Prepared, 0.75f, 0.6f, 0.4f,
+                dodgeSpeedThreshold: 0.85f);
+            var strategy = new AdaptiveDefenseStrategy(DefenseMapping.MvpDefault, decision, config);
             var fast = new AttackEvent(_nextId++, AttackPhase.Started, (angle + 180f) % 360f, angle, 0.9f, 0.9f, 0, 0, 0);
 
-            var cmd = _strategy.Decide(fast);
+            var cmd = strategy.Decide(fast);
 
             Assert.That(cmd.Action, Is.EqualTo(DefenseAction.Dodge));
         }
@@ -501,9 +505,13 @@ namespace EnemyDefense.Tests.Decision
         [Test]
         public void GivenAttackBelowDodgeSpeedThreshold_UsesNormalMapping()
         {
+            var decision = new DecisionConfig(0.5f, Normal, 300);
+            var config = new AdaptationConfig(10, 3, 0.4f, Prepared, 0.75f, 0.6f, 0.4f,
+                dodgeSpeedThreshold: 0.85f);
+            var strategy = new AdaptiveDefenseStrategy(DefenseMapping.MvpDefault, decision, config);
             var normal = new AttackEvent(_nextId++, AttackPhase.Started, 180f, Right, 0.8f, 0.9f, 0, 0, 0);
 
-            var cmd = _strategy.Decide(normal);
+            var cmd = strategy.Decide(normal);
 
             Assert.That(cmd.Action, Is.EqualTo(DefenseAction.GuardLeft));
         }

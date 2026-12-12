@@ -49,7 +49,7 @@ alışkanlıklarını öğrenen adaptif strateji. Plan kaynağı: `plan-v2` → 
 | Temas → `Hit / Blocked / Missed` (`OnContact`, K11) | ✅ hazır |
 | Adaptif strateji (`AdaptiveDefenseStrategy`: sıklık + sıra + `Hit` hafızası + üssel sönümleme + rampa + ardışık sınır + ritim bozma) | ✅ hazır |
 | Baskın Yön Kilidi (`LockedSector`: son 10'da 5 veya üst üste 4 → o yön %100 blok/dodge, yön değişince çözülür) | ✅ hazır |
-| Simetrik + Hıza Duyarlı `Dodge` (alt 3 sektör `225°/270°/315°` ve `speed >= 0.85` → `Dodge`) | ✅ hazır |
+| Simetrik + Opsiyonel Hıza Duyarlı `Dodge` (alt 3 sektör `225°/270°/315°` → `Dodge`; `dodgeSpeedThreshold` opsiyonel, varsayılan kapalı) | ✅ hazır |
 | Ön-duruş ve debug sinyalleri (`AnticipatedSector`, `AnticipatedAction`, `LockedSector`, `LastPrediction`, `LastWasPrepared`) | ✅ hazır |
 | `EnemyDefenseLink.cs` adaptif strateji bağlantısı (gerçek sahne ~20-150 ms ölçümüne göre) | ✅ hazır |
 | Fareyle deneme ortamı (`Assets/Sandbox/MouseSandbox.cs`, `P` ayar paneli, `T` otomatik deney) | ✅ hazır |
@@ -59,8 +59,8 @@ alışkanlıklarını öğrenen adaptif strateji. Plan kaynağı: `plan-v2` → 
 ### Yiğit — Unity girdi, kılıç, saldırı algılama
 - `AttackEvent` ve `OnContact(attackId)` sözleşmeleri **değişmedi**.
 - `EnemyDefenseLink.cs` artık `AdaptiveDefenseStrategy` kullanıyor (`useAdaptiveStrategy = true`; istersen Inspector'dan kapatıp eski `DirectDefenseStrategy`'ye dönebilirsin).
-- Gerçek sahne ölçümüne (`~20-150 ms` savuruş) göre varsayılanlar: `guardRaiseDurationMs = 40`, normal `reactionDelayMs = 90` (`130 ms` → hızlı vuruşlar `Hit`), hazırlıklı/kilitli `preparedReactionDelayMs = 15` (`55 ms` → çoğu vuruş `Blocked/Missed`). Inspector'dan ince ayar yapabilirsin.
-- `AttackEvent.Speed` artık kullanılıyor: `speed >= 0.85` (Inspector'da `dodgeSpeedThreshold`) gelen çok hızlı savuruşlarda düşman sektörden bağımsız `Dodge` seçer.
+- Gerçek sahne ölçümüne (`~20-150 ms` savuruş) göre varsayılanlar: `guardRaiseDurationMs = 1`, normal `reactionDelayMs = 90` (`91 ms` → savuruşlar `Hit`), hazırlıklı/kilitli `preparedReactionDelayMs = 0` (`1 ms` blok / `0 ms` dodge → sol `<40 ms` dahil tüm yönler yakalanır). Inspector'dan ince ayar yapabilirsin.
+- `AttackEvent.Speed` için `dodgeSpeedThreshold` desteği eklendi (varsayılan `0` = kapalı, çünkü `FakePhone` hep `0.90-0.97` hız üretiyor; gerçek telefonda hız aralığı ölçülünce Inspector'dan açılabilir).
 - `DefenseMapping.MvpDefault` güncellendi: alt 3 sektör (`SouthWest`, `South`, `SouthEast`) artık `Dodge`, üst 3'lü `GuardUp`, sağ `GuardLeft`, sol `GuardRight`.
 
 ### Latif — Arena, raunt, hasar/skor, UI

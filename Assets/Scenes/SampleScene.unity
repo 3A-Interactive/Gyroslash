@@ -941,13 +941,19 @@ MonoBehaviour:
   detector: {fileID: 1029185390}
   contact: {fileID: 1666647311}
   autoStartRound: 1
-  guardRaiseDurationMs: 40
+  guardRaiseDurationMs: 1
   dodgeDurationMs: 400
   recoveryDurationMs: 200
   respawnDurationMs: 2000
   minConfidence: 0.5
-  reactionDelayMs: 20
+  reactionDelayMs: 90
   activeDurationMs: 300
+  useAdaptiveStrategy: 1
+  preparedReactionDelayMs: 0
+  maxPreparedRatio: 0.75
+  dodgeSpeedThreshold: 0
+  lockdownWindowCount: 5
+  lockdownStreak: 4
 --- !u!114 &1029185390
 MonoBehaviour:
   m_ObjectHideFlags: 0
