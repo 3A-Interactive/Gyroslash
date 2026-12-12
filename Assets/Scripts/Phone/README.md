@@ -12,4 +12,4 @@
 - **SwordContact**: kılıç `SwordTarget` taşıyan objeye saldırı sırasında değince `(attackId, hedef)` olayı. Saldırı başına tek temas.
 - **EnemyDefenseLink**: bunları Atakan'ın `DefenseCoordinator`'ına bağlar (`OnAttackEvent`, `OnContact`, `Tick`). Sonuç `CombatResolved` olayıyla çıkar (Latif hasar/skor için dinler). Raunt şimdilik Play'de otomatik başlar (`autoStartRound`).
 - **Sol tık** (FakePhone açıkken): ekran ortasından fareye doğru savuruş. Telefon paketiyle aynı yoldan gider, yani gerçek algılamayı test eder.
-- Atakan'ın paketi `Packages/com.gyroslash.enemydefense` altında gömülü paket (enemy-state-machine `main`'inden kopya). Atakan güncellerse klasörü onunkiyle değiştir.
+- Atakan'ın paketi `Packages/com.gyroslash.enemydefense` altında, **tek kaynak bu repo** (Atakan'ın `enemy-state-machine` dalından geldi). Pakete sadece Atakan dokunur; biz sadece `AttackEvent` verip `OnContact` sonucunu okuruz.
