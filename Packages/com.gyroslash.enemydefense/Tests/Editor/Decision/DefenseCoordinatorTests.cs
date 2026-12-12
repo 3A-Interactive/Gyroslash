@@ -169,5 +169,121 @@ namespace EnemyDefense.Tests.Decision
             Assert.That(Send(1, AttackPhase.Active), Is.EqualTo(AttackEventResult.IgnoredUnknownAttack));
             Assert.That(_fsm.CurrentState, Is.EqualTo(DefenseState.Observing));
         }
+
+        private sealed class RecordingStrategy : IDefenseStrategy, IAttackObserver, ICombatOutcomeObserver
+        {
+            private readonly DirectDefenseStrategy _inner;
+            public readonly List<long> Decided = new List<long>();
+            public readonly List<long> Observed = new List<long>();
+            public readonly List<(AttackDirectionSector Sector, CombatOutcome Outcome)> Outcomes
+                = new List<(AttackDirectionSector, CombatOutcome)>();
+
+            public RecordingStrategy(DirectDefenseStrategy inner) { _inner = inner; }
+
+            public DefenseCommand Decide(AttackEvent attack)
+            {
+                Decided.Add(attack.AttackId);
+                return _inner.Decide(attack);
+            }
+
+            public void Observe(AttackEvent attack) { Observed.Add(attack.AttackId); }
+
+            public void ObserveOutcome(AttackDirectionSector sector, CombatOutcome outcome)
+            {
+                Outcomes.Add((sector, outcome));
+            }
+        }
+
+        private RecordingStrategy UseRecordingStrategy()
+        {
+            var config = new DecisionConfig(minConfidence: 0.5f, reactionDelayMs: 250, activeDurationMs: 300);
+            var strategy = new RecordingStrategy(new DirectDefenseStrategy(DefenseMapping.MvpDefault, config));
+            _coordinator = new DefenseCoordinator(_fsm, strategy, config);
+            return strategy;
+        }
+
+        [Test]
+        public void GivenBusy_WhenAttackStarts_ItIsObservedButNotDecided()
+        {
+            var strategy = UseRecordingStrategy();
+            _coordinator.StartRound();
+            Send(10, AttackPhase.Started);
+            At(120);
+            Send(10, AttackPhase.Ended);
+
+            At(150);
+            Send(11, AttackPhase.Started);
+
+            Assert.That(strategy.Decided, Is.EqualTo(new long[] { 10 }));
+            Assert.That(strategy.Observed, Is.EqualTo(new long[] { 11 }));
+        }
+
+        [Test]
+        public void GivenLowConfidence_AttackIsObservedNotDecided()
+        {
+            var strategy = UseRecordingStrategy();
+            _coordinator.StartRound();
+
+            Send(1, AttackPhase.Started, confidence: 0.3f);
+
+            Assert.That(strategy.Decided, Is.Empty);
+            Assert.That(strategy.Observed, Is.EqualTo(new long[] { 1 }));
+        }
+
+        [Test]
+        public void GivenDefendedAttackAndDuplicates_NothingIsObservedTwice()
+        {
+            var strategy = UseRecordingStrategy();
+            _coordinator.StartRound();
+
+            Send(1, AttackPhase.Started);
+            Send(1, AttackPhase.Started);
+            Send(1, AttackPhase.Active);
+
+            Assert.That(strategy.Decided, Is.EqualTo(new long[] { 1 }));
+            Assert.That(strategy.Observed, Is.Empty);
+        }
+
+        [Test]
+        public void GivenOnContact_OutcomeIsForwardedOnceEvenIfFollowedByOnCombatResult()
+        {
+            var strategy = UseRecordingStrategy();
+            _coordinator.StartRound();
+            Send(1, AttackPhase.Started, ScreenRight);
+
+            var result = _coordinator.OnContact(1);
+            _coordinator.OnContact(1);
+            _coordinator.OnCombatResult(new CombatResult(1, CombatOutcome.Hit));
+
+            Assert.That(result.Outcome, Is.EqualTo(CombatOutcome.Hit));
+            Assert.That(strategy.Outcomes, Is.EqualTo(new[] { (AttackDirectionSector.East, CombatOutcome.Hit) }));
+        }
+
+        [Test]
+        public void GivenOnCombatResult_OutcomeIsForwardedOnce()
+        {
+            var strategy = UseRecordingStrategy();
+            _coordinator.StartRound();
+            Send(1, AttackPhase.Started, Above);
+
+            _coordinator.OnCombatResult(new CombatResult(1, CombatOutcome.Hit));
+            _coordinator.OnCombatResult(new CombatResult(1, CombatOutcome.Hit));
+
+            Assert.That(strategy.Outcomes, Is.EqualTo(new[] { (AttackDirectionSector.North, CombatOutcome.Hit) }));
+        }
+
+        [Test]
+        public void GivenNewRound_PreviousAttackSectorsAreCleared()
+        {
+            var strategy = UseRecordingStrategy();
+            _coordinator.StartRound();
+            Send(1, AttackPhase.Started, Above);
+
+            _coordinator.EndRound();
+            _coordinator.StartRound();
+            _coordinator.OnCombatResult(new CombatResult(1, CombatOutcome.Hit));
+
+            Assert.That(strategy.Outcomes, Is.Empty);
+        }
     }
 }

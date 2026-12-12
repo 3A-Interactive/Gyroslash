@@ -34,15 +34,10 @@ Paketler yoksa oyun yine derlenir ve çalışır, sadece sahnede düşman/kılı
 - Telefon uygulaması ayrı repoda: `3A-Interactive/mobile`. Protokol: plan-v2 `02-PROTOKOL.md` (UDP 9000, JSON).
 
 ---
+# Düşman Savunma AI'ı (`Packages/com.gyroslash.enemydefense` — Atakan)
 
-# Gyroslash — `enemy-state-machine` dalı (düşman savunma AI'ı)
-
-Bu dal, **Atakan**'ın düşman savunma modülünü oyun reposuna getirir: saldırıya göre savunma
-seçen, tepki/blok/kaçınma zamanlamasını yöneten state machine ve (sırada) oyuncunun alışkanlıklarını
-öğrenen adaptif strateji. Planın kaynağı: `plan-v2` → `gorevler/ATAKAN.md`, K7, K8, K11.
-
-> Bu dal **yalnızca yeni dosya ekler** (`Packages/com.gyroslash.enemydefense`, `Assets/Sandbox`,
-> `docs/enemy-defense`). `main`'deki veya `yigit` dalındaki hiçbir dosyaya dokunmaz; merge çakışması olmaz.
+Saldırıya göre savunma seçen, tepki/blok/kaçınma zamanlamasını yöneten FSM ve oyuncunun raunt içi
+alışkanlıklarını öğrenen adaptif strateji. Plan kaynağı: `plan-v2` → `gorevler/ATAKAN.md`, K7, K8, K11.
 
 ## Durum
 
@@ -52,99 +47,39 @@ seçen, tepki/blok/kaçınma zamanlamasını yöneten state machine ve (sırada)
 | Savunma FSM'i (`EnemyDefenseFsm`) | ✅ hazır |
 | Karar katmanı (`DefenseCoordinator`, `SectorClassifier`, `DefenseMapping`) | ✅ hazır |
 | Temas → `Hit / Blocked / Missed` (`OnContact`, K11) | ✅ hazır |
-| Edit Mode testleri | ✅ 180 test yeşil |
-| Fareyle deneme ortamı (`Assets/Sandbox`) | ✅ hazır |
-| Adaptif strateji (alışkanlığı öğrenme, K8) | 🚧 sırada |
-| Debug göstergesi (tahmin edilen sektör) | 🚧 sırada |
+| Adaptif strateji (`AdaptiveDefenseStrategy`: sıklık + sıra + `Hit` hafızası + üssel sönümleme + rampa + ardışık sınır + ritim bozma) | ✅ hazır |
+| Baskın Yön Kilidi (`LockedSector`: son 10'da 5 veya üst üste 4 → o yön %100 blok/dodge, yön değişince çözülür) | ✅ hazır |
+| Simetrik + Hıza Duyarlı `Dodge` (alt 3 sektör `225°/270°/315°` ve `speed >= 0.85` → `Dodge`) | ✅ hazır |
+| Ön-duruş ve debug sinyalleri (`AnticipatedSector`, `AnticipatedAction`, `LockedSector`, `LastPrediction`, `LastWasPrepared`) | ✅ hazır |
+| `EnemyDefenseLink.cs` adaptif strateji bağlantısı (gerçek sahne ~20-150 ms ölçümüne göre) | ✅ hazır |
+| Fareyle deneme ortamı (`Assets/Sandbox/MouseSandbox.cs`, `P` ayar paneli, `T` otomatik deney) | ✅ hazır |
 
-## Ekip için: kim ne yapacak?
+## Ekip için notlar
 
 ### Yiğit — Unity girdi, kılıç, saldırı algılama
-Senden iki şey bekliyorum, ikisi de `DefenseCoordinator`'a gider:
-
-1. **Her saldırıda `AttackEvent`:** `Started → Active* → Ended | Cancelled`, aynı `attackId` ile.
-   Karar yalnızca `Started`'da verilir. Sözleşme değişmedi (K7: sadece üreticisi sen oldun).
-   `incomingAngle` derece cinsinden, `0°` = ekranda sağ, saat yönünün tersine artar.
-2. **Kılıç düşmana değince:** `coordinator.OnContact(attackId)`.
-   Dönen `CombatResult` (`Blocked` / `Hit` / `Missed`) Latif'in hasar/skor kodunda kullanılır.
-   Aynı saldırının ikinci teması `null` döner (çift hasar yok).
-
-Ayrıca her karede `coordinator.Tick()` çağrılmalı. Kod örneği aşağıda.
+- `AttackEvent` ve `OnContact(attackId)` sözleşmeleri **değişmedi**.
+- `EnemyDefenseLink.cs` artık `AdaptiveDefenseStrategy` kullanıyor (`useAdaptiveStrategy = true`; istersen Inspector'dan kapatıp eski `DirectDefenseStrategy`'ye dönebilirsin).
+- Gerçek sahne ölçümüne (`~20-150 ms` savuruş) göre varsayılanlar: `guardRaiseDurationMs = 40`, normal `reactionDelayMs = 90` (`130 ms` → hızlı vuruşlar `Hit`), hazırlıklı/kilitli `preparedReactionDelayMs = 15` (`55 ms` → çoğu vuruş `Blocked/Missed`). Inspector'dan ince ayar yapabilirsin.
+- `AttackEvent.Speed` artık kullanılıyor: `speed >= 0.85` (Inspector'da `dodgeSpeedThreshold`) gelen çok hızlı savuruşlarda düşman sektörden bağımsız `Dodge` seçer.
+- `DefenseMapping.MvpDefault` güncellendi: alt 3 sektör (`SouthWest`, `South`, `SouthEast`) artık `Dodge`, üst 3'lü `GuardUp`, sağ `GuardLeft`, sol `GuardRight`.
 
 ### Latif — Arena, raunt, hasar/skor, UI
-- Raunt başında `coordinator.StartRound()`, bitişinde veya bağlantı kopunca `coordinator.EndRound()`.
-- `OnContact`'ın döndürdüğü sonuca göre hasar uygula: `Hit` = hasar, `Blocked`/`Missed` = 0.
-- Düşmanın görseli için `fsm.CurrentState` ve `fsm.ActiveCommand.Action`
-  (`GuardLeft`, `GuardRight`, `GuardUp`, `Dodge`) okunur ya da `fsm.Transitioned` olayı dinlenir.
-- Can sende: düşman ölünce `coordinator.OnKnockedOut()` çağır (FSM can tutmaz).
+- Raunt başında `Coordinator.StartRound()`, bitişinde veya bağlantı kopunca `Coordinator.EndRound()` çağır (tüm adaptif hafıza, kilit ve sayaçlar otomatik sıfırlanır).
+- `EnemyDefenseLink.CombatResolved` olayından gelen sonuca göre hasar uygula: `Hit` = hasar, `Blocked`/`Missed` = `0`.
+- Düşman görseli ve HUD için `EnemyDefenseLink.AdaptiveStrategy` üzerinden şu alanları doğrudan okuyabilirsin:
+  - `AnticipatedSector` / `AnticipatedAction`: bir sonraki saldırı gelmeden önce düşmanın beklediği yön/eylem (hazırlık duruşu veya sunum HUD'u için).
+  - `LockedSector`: oyuncu tek yönü spamladığında kilitlenen sektör (`null` değilse ekranda `"KİLİTLİ"` gösterilebilir).
+  - `LastPrediction`, `LastPredictionShare`, `LastWasPrepared`, `LastRhythmBroken`.
+- Can sende: düşman ölünce `Coordinator.OnKnockedOut()` çağır (FSM can tutmaz).
 
 ### Enes ve Alkan — Mobil
-Bu modülle doğrudan bağlantınız yok. Telefon sadece ham hareket verisi gönderir (K4);
-saldırı algılama Yiğit'te, savunma kararı bu pakette. Elinizde gerçek telefon kaydı olursa Atakan'a
-iletin: adaptif stratejinin gecikme/eşik ayarı gerçek veriyle yapılacak.
-
-## Hızlı entegrasyon
-
-Paket `Packages/com.gyroslash.enemydefense` altında **gömülü (embedded) paket** olarak durur;
-Unity klasörü görünce otomatik tanır, `manifest.json`'a bir şey eklemek gerekmez. Çekirdek
-(`EnemyDefense.Runtime`) saf C#'tır, `UnityEngine` bilmez.
-
-```csharp
-using EnemyDefense.Configuration;
-using EnemyDefense.Decision;
-using EnemyDefense.Domain;
-using EnemyDefense.FSM;
-using EnemyDefense.Timing;
-
-// IClock: monoton milisaniye saati (ADR-0009)
-class UnityClock : IClock { public long NowMs => (long)(Time.timeAsDouble * 1000.0); }
-
-var fsm = new EnemyDefenseFsm(new DefenseTimingConfig(80, 400, 200, 2000), new UnityClock());
-var config = new DecisionConfig(minConfidence: 0.5f, reactionDelayMs: 250, activeDurationMs: 300);
-var coordinator = new DefenseCoordinator(
-    fsm, new DirectDefenseStrategy(DefenseMapping.MvpDefault, config), config);
-
-coordinator.StartRound();                         // Latif: raunt başladı
-void Update() { coordinator.Tick(); }             // her karede
-coordinator.OnAttackEvent(attackEvent);           // Yiğit: AttackDetector çıktısı
-CombatResult r = coordinator.OnContact(attackId); // Yiğit: kılıç değdi → Latif: r.Outcome
-coordinator.EndRound();                           // Latif: raunt bitti / bağlantı koptu
-```
-
-Süreler (`80, 400, 200, 2000` ve `250, 300`) örnek değerlerdir; demoda oyun hissine göre ayarlanır.
-Bu değerlerin kodda sabit kalmaması için config'e alınması planlıdır.
+- Değişiklik yok; telefon sadece ham sensör verisi yollar (K4). Gerçek telefon kayıtlarıyla `EnemyDefenseLink`'teki `90 ms / 15 ms` ve `dodgeSpeedThreshold = 0.85` değerlerini birlikte ince ayar yapacağız.
 
 ## Elle deneme: `Assets/Sandbox`
 
-Telefon veya kılıç olmadan savunmayı fareyle denemek için:
-
-1. Boş bir GameObject oluştur, `MouseSandbox` bileşenini ekle, Play'e bas.
-2. Düşmanın bir yanına **sol tıkla**: saldırı o taraftan gelir, 0,5 sn sonra temas olur.
-   Sonuç ekranda `HIT / BLOCKED / MISSED` olarak yazar. `R` yeni raunt, `K` KO.
-
-Yeni Input System (`ENABLE_INPUT_SYSTEM`) ve eski Input Manager birlikte desteklenir.
-Bu klasör oyun için gerekli değildir; istenirse silinebilir.
+Telefon veya kılıç olmadan adaptif AI'ı fareyle denemek için boş bir GameObject'e `MouseSandbox` ekle ve Play'e bas (`AutoStart = false`, oyun sahnelerini bozmaz):
+- **Sol tık:** saldırı yönü | **`P`:** canlı ayar paneli | **`T`:** otomatik deney raporu | **`R`:** yeni raunt | **`K`:** KO.
 
 ## Testler
 
-Testler `Packages/com.gyroslash.enemydefense/Tests/Editor` altındadır. Oyun reposunun
-`manifest.json`'ında `com.unity.test-framework` yok; test görmek isteyen **Window → Package Manager**'dan
-**Test Framework**'ü eklesin, sonra **Window → General → Test Runner → EditMode → Run All**.
-Test framework yoksa test assembly'si sessizce atlanır, oyun derlemesi etkilenmez.
-
-## Belgeler (`docs/enemy-defense/`)
-
-- [PLANS.md](docs/enemy-defense/PLANS.md): Atakan'ın aşamalı yapılacaklar planı
-- [architecture/OVERVIEW.md](docs/enemy-defense/architecture/OVERVIEW.md): mimari ve veri akışı
-- [adr/](docs/enemy-defense/adr/README.md): karar kayıtları
-- [CHANGELOG.md](docs/enemy-defense/CHANGELOG.md)
-
-> [!WARNING]
-> Bu belgeler `plan-v2`'den önce yazıldı. `plan-v2` ile çelişirse **`plan-v2` geçerlidir**.
-> Özellikle: ADR-0012 ve `PHASE_GUIDE.md`'deki *Faz AD* (Atakan'ın Attack Detector'ı) **geçersizdir**
-> (K7: saldırı algılama Yiğit'te). Belge temizliği yapılacak.
-
-## İletişim
-
-Soru veya sözleşme değişikliği için önce gruba yazın, sonra değiştirin (plan-v2 kuralı).
-`AttackEvent` ve `OnContact` imzaları sabittir; değişecekse Atakan'a haber verin.
+Testler `Packages/com.gyroslash.enemydefense/Tests/Editor` altındadır. Test görmek isteyen **Window → Package Manager**'dan **Test Framework**'ü ekleyip **Window → General → Test Runner → EditMode → Run All** çalıştırabilir.

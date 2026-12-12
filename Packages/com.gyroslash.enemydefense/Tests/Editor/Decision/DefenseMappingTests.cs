@@ -13,9 +13,9 @@ namespace EnemyDefense.Tests.Decision
         [TestCase(AttackDirectionSector.North, DefenseAction.GuardUp)]
         [TestCase(AttackDirectionSector.NorthWest, DefenseAction.GuardUp)]
         [TestCase(AttackDirectionSector.West, DefenseAction.GuardRight)]
-        [TestCase(AttackDirectionSector.SouthWest, DefenseAction.GuardRight)]
+        [TestCase(AttackDirectionSector.SouthWest, DefenseAction.Dodge)]
         [TestCase(AttackDirectionSector.South, DefenseAction.Dodge)]
-        [TestCase(AttackDirectionSector.SouthEast, DefenseAction.GuardLeft)]
+        [TestCase(AttackDirectionSector.SouthEast, DefenseAction.Dodge)]
         public void MvpDefault_MatchesAdr0003Table(AttackDirectionSector sector, DefenseAction expected)
         {
             Assert.That(DefenseMapping.MvpDefault.ActionFor(sector), Is.EqualTo(expected));

@@ -16,7 +16,7 @@ namespace Gyroslash.Combat
     ///
     /// Savunma kararı ve sonuç hesabı tamamen Atakan'ın paketinde. Raunt (StartRound/EndRound) ve
     /// hasar Latif'in: Latif'in RoundManager'ı gelene kadar autoStartRound ile raunt Play'de açılır.
-    /// Latif sonuçları CombatResolved'dan dinler, düşman görseli için Fsm'i okur.
+    /// Latif sonuçları CombatResolved'dan dinler, düşman görseli için Fsm ve Strategy'yi okur.
     /// </summary>
     public class EnemyDefenseLink : MonoBehaviour
     {
@@ -26,24 +26,37 @@ namespace Gyroslash.Combat
         [Tooltip("Latif'in raunt yöneticisi gelene kadar: Play'e basınca raunt kendiliğinden başlasın.")]
         public bool autoStartRound = true;
 
-        [Header("Atakan'ın paketinin ayarları (örnek değerler, demoda ayarlanır)")]
+        [Header("Atakan'ın paketinin ayarları (gerçek sahne ~20-150 ms savuruş süresine göre)")]
         [Tooltip("Kalkanı kaldırma süresi. Düşman saldırı başladıktan reactionDelayMs + bu kadar ms sonra bloklamaya başlar.")]
         public int guardRaiseDurationMs = 40;
         public int dodgeDurationMs = 400;
         public int recoveryDurationMs = 200;
         public int respawnDurationMs = 2000;
         [Range(0f, 1f)] public float minConfidence = 0.5f;
-        [Tooltip("Düşmanın tepki süresi. Blok, saldırı başladıktan reactionDelayMs + guardRaiseDurationMs sonra açılır. " +
-                 "Savuruş düşmana ~20-150 ms'de varıyor; toplam bundan büyükse düşman HİÇ bloklayamaz (eski 250+80'in derdi). " +
-                 "20+40 = 60 ms: kısa/hızlı savuruş geçer (HIT), uzaktan gelen bloklanır (BLOCKED).")]
-        public int reactionDelayMs = 20;
+        [Tooltip("Normal (tahmin tutmayan / yön değişen) tepki süresi. 90+40=130 ms: hızlı savuruşlar geçer (HIT).")]
+        public int reactionDelayMs = 90;
         public int activeDurationMs = 300;
+
+        [Header("Adaptif AI (Atakan)")]
+        [Tooltip("Kapalıysa eski sabit DirectDefenseStrategy çalışır.")]
+        public bool useAdaptiveStrategy = true;
+        [Tooltip("Tahmin tutunca veya baskın yön kilitlenince tepki süresi. 15+40=55 ms: çoğu savuruş bloklanır/kaçılır.")]
+        public int preparedReactionDelayMs = 15;
+        [Range(0f, 1f)] public float maxPreparedRatio = 0.75f;
+        [Tooltip("Bu hız ve üstündeki savuruşlarda düşman sektörden bağımsız Dodge yapar (0 = kapalı).")]
+        [Range(0f, 1f)] public float dodgeSpeedThreshold = 0.85f;
+        [Tooltip("Son 10 saldırıda aynı sektör bu sayıya ulaşırsa %100 kilitlenir (0 = kapalı).")]
+        public int lockdownWindowCount = 5;
+        [Tooltip("Aynı sektöre üst üste bu kadar vurulursa %100 kilitlenir (0 = kapalı).")]
+        public int lockdownStreak = 4;
 
         /// <summary>Temasın sonucu. Latif hasar/skoru buradan alır.</summary>
         public event Action<CombatResult> CombatResolved;
 
         public DefenseCoordinator Coordinator { get; private set; }
         public EnemyDefenseFsm Fsm { get; private set; }
+        /// <summary>Adaptif strateji aktifse buradan AnticipatedSector, AnticipatedAction, LockedSector, LastPrediction okunur.</summary>
+        public AdaptiveDefenseStrategy AdaptiveStrategy { get; private set; }
         public CombatResult LastResult { get; private set; }
         public AttackEventResult LastAttackEventResult { get; private set; }
 
@@ -57,12 +70,42 @@ namespace Gyroslash.Combat
             if (detector == null) detector = FindAnyObjectByType<AttackDetector>();
             if (contact == null) contact = FindAnyObjectByType<SwordContact>();
 
+            var clock = new UnityClock();
             Fsm = new EnemyDefenseFsm(
                 new DefenseTimingConfig(guardRaiseDurationMs, dodgeDurationMs, recoveryDurationMs, respawnDurationMs),
-                new UnityClock());
+                clock);
             var decision = new DecisionConfig(minConfidence, reactionDelayMs, activeDurationMs);
-            Coordinator = new DefenseCoordinator(
-                Fsm, new DirectDefenseStrategy(DefenseMapping.MvpDefault, decision), decision);
+
+            IDefenseStrategy strategy;
+            if (useAdaptiveStrategy)
+            {
+                var def = AdaptationConfig.Default;
+                var adaptation = new AdaptationConfig(
+                    windowSize: def.WindowSize,
+                    minSamples: def.MinSamples,
+                    minPredictionShare: def.MinPredictionShare,
+                    preparedReactionDelayMs: preparedReactionDelayMs,
+                    maxPreparedRatio: maxPreparedRatio,
+                    frequencyWeight: def.FrequencyWeight,
+                    sequenceWeight: def.SequenceWeight,
+                    rampDurationMs: def.RampDurationMs,
+                    rampStartFraction: def.RampStartFraction,
+                    decayFactor: def.DecayFactor,
+                    hitWeight: def.HitWeight,
+                    maxConsecutivePrepared: def.MaxConsecutivePrepared,
+                    rhythmBreakMultiplier: def.RhythmBreakMultiplier,
+                    lockdownWindowCount: lockdownWindowCount,
+                    lockdownStreak: lockdownStreak,
+                    dodgeSpeedThreshold: dodgeSpeedThreshold);
+                AdaptiveStrategy = new AdaptiveDefenseStrategy(DefenseMapping.MvpDefault, decision, adaptation, clock);
+                strategy = AdaptiveStrategy;
+            }
+            else
+            {
+                strategy = new DirectDefenseStrategy(DefenseMapping.MvpDefault, decision);
+            }
+
+            Coordinator = new DefenseCoordinator(Fsm, strategy, decision);
         }
 
         private void OnEnable()

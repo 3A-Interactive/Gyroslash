@@ -38,9 +38,9 @@ namespace EnemyDefense.Decision
                 { AttackDirectionSector.North, DefenseAction.GuardUp },
                 { AttackDirectionSector.NorthWest, DefenseAction.GuardUp },
                 { AttackDirectionSector.West, DefenseAction.GuardRight },
-                { AttackDirectionSector.SouthWest, DefenseAction.GuardRight },
+                { AttackDirectionSector.SouthWest, DefenseAction.Dodge },
                 { AttackDirectionSector.South, DefenseAction.Dodge },
-                { AttackDirectionSector.SouthEast, DefenseAction.GuardLeft }
+                { AttackDirectionSector.SouthEast, DefenseAction.Dodge }
             });
 
         public DefenseAction ActionFor(AttackDirectionSector sector)

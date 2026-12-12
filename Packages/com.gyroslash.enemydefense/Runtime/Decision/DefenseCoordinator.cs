@@ -19,6 +19,8 @@ namespace EnemyDefense.Decision
         private readonly HashSet<long> _openAttackIds = new HashSet<long>();
         private readonly HashSet<long> _closedAttackIds = new HashSet<long>();
         private readonly HashSet<long> _resolvedAttackIds = new HashSet<long>();
+        private readonly Dictionary<long, AttackDirectionSector> _attackSectors = new Dictionary<long, AttackDirectionSector>();
+        private readonly HashSet<long> _outcomeNotifiedAttackIds = new HashSet<long>();
 
         public DefenseCoordinator(EnemyDefenseFsm fsm, IDefenseStrategy strategy, DecisionConfig config)
         {
@@ -47,7 +49,9 @@ namespace EnemyDefense.Decision
 
         public bool OnCombatResult(CombatResult result)
         {
-            return _fsm.OnCombatResult(result);
+            var transitioned = _fsm.OnCombatResult(result);
+            NotifyOutcome(result);
+            return transitioned;
         }
 
         /// <summary>
@@ -74,6 +78,7 @@ namespace EnemyDefense.Decision
 
             var result = new CombatResult(attackId, outcome);
             _fsm.OnCombatResult(result);
+            NotifyOutcome(result);
             return result;
         }
 
@@ -111,10 +116,17 @@ namespace EnemyDefense.Decision
                 return AttackEventResult.IgnoredDuplicate;
 
             _openAttackIds.Add(attack.AttackId);
+            _attackSectors[attack.AttackId] = SectorClassifier.Classify(attack.IncomingAngle);
             if (attack.Confidence < _config.MinConfidence)
+            {
+                (_strategy as IAttackObserver)?.Observe(attack);
                 return AttackEventResult.TrackedLowConfidence;
+            }
             if (_fsm.CurrentState != DefenseState.Observing)
+            {
+                (_strategy as IAttackObserver)?.Observe(attack);
                 return AttackEventResult.IgnoredWhileBusy;
+            }
 
             return _fsm.TryBeginDefense(_strategy.Decide(attack))
                 ? AttackEventResult.DefenseStarted
@@ -135,11 +147,25 @@ namespace EnemyDefense.Decision
             return AttackEventResult.Closed;
         }
 
+        private void NotifyOutcome(CombatResult result)
+        {
+            if (result == null)
+                return;
+            if (!_attackSectors.TryGetValue(result.AttackId, out var sector))
+                return;
+            if (!_outcomeNotifiedAttackIds.Add(result.AttackId))
+                return;
+            (_strategy as ICombatOutcomeObserver)?.ObserveOutcome(sector, result.Outcome);
+        }
+
         private void ResetRoundState()
         {
             _openAttackIds.Clear();
             _closedAttackIds.Clear();
             _resolvedAttackIds.Clear();
+            _attackSectors.Clear();
+            _outcomeNotifiedAttackIds.Clear();
+            (_strategy as IRoundResettable)?.ResetRound();
         }
     }
 }
