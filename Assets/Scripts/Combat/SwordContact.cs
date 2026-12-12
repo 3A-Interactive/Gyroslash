@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Gyroslash.Combat
@@ -14,7 +15,9 @@ namespace Gyroslash.Combat
     ///   - Sadece SwordTarget taşıyan objeye değerse sayılır.
     ///   - Sadece saldırı sürerken (ya da az önce bittiyse) sayılır. Kılıcı düşmana dayayıp beklemek temas değil.
     ///   - Bir saldırı en fazla BİR temas üretir (çift hasar olmasın).
-    ///   - Enter yanında Stay de dinlenir: kılıç düşmanın içindeyken saldırı başlarsa da yakalansın.
+    ///   - Kılıç saldırı BAŞLAMADAN önce zaten düşmanın içindeyse (oyuncu kılıcı düşmana dayamış) o temas sayılmaz;
+    ///     kılıç düşmandan çıkıp saldırı sırasında tekrar GİRMELİ. Yoksa her saldırı daha başladığı an temas sayılır,
+    ///     düşman tepki veremeden HIT yer.
     /// </summary>
     public class SwordContact : MonoBehaviour
     {
@@ -28,18 +31,37 @@ namespace Gyroslash.Combat
 
         public long LastContactAttackId { get; private set; } = -1;
 
+        // Fizik adımı Update'ten önce koşar: giriş, saldırının algılandığı kareden birkaç ms önce görünebilir.
+        private const long EnterToleranceMs = 30;
+
+        // Her collider'a kılıcın en son ne zaman GİRDİĞİ (AttackDetector.NowMs).
+        private readonly Dictionary<Collider, long> _enteredAtMs = new Dictionary<Collider, long>();
+
         private void Awake()
         {
             if (detector == null)
                 detector = FindAnyObjectByType<AttackDetector>();
         }
 
-        private void OnTriggerEnter(Collider other) => TryContact(other);
+        private void OnTriggerEnter(Collider other)
+        {
+            _enteredAtMs[other] = AttackDetector.NowMs;
+            TryContact(other);
+        }
+
+        // Stay: fizik adımı kare ile aynı anda olmayabilir; giriş saldırıdan sonraysa birkaç ms geç de yakala.
         private void OnTriggerStay(Collider other) => TryContact(other);
+
+        private void OnTriggerExit(Collider other) => _enteredAtMs.Remove(other);
 
         private void TryContact(Collider other)
         {
             if (detector == null)
+                return;
+
+            // Saldırı sürüyorsa: kılıç bu collider'a saldırı başladıktan SONRA girmiş olmalı.
+            var startedAt = detector.CurrentAttackStartedAtMs;
+            if (startedAt >= 0 && (!_enteredAtMs.TryGetValue(other, out var enteredAt) || enteredAt < startedAt - EnterToleranceMs))
                 return;
 
             var target = other.GetComponentInParent<SwordTarget>();

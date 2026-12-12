@@ -27,12 +27,16 @@ namespace Gyroslash.Combat
         public bool autoStartRound = true;
 
         [Header("Atakan'ın paketinin ayarları (örnek değerler, demoda ayarlanır)")]
-        public int guardRaiseDurationMs = 80;
+        [Tooltip("Kalkanı kaldırma süresi. Düşman saldırı başladıktan reactionDelayMs + bu kadar ms sonra bloklamaya başlar.")]
+        public int guardRaiseDurationMs = 40;
         public int dodgeDurationMs = 400;
         public int recoveryDurationMs = 200;
         public int respawnDurationMs = 2000;
         [Range(0f, 1f)] public float minConfidence = 0.5f;
-        public int reactionDelayMs = 250;
+        [Tooltip("Düşmanın tepki süresi. Blok, saldırı başladıktan reactionDelayMs + guardRaiseDurationMs sonra açılır. " +
+                 "Savuruş düşmana ~20-150 ms'de varıyor; toplam bundan büyükse düşman HİÇ bloklayamaz (eski 250+80'in derdi). " +
+                 "20+40 = 60 ms: kısa/hızlı savuruş geçer (HIT), uzaktan gelen bloklanır (BLOCKED).")]
+        public int reactionDelayMs = 20;
         public int activeDurationMs = 300;
 
         /// <summary>Temasın sonucu. Latif hasar/skoru buradan alır.</summary>

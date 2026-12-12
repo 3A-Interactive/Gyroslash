@@ -52,7 +52,12 @@ namespace Gyroslash.Combat
         public float CurrentTipSpeed { get; private set; }
 
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
-        private static long NowMs => Clock.ElapsedMilliseconds;
+
+        /// <summary>Detector'ın saati, ms. SwordContact aynı saati kullanır.</summary>
+        public static long NowMs => Clock.ElapsedMilliseconds;
+
+        /// <summary>Sürmekte olan saldırının başladığı an (NowMs cinsinden). Saldırı yoksa -1.</summary>
+        public long CurrentAttackStartedAtMs => _attacking ? _startedAtMs : -1;
 
         private AttackDetectorConfig _cfg;
         private long _nextAttackId = 1;

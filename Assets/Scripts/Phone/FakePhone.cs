@@ -93,9 +93,12 @@ namespace Gyroslash.Phone
             if (receiver != null && receiver.DeviceName == DeviceName)
                 _nameAtEnable = DeviceName;
 
-            if (autoDisableOnRealPhone && receiver != null && receiver.IsConnected &&
+            var realHello = receiver != null && receiver.IsConnected &&
                 receiver.DeviceName != DeviceName && receiver.DeviceName != "-" &&
-                receiver.DeviceName != _nameAtEnable)
+                receiver.DeviceName != _nameAtEnable;
+            // Telefon Unity'den önce bağlandıysa hello'su gelmez; örneği başka bir makineden gelirse yine gerçek telefondur.
+            var realSamples = receiver != null && receiver.IsConnected && receiver.HasSample && !receiver.LastSampleFromLocalhost;
+            if (autoDisableOnRealPhone && (realHello || realSamples))
             {
                 UnityEngine.Debug.Log($"[FakePhone] Gerçek telefon bağlandı ({receiver.DeviceName}), FakePhone kapatıldı. Geri açmak için F2.");
                 enabled = false;

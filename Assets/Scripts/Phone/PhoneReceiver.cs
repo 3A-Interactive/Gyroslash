@@ -46,6 +46,12 @@ namespace Gyroslash.Phone
 
         public string DeviceName { get; private set; } = "-";
 
+        /// <summary>
+        /// Son sensör örneği bu bilgisayarın kendisinden mi geldi (FakePhone)? Telefon Unity'den önce bağlanırsa
+        /// hello'yu kaçırırız ama örnekleri gelir; FakePhone bunu görüp kendini kapatır, iki kaynak karışmaz.
+        /// </summary>
+        public bool LastSampleFromLocalhost { get; private set; } = true;
+
         // ---- thread'ler arası paylaşılan veriler (hepsi _lock ile korunur) ----
         private readonly object _lock = new object();
         private PhoneSample _sharedSample;
@@ -54,6 +60,7 @@ namespace Gyroslash.Phone
         private long _sharedLostThisSecond;
         private long _lastSeq = -1;
         private string _sharedDeviceName;
+        private bool _sharedFromLocalhost = true;
 
         private readonly ConcurrentQueue<string> _commands = new ConcurrentQueue<string>();
 
@@ -174,7 +181,7 @@ namespace Gyroslash.Phone
             switch (packet.type)
             {
                 case PhonePacket.TypeSample:
-                    HandleSample(packet);
+                    HandleSample(packet, IPAddress.IsLoopback(sender.Address));
                     break;
 
                 case PhonePacket.TypeHello:
@@ -192,7 +199,7 @@ namespace Gyroslash.Phone
             }
         }
 
-        private void HandleSample(PhonePacket p)
+        private void HandleSample(PhonePacket p, bool fromLocalhost)
         {
             if (p.q == null || p.q.Length < 4)
                 return;
@@ -219,6 +226,7 @@ namespace Gyroslash.Phone
                 _lastSeq = p.seq;
 
                 _sharedSample = sample;
+                _sharedFromLocalhost = fromLocalhost;
                 _sharedHasNew = true;
                 _sharedCountThisSecond++;
             }
@@ -242,6 +250,7 @@ namespace Gyroslash.Phone
                 if (_sharedHasNew)
                 {
                     LatestSample = _sharedSample;
+                    LastSampleFromLocalhost = _sharedFromLocalhost;
                     HasSample = true;
                     _sharedHasNew = false;
                 }

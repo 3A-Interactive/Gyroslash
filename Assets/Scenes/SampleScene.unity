@@ -987,12 +987,12 @@ MonoBehaviour:
   detector: {fileID: 1029185390}
   contact: {fileID: 1666647311}
   autoStartRound: 1
-  guardRaiseDurationMs: 80
+  guardRaiseDurationMs: 40
   dodgeDurationMs: 400
   recoveryDurationMs: 200
   respawnDurationMs: 2000
   minConfidence: 0.5
-  reactionDelayMs: 250
+  reactionDelayMs: 20
   activeDurationMs: 300
 --- !u!114 &1029185390
 MonoBehaviour:

@@ -13,7 +13,7 @@ namespace Gyroslash.EditorTools
     /// Her şey Undo ile geri alınabilir (Ctrl+Z).
     ///
     /// Oluşturduğu yapı:
-    ///   PhoneSystems     (PhoneReceiver + FakePhone + PhoneDebugHud + AttackDetector + EnemyDefenseLink)
+    ///   PhoneSystems     (PhoneReceiver + FakePhone + PhoneDebugHud + AttackDetector + EnemyDefenseLink + CombatDebugView)
     ///   Main Camera
     ///     └ SwordPivot   (SwordController + SwordContact + kinematik Rigidbody; el gibi, ekranın sağ altında)
     ///         ├ Hilt     (kabza, collider yok)
@@ -52,6 +52,7 @@ namespace Gyroslash.EditorTools
             GetOrAdd<FakePhone>(systems);
             var detector = GetOrAdd<AttackDetector>(systems);
             var defense = GetOrAdd<EnemyDefenseLink>(systems);
+            GetOrAdd<CombatDebugView>(systems);   // sadece debug: iz, parlama, büyük sonuç yazısı
 
             // --- Kılıç ---
             var sword = Object.FindAnyObjectByType<SwordController>();
