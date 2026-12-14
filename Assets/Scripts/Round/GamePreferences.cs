@@ -20,18 +20,28 @@ namespace Gyroslash.Round
         private const string DurationKey = "Gyroslash.RoundDuration";
         private const string DifficultyKey = "Gyroslash.Difficulty";
         private const string MouseSensitivityKey = "Gyroslash.MouseSensitivity";
+        private const string MouseSensitivityFloatKey = "Gyroslash.MouseSensitivityFloat";
+        private const string FullscreenKey = "Gyroslash.Fullscreen";
+        private const string VSyncKey = "Gyroslash.VSync";
+        private const string TargetFpsKey = "Gyroslash.TargetFps";
+
+        private static readonly int[] DurationChoices = { 45, 60, 90 };
+        private static readonly int[] TargetFpsChoices = { 0, 60, 120, 144 };
 
         private static bool _loaded;
 
         public static int RoundDurationSeconds { get; private set; } = 60;
         public static DifficultyPreset Difficulty { get; private set; } = DifficultyPreset.Warrior;
         public static int MouseSensitivityLevel { get; private set; } = 1;
+        public static float MouseSensitivity { get; private set; } = 0.30f;
+        public static bool Fullscreen { get; private set; } = true;
+        public static bool VSyncEnabled { get; private set; } = true;
+        public static int TargetFrameRate { get; private set; }
         public static int BestScore { get; private set; }
         public static int BestRound { get; private set; }
         public static int TotalDefeats { get; private set; }
 
-        public static float MouseSensitivityValue =>
-            MouseSensitivityLevel == 0 ? 0.18f : MouseSensitivityLevel == 2 ? 0.48f : 0.30f;
+        public static float MouseSensitivityValue => MouseSensitivity;
 
         public static event Action Changed;
 
@@ -45,15 +55,32 @@ namespace Gyroslash.Round
             Difficulty = Enum.IsDefined(typeof(DifficultyPreset), diff) ? (DifficultyPreset)diff : DifficultyPreset.Warrior;
             var sens = PlayerPrefs.GetInt(MouseSensitivityKey, 1);
             MouseSensitivityLevel = Mathf.Clamp(sens, 0, 2);
+            if (PlayerPrefs.HasKey(MouseSensitivityFloatKey))
+                MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(MouseSensitivityFloatKey, 0.30f), 0.10f, 0.60f);
+            else
+                MouseSensitivity = MouseSensitivityLevel == 0 ? 0.18f : MouseSensitivityLevel == 2 ? 0.48f : 0.30f;
+            Fullscreen = PlayerPrefs.GetInt(FullscreenKey, Screen.fullScreen ? 1 : 0) != 0;
+            VSyncEnabled = PlayerPrefs.GetInt(VSyncKey, 1) != 0;
+            var fps = PlayerPrefs.GetInt(TargetFpsKey, 0);
+            TargetFrameRate = System.Array.IndexOf(TargetFpsChoices, fps) >= 0 ? fps : 0;
             BestScore = Mathf.Max(0, PlayerPrefs.GetInt(BestScoreKey, 0));
             BestRound = Mathf.Max(0, PlayerPrefs.GetInt(BestRoundKey, 0));
             TotalDefeats = Mathf.Max(0, PlayerPrefs.GetInt(TotalDefeatsKey, 0));
+            ApplyDisplaySettings();
         }
 
         public static void CycleDuration()
         {
+            StepDuration(1);
+        }
+
+        public static void StepDuration(int delta)
+        {
             EnsureLoaded();
-            RoundDurationSeconds = RoundDurationSeconds == 45 ? 60 : RoundDurationSeconds == 60 ? 90 : 45;
+            var idx = System.Array.IndexOf(DurationChoices, RoundDurationSeconds);
+            if (idx < 0) idx = 1;
+            idx = (idx + delta % DurationChoices.Length + DurationChoices.Length) % DurationChoices.Length;
+            RoundDurationSeconds = DurationChoices[idx];
             PlayerPrefs.SetInt(DurationKey, RoundDurationSeconds);
             PlayerPrefs.Save();
             Changed?.Invoke();
@@ -61,12 +88,14 @@ namespace Gyroslash.Round
 
         public static void CycleDifficulty()
         {
+            StepDifficulty(1);
+        }
+
+        public static void StepDifficulty(int delta)
+        {
             EnsureLoaded();
-            Difficulty = Difficulty == DifficultyPreset.Apprentice
-                ? DifficultyPreset.Warrior
-                : Difficulty == DifficultyPreset.Warrior
-                    ? DifficultyPreset.Champion
-                    : DifficultyPreset.Apprentice;
+            var val = ((int)Difficulty + delta % 3 + 3) % 3;
+            Difficulty = (DifficultyPreset)val;
             PlayerPrefs.SetInt(DifficultyKey, (int)Difficulty);
             PlayerPrefs.Save();
             Changed?.Invoke();
@@ -76,10 +105,115 @@ namespace Gyroslash.Round
         {
             EnsureLoaded();
             MouseSensitivityLevel = (MouseSensitivityLevel + 1) % 3;
+            MouseSensitivity = MouseSensitivityLevel == 0 ? 0.18f : MouseSensitivityLevel == 2 ? 0.48f : 0.30f;
             PlayerPrefs.SetInt(MouseSensitivityKey, MouseSensitivityLevel);
+            PlayerPrefs.SetFloat(MouseSensitivityFloatKey, MouseSensitivity);
             PlayerPrefs.Save();
             ApplyMouseSensitivity();
             Changed?.Invoke();
+        }
+
+        public static void SetMouseSensitivity(float value)
+        {
+            EnsureLoaded();
+            MouseSensitivity = Mathf.Clamp(value, 0.10f, 0.60f);
+            MouseSensitivityLevel = MouseSensitivity < 0.24f ? 0 : MouseSensitivity > 0.39f ? 2 : 1;
+            PlayerPrefs.SetInt(MouseSensitivityKey, MouseSensitivityLevel);
+            PlayerPrefs.SetFloat(MouseSensitivityFloatKey, MouseSensitivity);
+            PlayerPrefs.Save();
+            ApplyMouseSensitivity();
+            Changed?.Invoke();
+        }
+
+        public static void SetFullscreen(bool enabled)
+        {
+            EnsureLoaded();
+            Fullscreen = enabled;
+            PlayerPrefs.SetInt(FullscreenKey, Fullscreen ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyDisplaySettings();
+            Changed?.Invoke();
+        }
+
+        public static void SetVSync(bool enabled)
+        {
+            EnsureLoaded();
+            VSyncEnabled = enabled;
+            PlayerPrefs.SetInt(VSyncKey, VSyncEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyDisplaySettings();
+            Changed?.Invoke();
+        }
+
+        public static void StepTargetFrameRate(int delta)
+        {
+            EnsureLoaded();
+            var idx = System.Array.IndexOf(TargetFpsChoices, TargetFrameRate);
+            if (idx < 0) idx = 0;
+            idx = (idx + delta % TargetFpsChoices.Length + TargetFpsChoices.Length) % TargetFpsChoices.Length;
+            TargetFrameRate = TargetFpsChoices[idx];
+            PlayerPrefs.SetInt(TargetFpsKey, TargetFrameRate);
+            PlayerPrefs.Save();
+            ApplyDisplaySettings();
+            Changed?.Invoke();
+        }
+
+        public static string TargetFrameRateLabel()
+        {
+            EnsureLoaded();
+            return TargetFrameRate <= 0 ? "Sınırsız" : $"{TargetFrameRate} FPS";
+        }
+
+        public static void ApplyDisplaySettings()
+        {
+            Screen.fullScreen = Fullscreen;
+            QualitySettings.vSyncCount = VSyncEnabled ? 1 : 0;
+            Application.targetFrameRate = TargetFrameRate <= 0 ? -1 : TargetFrameRate;
+        }
+
+        public static void ResetRecords()
+        {
+            EnsureLoaded();
+            BestScore = 0;
+            BestRound = 0;
+            TotalDefeats = 0;
+            PlayerPrefs.SetInt(BestScoreKey, 0);
+            PlayerPrefs.SetInt(BestRoundKey, 0);
+            PlayerPrefs.SetInt(TotalDefeatsKey, 0);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
+        public static void ResetAllDefaults()
+        {
+            EnsureLoaded();
+            RoundDurationSeconds = 60;
+            Difficulty = DifficultyPreset.Warrior;
+            MouseSensitivityLevel = 1;
+            MouseSensitivity = 0.30f;
+            VSyncEnabled = true;
+            TargetFrameRate = 0;
+            PlayerPrefs.SetInt(DurationKey, RoundDurationSeconds);
+            PlayerPrefs.SetInt(DifficultyKey, (int)Difficulty);
+            PlayerPrefs.SetInt(MouseSensitivityKey, MouseSensitivityLevel);
+            PlayerPrefs.SetFloat(MouseSensitivityFloatKey, MouseSensitivity);
+            PlayerPrefs.SetInt(VSyncKey, 1);
+            PlayerPrefs.SetInt(TargetFpsKey, 0);
+            PlayerPrefs.Save();
+            ApplyMouseSensitivity();
+            ApplyDisplaySettings();
+            AudioPreferences.ResetDefaults();
+            Changed?.Invoke();
+        }
+
+        public static string DifficultyShortLabel(DifficultyPreset preset)
+        {
+            switch (preset)
+            {
+                case DifficultyPreset.Apprentice: return "Çırak";
+                case DifficultyPreset.Champion: return "Şampiyon";
+                default: return "Savaşçı";
+            }
         }
 
         public static string MouseSensitivityLabel()

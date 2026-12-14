@@ -15,6 +15,11 @@ namespace Gyroslash.Round
         public static readonly Color Amber = new Color32(224, 160, 58, 255);
         public static readonly Color Gold = new Color32(255, 214, 120, 255);
         public static readonly Color Warning = new Color32(179, 38, 30, 255);
+        public static readonly Color WitcherGold = new Color32(217, 170, 82, 255);
+        public static readonly Color WitcherBrightGold = new Color32(244, 212, 134, 255);
+        public static readonly Color WitcherBronze = new Color32(138, 106, 54, 255);
+        public static readonly Color WitcherBone = new Color32(236, 227, 208, 255);
+        public static readonly Color WitcherMuted = new Color32(174, 164, 146, 255);
 
         private static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
         private static Font _serif;
@@ -28,6 +33,16 @@ namespace Gyroslash.Round
         private static Sprite _sliderFill;
         private static Sprite _slashLine;
         private static Sprite _slashArrow;
+        private static Sprite _witcherPanel;
+        private static Sprite _witcherRowHover;
+        private static Sprite _witcherTabActive;
+        private static Sprite _witcherButton;
+        private static Sprite _witcherKeyBadge;
+        private static Sprite _witcherDiamond;
+        private static Sprite _witcherChevron;
+        private static Sprite _witcherSliderTrack;
+        private static Sprite _witcherSliderFill;
+        private static Sprite _witcherVerticalDivider;
 
         public static Font Serif
         {
@@ -130,6 +145,96 @@ namespace Gyroslash.Round
             {
                 if (_slashArrow == null) _slashArrow = BuildSlashArrow(64);
                 return _slashArrow;
+            }
+        }
+
+        public static Sprite WitcherPanel
+        {
+            get
+            {
+                if (_witcherPanel == null) _witcherPanel = BuildWitcherPanel(64, 64);
+                return _witcherPanel;
+            }
+        }
+
+        public static Sprite WitcherRowHover
+        {
+            get
+            {
+                if (_witcherRowHover == null) _witcherRowHover = BuildWitcherRowHover(128, 32);
+                return _witcherRowHover;
+            }
+        }
+
+        public static Sprite WitcherTabActive
+        {
+            get
+            {
+                if (_witcherTabActive == null) _witcherTabActive = BuildWitcherTabActive(128, 32);
+                return _witcherTabActive;
+            }
+        }
+
+        public static Sprite WitcherButton
+        {
+            get
+            {
+                if (_witcherButton == null) _witcherButton = BuildWitcherButton(64, 32);
+                return _witcherButton;
+            }
+        }
+
+        public static Sprite WitcherKeyBadge
+        {
+            get
+            {
+                if (_witcherKeyBadge == null) _witcherKeyBadge = BuildWitcherKeyBadge(32, 32);
+                return _witcherKeyBadge;
+            }
+        }
+
+        public static Sprite WitcherDiamond
+        {
+            get
+            {
+                if (_witcherDiamond == null) _witcherDiamond = BuildWitcherDiamond(32);
+                return _witcherDiamond;
+            }
+        }
+
+        public static Sprite WitcherChevron
+        {
+            get
+            {
+                if (_witcherChevron == null) _witcherChevron = BuildWitcherChevron(32);
+                return _witcherChevron;
+            }
+        }
+
+        public static Sprite WitcherSliderTrack
+        {
+            get
+            {
+                if (_witcherSliderTrack == null) _witcherSliderTrack = BuildWitcherSliderTrack(64, 16);
+                return _witcherSliderTrack;
+            }
+        }
+
+        public static Sprite WitcherSliderFill
+        {
+            get
+            {
+                if (_witcherSliderFill == null) _witcherSliderFill = BuildWitcherSliderFill(32, 16);
+                return _witcherSliderFill;
+            }
+        }
+
+        public static Sprite WitcherVerticalDivider
+        {
+            get
+            {
+                if (_witcherVerticalDivider == null) _witcherVerticalDivider = BuildWitcherVerticalDivider(8, 256);
+                return _witcherVerticalDivider;
             }
         }
 
@@ -491,6 +596,305 @@ namespace Gyroslash.Round
             texture.SetPixels(pixels);
             texture.Apply();
             return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildWitcherPanel(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var outerRim = new Color(4f / 255f, 3f / 255f, 2f / 255f, 0.96f);
+            var goldBorder = new Color(196f / 255f, 152f / 255f, 72f / 255f, 0.80f);
+            var innerBevel = new Color(4f / 255f, 3f / 255f, 2f / 255f, 0.95f);
+            var cornerAccent = new Color(217f / 255f, 170f / 255f, 82f / 255f, 0.65f);
+            var fillTop = new Color(18f / 255f, 15f / 255f, 12f / 255f, 0.94f);
+            var fillBot = new Color(12f / 255f, 10f / 255f, 8f / 255f, 0.95f);
+            for (var y = 0; y < height; y++)
+            {
+                var vt = y / (float)(height - 1);
+                var fill = Color.Lerp(fillBot, fillTop, vt);
+                for (var x = 0; x < width; x++)
+                {
+                    if (x == 0 || x == width - 1 || y == 0 || y == height - 1)
+                    {
+                        pixels[y * width + x] = outerRim;
+                        continue;
+                    }
+                    if (x == 1 || x == width - 2 || y == 1 || y == height - 2)
+                    {
+                        pixels[y * width + x] = goldBorder;
+                        continue;
+                    }
+                    if (x == 2 || x == width - 3 || y == 2 || y == height - 3)
+                    {
+                        pixels[y * width + x] = innerBevel;
+                        continue;
+                    }
+                    var dx = Mathf.Min(x, width - 1 - x);
+                    var dy = Mathf.Min(y, height - 1 - y);
+                    var isCornerL = (dx == 5 && dy >= 5 && dy <= 10) || (dy == 5 && dx >= 5 && dx <= 10);
+                    var isCornerPip = dx >= 5 && dx <= 6 && dy >= 5 && dy <= 6;
+                    if (isCornerL || isCornerPip)
+                    {
+                        pixels[y * width + x] = Color.Lerp(fill, cornerAccent, cornerAccent.a);
+                        continue;
+                    }
+                    pixels[y * width + x] = fill;
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(12f, 12f, 12f, 12f));
+        }
+
+        private static Sprite BuildWitcherRowHover(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            for (var y = 0; y < height; y++)
+            {
+                var isEdge = y == 0 || y == height - 1;
+                for (var x = 0; x < width; x++)
+                {
+                    var t = x / (float)(width - 1);
+                    if (isEdge)
+                    {
+                        var lineAlpha = Mathf.Lerp(0.82f, 0.16f, t * t);
+                        pixels[y * width + x] = new Color(222f / 255f, 178f / 255f, 88f / 255f, lineAlpha);
+                    }
+                    else
+                    {
+                        var fillAlpha = Mathf.Lerp(0.24f, 0.06f, t);
+                        pixels[y * width + x] = new Color(217f / 255f, 170f / 255f, 82f / 255f, fillAlpha);
+                    }
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(16f, 4f, 16f, 4f));
+        }
+
+        private static Sprite BuildWitcherTabActive(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var bar = new Color(244f / 255f, 206f / 255f, 118f / 255f, 1f);
+            for (var y = 0; y < height; y++)
+            {
+                var isEdge = y == 0 || y == height - 1;
+                for (var x = 0; x < width; x++)
+                {
+                    if (x < 3)
+                    {
+                        pixels[y * width + x] = bar;
+                        continue;
+                    }
+                    var t = (x - 3) / (float)(width - 4);
+                    if (isEdge)
+                    {
+                        var lineAlpha = Mathf.Lerp(0.85f, 0.15f, t * t);
+                        pixels[y * width + x] = new Color(217f / 255f, 170f / 255f, 82f / 255f, lineAlpha);
+                    }
+                    else
+                    {
+                        var fillAlpha = Mathf.Lerp(0.28f, 0.05f, t);
+                        pixels[y * width + x] = new Color(217f / 255f, 170f / 255f, 82f / 255f, fillAlpha);
+                    }
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(16f, 4f, 16f, 4f));
+        }
+
+        private static Sprite BuildWitcherButton(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var border = new Color(194f / 255f, 150f / 255f, 74f / 255f, 0.80f);
+            var fill = new Color(24f / 255f, 21f / 255f, 18f / 255f, 0.95f);
+            var topHighlight = new Color(
+                Mathf.Lerp(fill.r, 1f, 0.14f),
+                Mathf.Lerp(fill.g, 232f / 255f, 0.14f),
+                Mathf.Lerp(fill.b, 178f / 255f, 0.14f),
+                0.95f);
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (x == 0 || x == width - 1 || y == 0 || y == height - 1)
+                        pixels[y * width + x] = border;
+                    else if (y == height - 2)
+                        pixels[y * width + x] = topHighlight;
+                    else
+                        pixels[y * width + x] = fill;
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(10f, 6f, 10f, 6f));
+        }
+
+        private static Sprite BuildWitcherKeyBadge(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var border = new Color(176f / 255f, 148f / 255f, 96f / 255f, 0.82f);
+            var fill = new Color(20f / 255f, 18f / 255f, 16f / 255f, 0.95f);
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var isBorder = x == 0 || x == width - 1 || y == 0 || y == height - 1;
+                    pixels[y * width + x] = isBorder ? border : fill;
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(6f, 6f, 6f, 6f));
+        }
+
+        private static Sprite BuildWitcherDiamond(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                var py = (y + 0.5f) / size * 2f - 1f;
+                for (var x = 0; x < size; x++)
+                {
+                    var px = (x + 0.5f) / size * 2f - 1f;
+                    var dist = Mathf.Abs(px) + Mathf.Abs(py);
+                    var aa = Mathf.Clamp01((0.82f - dist) / 0.08f);
+                    var shade = Mathf.Clamp01(0.84f + (-px + py) * 0.16f);
+                    pixels[y * size + x] = new Color(shade, shade, shade, aa);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildWitcherChevron(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                var py = (y + 0.5f) / size * 2f - 1f;
+                var ay = Mathf.Abs(py);
+                for (var x = 0; x < size; x++)
+                {
+                    var px = (x + 0.5f) / size * 2f - 1f;
+                    var spineX = 0.44f - ay * 0.92f;
+                    var perpDist = Mathf.Abs(px - spineX) * 0.72f;
+                    var capDist = Mathf.Max(0f, ay - 0.68f);
+                    var dist = Mathf.Sqrt(perpDist * perpDist + capDist * capDist);
+                    var aa = Mathf.Clamp01((0.20f - dist) / 0.06f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, aa);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildWitcherSliderTrack(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var border = new Color(138f / 255f, 106f / 255f, 54f / 255f, 0.85f);
+            var groove = new Color(10f / 255f, 9f / 255f, 8f / 255f, 0.95f);
+            for (var y = 0; y < height; y++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    var isBorder = x == 0 || x == width - 1 || y == 0 || y == height - 1;
+                    pixels[y * width + x] = isBorder ? border : groove;
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(6f, 4f, 6f, 4f));
+        }
+
+        private static Sprite BuildWitcherSliderFill(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var top = new Color32(242, 202, 116, 255);
+            var bot = new Color32(201, 144, 52, 255);
+            for (var y = 0; y < height; y++)
+            {
+                var c = Color.Lerp(bot, top, y / (float)(height - 1));
+                for (var x = 0; x < width; x++)
+                    pixels[y * width + x] = c;
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(4f, 4f, 4f, 4f));
+        }
+
+        private static Sprite BuildWitcherVerticalDivider(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var gold = new Color32(217, 170, 82, 255);
+            var halfW = (width - 1) * 0.5f;
+            for (var y = 0; y < height; y++)
+            {
+                var ty = y / (float)(height - 1);
+                var vy = ty < 0.18f ? ty / 0.18f : ty > 0.82f ? (1f - ty) / 0.18f : 1f;
+                var fadeY = Mathf.SmoothStep(0f, 1f, vy);
+                for (var x = 0; x < width; x++)
+                {
+                    var vx = 1f - Mathf.Clamp01(Mathf.Abs(x - halfW) / halfW);
+                    var a = fadeY * vx * 0.9f;
+                    pixels[y * width + x] = new Color(gold.r / 255f, gold.g / 255f, gold.b / 255f, a);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f);
         }
     }
 }

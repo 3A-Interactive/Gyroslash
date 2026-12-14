@@ -17,15 +17,12 @@ namespace Gyroslash.Round
 
         private GameObject _root;
         private CanvasGroup _canvasGroup;
-        private GameObject _settingsPanel;
+        private GameObject _leftColumn;
+        private SettingsPanel _settingsPanel;
         private GameObject _howToPanel;
         private Text _recordText;
         private Text _connectionText;
         private Image _connectionDot;
-        private MenuButton _durationButton;
-        private MenuButton _difficultyButton;
-        private MenuButton _sensitivityButton;
-        private MenuButton _fakePhoneButton;
         private PhoneReceiver _receiver;
         private ArenaCameraDirector _cameraDirector;
         private float _nextStatusPoll;
@@ -81,8 +78,10 @@ namespace Gyroslash.Round
 
             if (IsOpen && Keyboard.current != null && Keyboard.current[menuKey].wasPressedThisFrame)
             {
-                if (_settingsPanel.activeSelf || _howToPanel.activeSelf)
-                    ShowDrawer(null);
+                if (_settingsPanel != null && _settingsPanel.IsOpen)
+                    _settingsPanel.Close(true);
+                else if (_howToPanel != null && _howToPanel.activeSelf)
+                    SetHowToVisible(false);
                 return;
             }
 
@@ -101,7 +100,9 @@ namespace Gyroslash.Round
             IsOpen = true;
             if (_root != null) _root.SetActive(true);
             if (_canvasGroup != null && _canvasGroup.alpha < 0.01f) _canvasGroup.alpha = 0.01f;
-            ShowDrawer(null);
+            if (_leftColumn != null) _leftColumn.SetActive(true);
+            if (_settingsPanel != null) _settingsPanel.Close(false);
+            SetHowToVisible(false);
             RefreshDynamicLabels();
             RefreshConnection();
             if (_cameraDirector == null) _cameraDirector = ArenaCameraDirector.Ensure(gameObject);
@@ -125,7 +126,8 @@ namespace Gyroslash.Round
             if (_transitioning) return;
             IsOpen = false;
             _transitioning = true;
-            ShowDrawer(null);
+            if (_settingsPanel != null) _settingsPanel.Close(false);
+            SetHowToVisible(false);
             RoundAudio.PlayCameraSwoop();
             if (_cameraDirector != null)
                 _cameraDirector.BeginDescent(FinishPlayStart);
@@ -140,12 +142,23 @@ namespace Gyroslash.Round
             CombatInputGate.Release("main_menu");
         }
 
-        private void ShowDrawer(GameObject drawer)
+        private void OpenSettings()
         {
-            var openSettings = drawer == _settingsPanel && !_settingsPanel.activeSelf;
-            var openHowTo = drawer == _howToPanel && !_howToPanel.activeSelf;
-            _settingsPanel.SetActive(openSettings);
-            _howToPanel.SetActive(openHowTo);
+            SetHowToVisible(false);
+            if (_leftColumn != null) _leftColumn.SetActive(false);
+            if (_settingsPanel != null) _settingsPanel.Open();
+        }
+
+        private void OnSettingsClosed()
+        {
+            if (IsOpen && _leftColumn != null) _leftColumn.SetActive(true);
+            RefreshDynamicLabels();
+            RefreshConnection();
+        }
+
+        private void SetHowToVisible(bool visible)
+        {
+            if (_howToPanel != null) _howToPanel.SetActive(visible);
         }
 
         private void RefreshDynamicLabels()
@@ -157,21 +170,6 @@ namespace Gyroslash.Round
                     ? $"En Yüksek Skor: {GamePreferences.BestScore.ToString("N0", Culture)}\nEn İyi Raunt: {Mathf.Max(1, GamePreferences.BestRound)}  ·  Zafer: {GamePreferences.TotalDefeats}"
                     : "İlk düellona hazırsın\nSkorun burada kaydedilir";
             }
-            if (_durationButton != null)
-                _durationButton.SetLabel($"{GamePreferences.RoundDurationSeconds} sn");
-            if (_difficultyButton != null)
-                _difficultyButton.SetLabel(GamePreferences.DifficultyLabel(GamePreferences.Difficulty));
-            if (_sensitivityButton != null)
-                _sensitivityButton.SetLabel(GamePreferences.MouseSensitivityLabel());
-            if (_fakePhoneButton != null)
-                _fakePhoneButton.SetLabel(CombatInputGate.IsFakePhoneActiveOrRestorable ? "Fare: Açık" : "Fare: Kapalı");
-        }
-
-        private void ToggleFakePhoneFromMenu()
-        {
-            CombatInputGate.ToggleFakePhone();
-            RefreshDynamicLabels();
-            RefreshConnection();
         }
 
         private void RefreshConnection()
@@ -228,9 +226,13 @@ namespace Gyroslash.Round
             vignette.raycastTarget = true;
             HudStyle.Stretch(vignette.rectTransform);
 
-            BuildLeftColumn(canvasRect);
-            BuildSettingsPanel(canvasRect);
+            var leftCol = HudStyle.MakeRect(canvasRect, "LeftColumn");
+            HudStyle.Stretch(leftCol);
+            _leftColumn = leftCol.gameObject;
+
+            BuildLeftColumn(leftCol);
             BuildHowToPanel(canvasRect);
+            _settingsPanel = SettingsPanel.Create(canvasRect, OnSettingsClosed);
         }
 
         private void BuildLeftColumn(RectTransform canvasRect)
@@ -253,8 +255,8 @@ namespace Gyroslash.Round
             }
 
             AddLeftButton(canvasRect, "PlayButton", -372f, 310f, "Düelloya Başla", 30, Play);
-            AddLeftButton(canvasRect, "HowToButton", -482f, 275f, "Nasıl Oynanır", 26, () => ShowDrawer(_howToPanel));
-            AddLeftButton(canvasRect, "SettingsButton", -586f, 275f, "Ayarlar", 26, () => ShowDrawer(_settingsPanel));
+            AddLeftButton(canvasRect, "HowToButton", -482f, 275f, "Nasıl Oynanır", 26, () => SetHowToVisible(!_howToPanel.activeSelf));
+            AddLeftButton(canvasRect, "SettingsButton", -586f, 275f, "Ayarlar", 26, OpenSettings);
             AddLeftButton(canvasRect, "QuitButton", -690f, 275f, "Çıkış", 26, Quit);
 
             var sealPanel = HudStyle.MakeImage(canvasRect, "StatusScroll", HudStyle.SlicedPanel, Color.white);
@@ -279,37 +281,6 @@ namespace Gyroslash.Round
             HudStyle.Area(_connectionText.rectTransform, 0.15f, 0.11f, 0.92f, 0.38f);
         }
 
-        private void BuildSettingsPanel(RectTransform canvasRect)
-        {
-            var panel = BuildDrawerFrame(canvasRect, "SettingsPanel", "Ayarlar", 860f, 700f);
-            _settingsPanel = panel.gameObject;
-
-            VolumeControl.Create(panel, "Volume", new Vector2(0f, -135f), 640f);
-
-            _durationButton = AddSettingRow(panel, "DurationRow", -230f, "Raunt Süresi", 220f, GamePreferences.CycleDuration);
-            _difficultyButton = AddSettingRow(panel, "DifficultyRow", -325f, "Zorluk", 320f, GamePreferences.CycleDifficulty);
-            _sensitivityButton = AddSettingRow(panel, "SensitivityRow", -420f, "Fare Hassasiyeti", 220f, GamePreferences.CycleMouseSensitivity);
-
-            var inputRow = HudStyle.MakeRect(panel, "InputRow");
-            HudStyle.Place(inputRow, new Vector2(0.5f, 1f), Center, new Vector2(0f, -515f), new Vector2(640f, 84f));
-            var inputLabel = HudStyle.MakeText(inputRow, "Label", 26, HudStyle.Ink, TextAnchor.MiddleLeft);
-            HudStyle.Place(inputLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(220f, 44f));
-            inputLabel.text = "Giriş Kontrolü";
-
-            _fakePhoneButton = MenuButton.Create(inputRow, "FakePhoneToggle", 210f, "Fare: Kapalı", 22, ToggleFakePhoneFromMenu);
-            var fakeRect = _fakePhoneButton.GetComponent<RectTransform>();
-            HudStyle.Place(fakeRect, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-180f, 0f), fakeRect.sizeDelta);
-
-            var recenterButton = MenuButton.Create(inputRow, "Recenter", 165f, "Ortala", 22, CombatInputGate.RecenterSword);
-            var recRect = recenterButton.GetComponent<RectTransform>();
-            HudStyle.Place(recRect, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, recRect.sizeDelta);
-
-            var closeButton = MenuButton.Create(panel, "CloseSettings", 220f, "Kapat", 26, () => ShowDrawer(null));
-            HudStyle.Place(closeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, -618f), closeButton.GetComponent<RectTransform>().sizeDelta);
-
-            _settingsPanel.SetActive(false);
-        }
-
         private void BuildHowToPanel(RectTransform canvasRect)
         {
             var panel = BuildDrawerFrame(canvasRect, "HowToPanel", "Nasıl Oynanır", 860f, 650f);
@@ -327,7 +298,7 @@ namespace Gyroslash.Round
                 + "• Sersemlik: süre dolana kadar kesemezsen darbe yersin; 2,2 sn kılıç kilitlenir ve kombo sıfırlanır.\n"
                 + "• Kontroller: R / Ortala kılıcı hizalar; Esc duraklatır; raunt sonunda Enter sonraki rauntu açar.";
 
-            var closeButton = MenuButton.Create(panel, "CloseHowTo", 220f, "Anladım", 26, () => ShowDrawer(null));
+            var closeButton = MenuButton.Create(panel, "CloseHowTo", 220f, "Anladım", 26, () => SetHowToVisible(false));
             HudStyle.Place(closeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, -565f), closeButton.GetComponent<RectTransform>().sizeDelta);
 
             _howToPanel.SetActive(false);
@@ -352,21 +323,6 @@ namespace Gyroslash.Round
             titleText.text = heading;
 
             return panel.rectTransform;
-        }
-
-        private static MenuButton AddSettingRow(RectTransform parent, string name, float y, string label, float buttonWidth, System.Action clicked)
-        {
-            var row = HudStyle.MakeRect(parent, name);
-            HudStyle.Place(row, new Vector2(0.5f, 1f), Center, new Vector2(0f, y), new Vector2(620f, 84f));
-
-            var text = HudStyle.MakeText(row, "Label", 28, HudStyle.Ink, TextAnchor.MiddleLeft);
-            HudStyle.Place(text.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(260f, 44f));
-            text.text = label;
-
-            var button = MenuButton.Create(row, "ValueButton", buttonWidth, string.Empty, 24, clicked);
-            var buttonRect = button.GetComponent<RectTransform>();
-            HudStyle.Place(buttonRect, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, buttonRect.sizeDelta);
-            return button;
         }
 
         private static void AddLeftButton(RectTransform parent, string name, float y, float width, string label, int size, System.Action clicked)

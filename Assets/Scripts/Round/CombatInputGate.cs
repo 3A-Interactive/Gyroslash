@@ -140,6 +140,12 @@ namespace Gyroslash.Round
             }
         }
 
+        public static void SetFakePhone(bool enabled)
+        {
+            if (IsFakePhoneActiveOrRestorable == enabled) return;
+            ToggleFakePhone();
+        }
+
         public static void RecenterSword()
         {
             var sword = _instance != null && _instance._swordController != null

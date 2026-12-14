@@ -7,11 +7,15 @@ namespace Gyroslash.Round
     {
         private const string VolumeKey = "Gyroslash.MasterVolume";
         private const string MutedKey = "Gyroslash.Muted";
+        private const string AmbienceVolumeKey = "Gyroslash.AmbienceVolume";
+        private const string UiSoundsKey = "Gyroslash.UiSounds";
 
         private static bool _loaded;
 
         public static float Volume { get; private set; } = 1f;
         public static bool Muted { get; private set; }
+        public static float AmbienceVolume { get; private set; } = 0.75f;
+        public static bool UiSoundsEnabled { get; private set; } = true;
         public static float EffectiveVolume => Muted ? 0f : Volume;
 
         public static event Action Changed;
@@ -22,6 +26,8 @@ namespace Gyroslash.Round
             _loaded = true;
             Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, 1f));
             Muted = PlayerPrefs.GetInt(MutedKey, 0) != 0;
+            AmbienceVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(AmbienceVolumeKey, 0.75f));
+            UiSoundsEnabled = PlayerPrefs.GetInt(UiSoundsKey, 1) != 0;
             Apply();
         }
 
@@ -30,6 +36,17 @@ namespace Gyroslash.Round
             EnsureLoaded();
             Volume = Mathf.Clamp01(value);
             if (Volume > 0.001f) Muted = false;
+            Save();
+            Apply();
+            Changed?.Invoke();
+        }
+
+        public static void SetMuted(bool muted)
+        {
+            EnsureLoaded();
+            if (Muted == muted) return;
+            Muted = muted;
+            if (!Muted && Volume <= 0.001f) Volume = 0.5f;
             Save();
             Apply();
             Changed?.Invoke();
@@ -45,10 +62,49 @@ namespace Gyroslash.Round
             Changed?.Invoke();
         }
 
+        public static void SetAmbienceVolume(float value)
+        {
+            EnsureLoaded();
+            AmbienceVolume = Mathf.Clamp01(value);
+            Save();
+            Changed?.Invoke();
+        }
+
+        public static void SetUiSoundsEnabled(bool enabled)
+        {
+            EnsureLoaded();
+            if (UiSoundsEnabled == enabled) return;
+            UiSoundsEnabled = enabled;
+            Save();
+            Changed?.Invoke();
+        }
+
+        public static void ToggleUiSounds()
+        {
+            EnsureLoaded();
+            UiSoundsEnabled = !UiSoundsEnabled;
+            Save();
+            Changed?.Invoke();
+        }
+
+        public static void ResetDefaults()
+        {
+            EnsureLoaded();
+            Volume = 1f;
+            Muted = false;
+            AmbienceVolume = 0.75f;
+            UiSoundsEnabled = true;
+            Save();
+            Apply();
+            Changed?.Invoke();
+        }
+
         private static void Save()
         {
             PlayerPrefs.SetFloat(VolumeKey, Volume);
             PlayerPrefs.SetInt(MutedKey, Muted ? 1 : 0);
+            PlayerPrefs.SetFloat(AmbienceVolumeKey, AmbienceVolume);
+            PlayerPrefs.SetInt(UiSoundsKey, UiSoundsEnabled ? 1 : 0);
             PlayerPrefs.Save();
         }
 

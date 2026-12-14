@@ -60,10 +60,12 @@ namespace Gyroslash.Round
 
         private void Start()
         {
+            AudioPreferences.EnsureLoaded();
+            AudioPreferences.Changed += ApplyAudioVolumes;
             if (_arenaAmbience != null)
             {
                 _ambienceSource.clip = _arenaAmbience;
-                _ambienceSource.volume = volume * 0.22f;
+                ApplyAudioVolumes();
                 _ambienceSource.Play();
             }
             if (round == null) round = FindAnyObjectByType<RoundManager>();
@@ -112,6 +114,7 @@ namespace Gyroslash.Round
 
         private void OnDestroy()
         {
+            AudioPreferences.Changed -= ApplyAudioVolumes;
             if (_instance == this) _instance = null;
             if (_telegraph != null)
                 _telegraph.CounterStarted -= OnCounterStarted;
@@ -123,14 +126,22 @@ namespace Gyroslash.Round
             round.WeakSwingRejected -= OnWeakSwing;
         }
 
+        private void ApplyAudioVolumes()
+        {
+            if (_ambienceSource != null)
+                _ambienceSource.volume = volume * 0.28f * AudioPreferences.AmbienceVolume;
+        }
+
         public static void PlayClick()
         {
+            if (!AudioPreferences.UiSoundsEnabled) return;
             if (_instance == null || _instance._uiClick == null) return;
             _instance._uiSource.PlayOneShot(_instance._uiClick, _instance.volume * 0.85f);
         }
 
         public static void PlayHover()
         {
+            if (!AudioPreferences.UiSoundsEnabled) return;
             if (_instance == null || _instance._uiHover == null) return;
             _instance._uiSource.PlayOneShot(_instance._uiHover, _instance.volume * 0.4f);
         }
