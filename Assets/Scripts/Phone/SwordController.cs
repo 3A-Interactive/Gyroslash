@@ -114,6 +114,11 @@ namespace Gyroslash.Phone
         /// Bilmediği tek şey yaw, yani "ileri neresi". O yüzden SADECE yaw'ı sıfırlarız.
         /// Tüm quaternion'u sıfırlasaydık, oyuncu telefonu eğik tutarken kalibre edince kılıç hep eğik kalırdı.
         /// </summary>
+        public void ResetCalibration()
+        {
+            _calibrated = false;
+        }
+
         public void Recenter()
         {
             if (receiver == null || !receiver.HasSample)

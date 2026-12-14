@@ -14,10 +14,14 @@ namespace Gyroslash.Round
         public Key pauseKey = Key.Escape;
 
         private GameObject _root;
+        private GameObject _mainContent;
+        private GameObject _howToContent;
         private CanvasGroup _group;
         private RectTransform _panelRect;
         private Text _statusText;
+        private MenuButton _quitButton;
         private MainMenu _mainMenu;
+        private float _quitConfirmUntil;
 
         public bool IsPaused { get; private set; }
 
@@ -38,12 +42,24 @@ namespace Gyroslash.Round
                 _group.alpha = Mathf.MoveTowards(_group.alpha, IsPaused ? 1f : 0f, 8f * Time.unscaledDeltaTime);
                 if (_panelRect != null)
                     _panelRect.localScale = Vector3.one * (0.94f + 0.06f * _group.alpha);
+
+                if (_quitConfirmUntil > 0f && Time.unscaledTime >= _quitConfirmUntil)
+                    ResetQuitConfirm();
             }
 
             if (Keyboard.current == null || !Keyboard.current[pauseKey].wasPressedThisFrame) return;
 
-            if (IsPaused) Resume();
-            else if (round != null && round.Model != null && round.Model.State == RoundState.Running) Pause();
+            if (IsPaused)
+            {
+                if (_howToContent != null && _howToContent.activeSelf)
+                    SetHowToVisible(false);
+                else
+                    Resume();
+            }
+            else if (round != null && round.Model != null && round.Model.State == RoundState.Running)
+            {
+                Pause();
+            }
         }
 
         private void OnDisable()
@@ -57,6 +73,8 @@ namespace Gyroslash.Round
             Time.timeScale = 0f;
             AudioListener.pause = true;
             CombatInputGate.Suspend("pause");
+            ResetQuitConfirm();
+            SetHowToVisible(false);
             RefreshStatus();
             _root.SetActive(true);
             if (_group != null) _group.alpha = 0.05f;
@@ -67,6 +85,7 @@ namespace Gyroslash.Round
             IsPaused = false;
             Time.timeScale = 1f;
             AudioListener.pause = false;
+            ResetQuitConfirm();
             CombatInputGate.Release("pause");
             if (_root != null) _root.SetActive(false);
         }
@@ -83,10 +102,34 @@ namespace Gyroslash.Round
             IsPaused = false;
             Time.timeScale = 1f;
             AudioListener.pause = false;
+            ResetQuitConfirm();
             if (_root != null) _root.SetActive(false);
             CombatInputGate.Release("pause");
             round.ReturnToMenu();
             if (_mainMenu != null) _mainMenu.Open();
+        }
+
+        private void QuitClicked()
+        {
+            if (_quitConfirmUntil > Time.unscaledTime)
+            {
+                Quit();
+                return;
+            }
+            _quitConfirmUntil = Time.unscaledTime + 3f;
+            if (_quitButton != null) _quitButton.SetLabel("Emin misin?");
+        }
+
+        private void ResetQuitConfirm()
+        {
+            _quitConfirmUntil = 0f;
+            if (_quitButton != null) _quitButton.SetLabel("Çıkış");
+        }
+
+        private void SetHowToVisible(bool visible)
+        {
+            if (_mainContent != null) _mainContent.SetActive(!visible);
+            if (_howToContent != null) _howToContent.SetActive(visible);
         }
 
         private static void Quit()
@@ -128,7 +171,7 @@ namespace Gyroslash.Round
             panel.type = Image.Type.Sliced;
             panel.pixelsPerUnitMultiplier = 0.45f;
             _panelRect = panel.rectTransform;
-            HudStyle.Place(_panelRect, Center, Center, new Vector2(0f, -10f), new Vector2(740f, 680f));
+            HudStyle.Place(_panelRect, Center, Center, new Vector2(0f, -10f), new Vector2(740f, 740f));
 
             var title = HudStyle.MakeSprite(_panelRect, "Title", "name_banner");
             HudStyle.Place(title.rectTransform, new Vector2(0.5f, 1f), Center, Vector2.zero, Vector2.zero);
@@ -140,27 +183,52 @@ namespace Gyroslash.Round
             titleText.resizeTextMaxSize = 36;
             titleText.text = "Duraklatıldı";
 
-            _statusText = HudStyle.MakeText(_panelRect, "Status", 23, HudStyle.Ink, TextAnchor.MiddleCenter);
+            var mainRect = HudStyle.MakeRect(_panelRect, "MainContent");
+            HudStyle.Stretch(mainRect);
+            _mainContent = mainRect.gameObject;
+
+            _statusText = HudStyle.MakeText(mainRect, "Status", 23, HudStyle.Ink, TextAnchor.MiddleCenter);
             HudStyle.Place(_statusText.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -84f), new Vector2(560f, 34f));
 
-            var topDivider = HudStyle.MakeImage(_panelRect, "TopDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
+            var topDivider = HudStyle.MakeImage(mainRect, "TopDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
             HudStyle.Place(topDivider.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -112f), new Vector2(520f, 5f));
 
-            AddButton(_panelRect, "Devam", -180f, "Devam Et", Resume);
-            AddButton(_panelRect, "Yeniden", -278f, "Yeniden Başla", Restart);
-            AddButton(_panelRect, "AnaMenu", -376f, "Ana Menü", ReturnToMenu);
-            AddButton(_panelRect, "Cikis", -474f, "Çıkış", Quit);
+            AddButton(mainRect, "Devam", 0f, -165f, 280f, "Devam Et", Resume);
+            AddButton(mainRect, "Yeniden", 0f, -250f, 280f, "Yeniden Başla", Restart);
+            AddButton(mainRect, "NasilOynanir", 0f, -335f, 280f, "Nasıl Oynanır", () => SetHowToVisible(true));
+            AddButton(mainRect, "AnaMenu", 0f, -420f, 280f, "Ana Menü", ReturnToMenu);
+            AddButton(mainRect, "Ortala", -130f, -505f, 240f, "Kılıcı Ortala", CombatInputGate.RecenterSword);
+            _quitButton = AddButton(mainRect, "Cikis", 130f, -505f, 240f, "Çıkış", QuitClicked);
 
-            var bottomDivider = HudStyle.MakeImage(_panelRect, "BottomDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
-            HudStyle.Place(bottomDivider.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -544f), new Vector2(520f, 5f));
+            var bottomDivider = HudStyle.MakeImage(mainRect, "BottomDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
+            HudStyle.Place(bottomDivider.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -575f), new Vector2(520f, 5f));
 
-            VolumeControl.Create(_panelRect, "Volume", new Vector2(0f, -598f), 560f);
+            VolumeControl.Create(mainRect, "Volume", new Vector2(0f, -640f), 560f);
+
+            var howToRect = HudStyle.MakeRect(_panelRect, "HowToContent");
+            HudStyle.Stretch(howToRect);
+            _howToContent = howToRect.gameObject;
+
+            var howToText = HudStyle.MakeText(howToRect, "HowToText", 22, HudStyle.Ink, TextAnchor.UpperLeft);
+            howToText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            howToText.lineSpacing = 1.30f;
+            HudStyle.Area(howToText.rectTransform, 0.11f, 0.22f, 0.89f, 0.84f);
+            howToText.text =
+                "• Gerçek telefon: UDP 9000 üzerinden bağlanır; geniş açıyla kes.\n"
+                + "• Fare kontrolü: sağ tık basılı tutarak döndür, sol tıkla savur (F2 aç/kapa, R ortalar).\n"
+                + "• Güçlü Kesik & Gard Kırma: hızlı geniş vuruş +50; 3 farklı yönden vuruş Gard Kırar (+250).\n"
+                + "• Savuşturma: beliren ok yönünde kesersen +300 puan ve düşman sersemler.\n"
+                + "• Sersemlik: kesemezsen 2,2 sn kılıç kilitlenir ve kombo sıfırlanır.";
+
+            AddButton(howToRect, "BackFromHowTo", 0f, -640f, 240f, "Geri", () => SetHowToVisible(false));
+            _howToContent.SetActive(false);
         }
 
-        private static void AddButton(RectTransform parent, string name, float y, string label, System.Action clicked)
+        private static MenuButton AddButton(RectTransform parent, string name, float x, float y, float width, string label, System.Action clicked)
         {
-            var button = MenuButton.Create(parent, name, 240f, label, 26, clicked);
-            HudStyle.Place(button.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, y), button.GetComponent<RectTransform>().sizeDelta);
+            var button = MenuButton.Create(parent, name, width, label, 24, clicked);
+            HudStyle.Place(button.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(x, y), button.GetComponent<RectTransform>().sizeDelta);
+            return button;
         }
     }
 }

@@ -20,16 +20,22 @@ namespace Gyroslash.EditorTools
     public static class AssetSceneSetup
     {
         const string WarriorPrefab = "Assets/Axe Warrior/Prefab/Axe_Warrior_1.prefab";
-        const string ShieldPrefab = "Assets/Korzanowski/Wooden shield pack/Prefabs/shield1.prefab";
+        static readonly string[] ShieldPrefabs =
+        {
+            "Assets/Korzanowski/Wooden shield pack/Prefabs/shield1.prefab",
+            "Assets/Korzanowski/Wooden shield pack/Prefabs/shield2.prefab",
+            "Assets/Korzanowski/Wooden shield pack/Prefabs/shield3.prefab",
+            "Assets/Korzanowski/Wooden shield pack/Prefabs/Shield4.prefab"
+        };
         const string SwordPrefab = "Assets/OtherworldForge/MedievalSword/Prefabs/MedievalSword.prefab";
         const string SwordMaterial = "Assets/OtherworldForge/MedievalSword/Materials/SourceSurface.mat";
         const string SoundFolder = "Assets/SwordSoundPack";
 
         // Ses dosyalarının adları anlamsız (SWORD_01...). Dalga şekline bakarak ayırdık:
         // yavaş yükselen gürültü = savuruş, keskin başlangıç = vuruş, uzun çınlama = blok. Kulakla düzeltilebilir.
-        static readonly int[] SwingIds = { 12, 17, 19, 9 };
-        static readonly int[] HitIds = { 11, 1, 28, 5 };
-        static readonly int[] BlockIds = { 22, 6, 10, 24 };
+        static readonly int[] SwingIds = { 2, 4, 9, 12, 15, 17, 19, 21, 25 };
+        static readonly int[] HitIds = { 1, 3, 5, 7, 11, 13, 16, 20, 26, 28 };
+        static readonly int[] BlockIds = { 6, 8, 10, 14, 18, 22, 23, 24, 27 };
 
         [MenuItem("Gyroslash/Asset'leri Sahneye Tak")]
         public static void Setup()
@@ -62,10 +68,11 @@ namespace Gyroslash.EditorTools
 
             // --- Düşman ---
             var warriorAsset = AssetDatabase.LoadAssetAtPath<GameObject>(WarriorPrefab);
-            var shieldAsset = AssetDatabase.LoadAssetAtPath<GameObject>(ShieldPrefab);
+            var primaryShield = AssetDatabase.LoadAssetAtPath<GameObject>(ShieldPrefabs[0]);
             if (warriorAsset == null) missing += " Axe Warrior,";
-            if (shieldAsset == null) missing += " Wooden Shield Pack,";
-            if (warriorAsset != null && Object.FindAnyObjectByType<EnemyVisual>() == null)
+            if (primaryShield == null) missing += " Wooden Shield Pack,";
+            var existingVisual = Object.FindAnyObjectByType<EnemyVisual>();
+            if (warriorAsset != null && existingVisual == null)
             {
                 foreach (var old in Object.FindObjectsByType<SwordTarget>())
                     if (old.name == "TestEnemy") Undo.DestroyObjectImmediate(old.gameObject);
@@ -88,19 +95,12 @@ namespace Gyroslash.EditorTools
                 col.radius = 0.3f;
                 enemy.AddComponent<SwordTarget>();
 
-                var visual = enemy.AddComponent<EnemyVisual>();
-                visual.defense = Object.FindAnyObjectByType<EnemyDefenseLink>();
-                visual.animator = body.GetComponent<Animator>();
-
-                if (shieldAsset != null)
-                {
-                    var shield = (GameObject)PrefabUtility.InstantiatePrefab(shieldAsset, enemy.transform);
-                    shield.name = "Shield";
-                    foreach (var c in shield.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-                    shield.transform.localScale = Vector3.one * 0.9f;
-                    visual.shield = shield.transform;
-                }
+                existingVisual = enemy.AddComponent<EnemyVisual>();
+                existingVisual.defense = Object.FindAnyObjectByType<EnemyDefenseLink>();
+                existingVisual.animator = body.GetComponent<Animator>();
             }
+            if (existingVisual != null)
+                EnsureShieldVariants(existingVisual);
 
             // --- Oyuncunun kılıcı ---
             var sword = Object.FindAnyObjectByType<SwordController>();
@@ -152,6 +152,39 @@ namespace Gyroslash.EditorTools
             if (missing.Length > 0)
                 Debug.LogWarning("[Gyroslash] Projede olmayan paketler atlandı:" + missing.TrimEnd(',') + ". Package Manager → My Assets'ten import et.");
             Debug.Log("[Gyroslash] Asset'ler sahneye takıldı.");
+        }
+
+        static void EnsureShieldVariants(EnemyVisual visual)
+        {
+            if (visual == null) return;
+            if (visual.shield != null && visual.shield.Find("ShieldVariant_0") != null) return;
+
+            var prefabs = ShieldPrefabs
+                .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
+                .Where(p => p != null)
+                .ToArray();
+            if (prefabs.Length == 0) return;
+
+            var shieldRoot = new GameObject("Shield");
+            Undo.RegisterCreatedObjectUndo(shieldRoot, "ShieldVariants");
+            shieldRoot.transform.SetParent(visual.transform, false);
+            shieldRoot.transform.localScale = Vector3.one * 0.9f;
+
+            for (var i = 0; i < prefabs.Length; i++)
+            {
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefabs[i], shieldRoot.transform);
+                inst.name = $"ShieldVariant_{i}";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+                foreach (var c in inst.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                inst.SetActive(i == 0);
+            }
+
+            if (visual.shield != null)
+                Undo.DestroyObjectImmediate(visual.shield.gameObject);
+            Undo.RecordObject(visual, "ShieldRef");
+            visual.shield = shieldRoot.transform;
         }
 
         static AudioClip[] Clips(int[] ids) =>

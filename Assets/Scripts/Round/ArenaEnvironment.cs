@@ -28,7 +28,7 @@ namespace Gyroslash.Round
         private Transform _enemy;
         private ParticleSystem _hitSparks;
         private ParticleSystem _blockSparks;
-        private ParticleSystem _confetti;
+        private ParticleSystem _victoryEmbers;
 
         private Shader _litShader;
         private Shader _unlitShader;
@@ -50,7 +50,6 @@ namespace Gyroslash.Round
         private Material _emberMat;
         private Material _dustMat;
         private Material _sparkMat;
-        private Material _confettiMat;
 
         private float _crowdExcitement;
         private float _crowdPhase;
@@ -110,14 +109,18 @@ namespace Gyroslash.Round
                 if (f.light == null) continue;
                 var n1 = Mathf.Sin(_flamePhase + f.phase);
                 var n2 = Mathf.Cos(_flamePhase * 1.57f + f.phase * 1.6f);
-                f.light.intensity = 6.2f + 1.4f * n1 + 0.7f * n2;
+                f.light.intensity = 3.6f + 0.8f * n1 + 0.4f * n2;
             }
 
-            var waveHeight = 0.055f + _crowdExcitement * 0.11f;
+            var waveHeight = 0.048f + _crowdExcitement * 0.11f;
             for (var i = 0; i < _crowdGroups.Count; i++)
             {
-                var bounce = Mathf.Abs(Mathf.Sin(_crowdPhase + i * 1.05f)) * waveHeight;
-                _crowdGroups[i].localPosition = new Vector3(0f, bounce, 0f);
+                var speedScale = 0.78f + i * 0.11f;
+                var ampScale = 0.82f + (i % 3) * 0.14f;
+                var phase = _crowdPhase * speedScale + i * 1.37f;
+                var bounce = Mathf.Abs(Mathf.Sin(phase)) * waveHeight * ampScale;
+                var sway = Mathf.Sin(phase * 0.5f) * (0.025f + _crowdExcitement * 0.03f);
+                _crowdGroups[i].localPosition = new Vector3(sway, bounce, 0f);
             }
         }
 
@@ -131,10 +134,10 @@ namespace Gyroslash.Round
             {
                 _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 1.3f);
                 EmitBurst(_hitSparks, center, 28, new Color(1.8f, 1.4f, 0.45f));
-                if (_confetti != null)
+                if (_victoryEmbers != null)
                 {
-                    _confetti.transform.position = _arenaRoot.TransformPoint(new Vector3(0f, 8.2f, 2.5f));
-                    _confetti.Emit(65);
+                    _victoryEmbers.transform.position = center + Vector3.up * 0.6f;
+                    _victoryEmbers.Emit(55);
                 }
                 return;
             }
@@ -159,13 +162,14 @@ namespace Gyroslash.Round
             var center = _enemy != null
                 ? _enemy.position + Vector3.up * 1.15f
                 : _arenaRoot.TransformPoint(new Vector3(0f, 1.15f, 0.2f));
-            _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 0.95f);
-            EmitBurst(_hitSparks, center, 28, new Color(2.0f, 1.65f, 0.5f));
+            _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 1.35f);
+            EmitBurst(_hitSparks, center, 35, new Color(2.2f, 1.8f, 0.55f));
+            EmitBurst(_blockSparks, center + (_arenaRoot.forward * -0.25f), 25, new Color(2.4f, 2.2f, 1.4f));
 
-            if (defeated && _confetti != null)
+            if (defeated && _victoryEmbers != null)
             {
-                _confetti.transform.position = _arenaRoot.TransformPoint(new Vector3(0f, 8.2f, 2.5f));
-                _confetti.Emit(65);
+                _victoryEmbers.transform.position = center + Vector3.up * 0.6f;
+                _victoryEmbers.Emit(55);
             }
         }
 
@@ -259,7 +263,6 @@ namespace Gyroslash.Round
             _emberMat = CreateAdditiveParticleMaterial(speckTex);
             _dustMat = CreateAlphaParticleMaterial(glowTex);
             _sparkMat = CreateAdditiveParticleMaterial(speckTex);
-            _confettiMat = CreateAlphaParticleMaterial(speckTex);
         }
 
         private void ConfigureAtmosphere()
@@ -273,6 +276,16 @@ namespace Gyroslash.Round
                 sun.shadowStrength = 0.76f;
                 sun.transform.rotation = Quaternion.Euler(27f, -40f, 0f);
             }
+
+            var rimGo = new GameObject("EnemyRimLight");
+            rimGo.transform.SetParent(_arenaRoot, false);
+            rimGo.transform.localPosition = new Vector3(0f, 3.4f, 4.2f);
+            var rim = rimGo.AddComponent<Light>();
+            rim.type = LightType.Point;
+            rim.color = new Color(0.55f, 0.72f, 1.0f);
+            rim.range = 10f;
+            rim.intensity = 4.6f;
+            rim.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.36f, 0.46f, 0.60f);
@@ -383,8 +396,8 @@ namespace Gyroslash.Round
             var point = lightGo.AddComponent<Light>();
             point.type = LightType.Point;
             point.color = new Color(1f, 0.56f, 0.20f);
-            point.range = 9.5f;
-            point.intensity = 6.2f;
+            point.range = 6.5f;
+            point.intensity = 3.6f;
             point.shadows = LightShadows.None;
 
             _flames.Add(new FlameRig { light = point, phase = index * 1.91f });
@@ -506,8 +519,9 @@ namespace Gyroslash.Round
             root.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
             Part(PrimitiveType.Cube, root, "Crate", new Vector3(0f, 0.35f, 0f), new Vector3(0.88f, 0.70f, 0.72f), _darkWoodMat);
-            Part(PrimitiveType.Sphere, root, "Sack1", new Vector3(0.65f, 0.20f, 0.10f), new Vector3(0.52f, 0.34f, 0.65f), _creamClothMat);
-            Part(PrimitiveType.Sphere, root, "Sack2", new Vector3(0.52f, 0.42f, -0.05f), new Vector3(0.46f, 0.30f, 0.56f), _creamClothMat);
+            Part(PrimitiveType.Cube, root, "SmallCrate", new Vector3(0.68f, 0.22f, 0.14f), new Vector3(0.50f, 0.44f, 0.48f), _woodMat, Quaternion.Euler(0f, 18f, 0f));
+            Part(PrimitiveType.Cube, root, "Band1", new Vector3(0.68f, 0.34f, 0.14f), new Vector3(0.53f, 0.05f, 0.51f), _ironMat, Quaternion.Euler(0f, 18f, 0f));
+            Part(PrimitiveType.Cube, root, "Band2", new Vector3(0f, 0.52f, 0f), new Vector3(0.91f, 0.06f, 0.75f), _ironMat);
         }
 
         private void CreateWallChains(Transform parent)
@@ -701,7 +715,7 @@ namespace Gyroslash.Round
             CreateDustParticles(root, new Vector3(0f, 2.3f, 1.5f));
             _hitSparks = CreateSparkSystem(root, "HitSparks", 4.2f);
             _blockSparks = CreateSparkSystem(root, "BlockSparks", 5.0f);
-            _confetti = CreateConfettiSystem(root);
+            _victoryEmbers = CreateVictoryEmbersSystem(root);
         }
 
         private void CreateFlameParticles(Transform parent, Vector3 localPos, float scale)
@@ -864,9 +878,9 @@ namespace Gyroslash.Round
             return ps;
         }
 
-        private ParticleSystem CreateConfettiSystem(Transform parent)
+        private ParticleSystem CreateVictoryEmbersSystem(Transform parent)
         {
-            var go = new GameObject("VictoryConfetti");
+            var go = new GameObject("VictoryEmbers");
             go.transform.SetParent(parent, false);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -874,23 +888,27 @@ namespace Gyroslash.Round
             var main = ps.main;
             main.loop = false;
             main.playOnAwake = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.6f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.12f);
-            main.gravityModifier = 0.32f;
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.84f, 0.28f), new Color(0.86f, 0.22f, 0.18f));
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            main.gravityModifier = 0.25f;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(2.4f, 1.8f, 0.45f), new Color(1.9f, 0.85f, 0.22f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 120;
+            main.maxParticles = 90;
 
             var emission = ps.emission;
             emission.enabled = false;
 
             var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(10f, 1f, 10f);
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.7f;
+
+            var sizeLife = ps.sizeOverLifetime;
+            sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
 
             var psr = ps.GetComponent<ParticleSystemRenderer>();
-            psr.sharedMaterial = _confettiMat;
+            psr.sharedMaterial = _emberMat;
             return ps;
         }
 

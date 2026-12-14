@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using EnemyDefense.Domain;
 using EnemyDefense.FSM;
 using Gyroslash.Combat;
 using Gyroslash.Enemy;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Gyroslash.Round
 {
@@ -18,43 +20,78 @@ namespace Gyroslash.Round
             Stagger
         }
 
-        private const float TelegraphDuration = 1.15f;
         private const float StrikeDuration = 0.28f;
-        private const float StaggerDuration = 0.65f;
-        private const float CounterCooldown = 7f;
-        private const float InitialCooldown = 5f;
-        private const float PeriodicTriggerSeconds = 15f;
+        private const float StaggerDuration = 0.90f;
+        private const float InitialCooldown = 2.8f;
+        private const float MinParryDelay = 0.16f;
+        private const float MaxAngleErrorDeg = 34f;
+        private const float MinParrySpeed = 0.42f;
+        private const float MinParryConfidence = 0.70f;
+
+        private static readonly float[] CutAngles = { 0f, 180f, 35f, 145f, 215f, 325f, 270f };
+        private static readonly string[] CutLabels =
+        {
+            "Sağa Kes!",
+            "Sola Kes!",
+            "Sağ Üste Kes!",
+            "Sol Üste Kes!",
+            "Sol Alta Kes!",
+            "Sağ Alta Kes!",
+            "Aşağı Kes!"
+        };
 
         public RoundManager round;
         public EnemyDefenseLink defense;
         public EnemyVisual enemyVisual;
 
+        private readonly List<Material> _createdMaterials = new List<Material>();
+        private readonly List<Material> _shieldMaterials = new List<Material>();
         private AttackDetector _detector;
         private PauseMenu _pauseMenu;
         private Transform _lUpper;
+        private Transform _lHand;
         private Transform _rUpper;
         private Transform _rLower;
         private Transform _rHand;
         private Transform _spine;
-        private GameObject _beacon;
-        private Material _beaconMat;
+        private Quaternion _animRestRot = Quaternion.identity;
+        private Vector3 _shieldBaseScale = Vector3.one * 0.9f;
+        private bool _hasAnimRestRot;
+        private bool _wasKnockedOut;
+
+        private ParticleSystem _glintFx;
+        private ParticleSystem.MainModule _glintMain;
+        private ParticleSystem.EmissionModule _glintEmission;
+        private Texture2D _glintTex;
 
         private CounterPhase _phase = CounterPhase.Idle;
-        private int _counterDirIndex;
+        private int _counterDirIndex = -1;
         private int _blocksSinceCounter;
         private int _lastStartCount = -1;
+        private int _armorTier = 1;
         private float _cooldown = InitialCooldown;
         private float _timeSinceCounter;
         private float _phaseTimer;
+        private float _activeTelegraphDuration = 1.60f;
         private float _telegraphBlend;
+        private float _koBlend;
 
         public bool IsCounterActive => _phase == CounterPhase.Telegraph;
+        public bool IsStaggered => _phase == CounterPhase.Stagger;
 
-        public float CounterProgress => _phase == CounterPhase.Telegraph
-            ? Mathf.Clamp01(_phaseTimer / TelegraphDuration)
+        public float CounterProgress => _phase == CounterPhase.Telegraph && _activeTelegraphDuration > 0f
+            ? Mathf.Clamp01(_phaseTimer / _activeTelegraphDuration)
             : 0f;
 
+        public float TargetSwingAngle { get; private set; }
         public string CounterDirectionLabel { get; private set; } = string.Empty;
+
+        public string CurrentEnemyTitle => TitleForRound(_armorTier);
+
+        public static string TitleForRound(int roundNumber)
+        {
+            return roundNumber >= 3 ? "Arena Şampiyonu" : roundNumber == 2 ? "Zırhlı Gladyatör" : "Savaşçı";
+        }
 
         public event Action<string> CounterStarted;
 
@@ -76,14 +113,33 @@ namespace Gyroslash.Round
             if (enemyVisual != null && enemyVisual.animator != null && enemyVisual.animator.isHuman)
             {
                 var anim = enemyVisual.animator;
+                _animRestRot = anim.transform.localRotation;
+                _hasAnimRestRot = true;
                 _lUpper = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                _lHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
                 _rUpper = anim.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 _rLower = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 _rHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
                 _spine = anim.GetBoneTransform(HumanBodyBones.Spine);
+                ApplyEnemyMaterialFinish(anim.transform);
             }
 
-            CreateBeacon();
+            if (enemyVisual != null && enemyVisual.shield != null)
+            {
+                _shieldBaseScale = enemyVisual.shield.localScale;
+                var shieldRenderers = enemyVisual.shield.GetComponentsInChildren<Renderer>(true);
+                for (var i = 0; i < shieldRenderers.Length; i++)
+                {
+                    var mat = shieldRenderers[i].material;
+                    if (mat == null) continue;
+                    _createdMaterials.Add(mat);
+                    _shieldMaterials.Add(mat);
+                }
+            }
+
+            ApplyArmorTier(1, 0);
+
+            CreateGlintParticles();
 
             if (round != null) round.ResultApplied += OnResultApplied;
             if (_detector != null) _detector.AttackEmitted += OnAttackEmitted;
@@ -91,10 +147,13 @@ namespace Gyroslash.Round
 
         private void OnDestroy()
         {
+            if (defense != null) defense.DefensePaused = false;
             if (round != null) round.ResultApplied -= OnResultApplied;
             if (_detector != null) _detector.AttackEmitted -= OnAttackEmitted;
-            if (_beacon != null) Destroy(_beacon);
-            if (_beaconMat != null) Destroy(_beaconMat);
+            if (_glintFx != null) Destroy(_glintFx.gameObject);
+            if (_glintTex != null) Destroy(_glintTex);
+            for (var i = 0; i < _createdMaterials.Count; i++)
+                if (_createdMaterials[i] != null) Destroy(_createdMaterials[i]);
         }
 
         private void Update()
@@ -109,39 +168,61 @@ namespace Gyroslash.Round
             {
                 _lastStartCount = round.Model.StartCount;
                 ResetRoundState();
+                var rNum = Mathf.Max(1, round.Model.RoundNumber);
+                ApplyArmorTier(ComputeWaveTier(rNum, round.Model.Defeats), rNum + round.Model.Defeats);
             }
 
-            if (round.Model.State != RoundState.Running || round.Model.EnemyHealth <= 0)
+            if (round.Model.State != RoundState.Running)
             {
+                _wasKnockedOut = false;
                 ResetState();
                 return;
+            }
+
+            if (round.Model.EnemyHealth <= 0)
+            {
+                _wasKnockedOut = true;
+                ResetState();
+                return;
+            }
+
+            if (_wasKnockedOut)
+            {
+                _wasKnockedOut = false;
+                var rNum = Mathf.Max(1, round.Model.RoundNumber);
+                ApplyArmorTier(ComputeWaveTier(rNum, round.Model.Defeats), rNum + round.Model.Defeats);
             }
 
             if (_pauseMenu != null && _pauseMenu.IsPaused)
                 return;
 
             var dt = Time.deltaTime;
+            var roundNum = Mathf.Max(1, round.Model.RoundNumber);
+
             switch (_phase)
             {
                 case CounterPhase.Idle:
+                    if (round.IsPlayerStunned)
+                        break;
                     _cooldown = Mathf.Max(0f, _cooldown - dt);
                     _timeSinceCounter += dt;
                     if (_cooldown <= 0f &&
                         IsObserving() &&
-                        (_blocksSinceCounter >= 2 || _timeSinceCounter >= PeriodicTriggerSeconds))
+                        (_blocksSinceCounter >= 2 || _timeSinceCounter >= GamePreferences.ParryPeriodicSeconds(roundNum)))
                     {
-                        BeginCounter();
+                        BeginCounter(roundNum);
                     }
                     break;
 
                 case CounterPhase.Telegraph:
                     _phaseTimer += dt;
-                    if (_phaseTimer >= TelegraphDuration)
+                    if (_phaseTimer >= _activeTelegraphDuration)
                     {
                         _phase = CounterPhase.Strike;
                         _phaseTimer = 0f;
-                        _cooldown = CounterCooldown;
-                        round.ApplyParryFailure(3f);
+                        _cooldown = GamePreferences.ParryCooldownSeconds(roundNum);
+                        StopGlint();
+                        round.ApplyParryFailure();
                     }
                     break;
 
@@ -157,24 +238,42 @@ namespace Gyroslash.Round
                         _phase = CounterPhase.Idle;
                     break;
             }
+
+            if (defense != null)
+                defense.DefensePaused = _phase == CounterPhase.Telegraph || _phase == CounterPhase.Stagger;
         }
 
         private void LateUpdate()
         {
             var dt = Time.deltaTime;
-            var activeRound = round != null && round.Model != null &&
-                              round.Model.State == RoundState.Running &&
-                              round.Model.EnemyHealth > 0;
+            var running = round != null && round.Model != null && round.Model.State == RoundState.Running;
+            var alive = running && round.Model.EnemyHealth > 0;
+            var knockedOut = running &&
+                             (round.Model.EnemyHealth <= 0 ||
+                              (defense != null && defense.Fsm != null && defense.Fsm.CurrentState == DefenseState.KnockedOut));
 
-            UpdateGuardPreview(activeRound, dt);
-            UpdateCounterPose(activeRound);
+            if (!running)
+                _koBlend = 0f;
+            else
+                _koBlend = Mathf.MoveTowards(_koBlend, knockedOut ? 1f : 0f, (knockedOut ? 2.8f : 3.2f) * dt);
+
+            UpdateGuardPreview(alive && !knockedOut, dt);
+            UpdateCounterPose(alive && !knockedOut);
+            UpdateIdleBreathing(alive && !knockedOut);
+            UpdateKnockedOutPose();
         }
 
         private void OnResultApplied(CombatResult result, int points, bool defeated)
         {
             if (defeated)
             {
-                ResetState();
+                _phase = CounterPhase.Idle;
+                _phaseTimer = 0f;
+                _blocksSinceCounter = 0;
+                _cooldown = 2.4f;
+                _timeSinceCounter = Mathf.Min(_timeSinceCounter, 3.0f);
+                _telegraphBlend = 0f;
+                StopGlint();
                 return;
             }
 
@@ -186,15 +285,21 @@ namespace Gyroslash.Round
         {
             if (_phase != CounterPhase.Telegraph) return;
             if (_pauseMenu != null && _pauseMenu.IsPaused) return;
-            if (e.Phase != AttackPhase.Started || e.Speed < 0.35f || _phaseTimer < 0.08f) return;
             if (round == null || round.Model == null || round.Model.State != RoundState.Running || round.Model.EnemyHealth <= 0)
                 return;
+            if (_phaseTimer < MinParryDelay || e.Phase == AttackPhase.Cancelled) return;
 
-            _phase = CounterPhase.Stagger;
-            _phaseTimer = 0f;
-            _cooldown = CounterCooldown;
-            if (_beacon != null) _beacon.SetActive(false);
-            round.ApplyParrySuccess(20, 300, e.AttackId);
+            var angleDiff = Mathf.Abs(Mathf.DeltaAngle(e.SwingAngle, TargetSwingAngle));
+            var requiredConfidence = e.Phase == AttackPhase.Started ? 0.78f : MinParryConfidence;
+
+            if (e.Speed >= MinParrySpeed && e.Confidence >= requiredConfidence && angleDiff <= MaxAngleErrorDeg)
+            {
+                _phase = CounterPhase.Stagger;
+                _phaseTimer = 0f;
+                _cooldown = GamePreferences.ParryCooldownSeconds(Mathf.Max(1, round.Model.RoundNumber));
+                TriggerParryGlintBurst();
+                round.ApplyParrySuccess(20, 300, e.AttackId);
+            }
         }
 
         private bool IsObserving()
@@ -204,21 +309,16 @@ namespace Gyroslash.Round
                    defense.Fsm.CurrentState == DefenseState.Observing;
         }
 
-        private void BeginCounter()
+        private void BeginCounter(int roundNumber)
         {
-            _counterDirIndex = (_counterDirIndex + 1) % 3;
-            switch (_counterDirIndex)
-            {
-                case 0:
-                    CounterDirectionLabel = "Soldan!";
-                    break;
-                case 1:
-                    CounterDirectionLabel = "Sağdan!";
-                    break;
-                default:
-                    CounterDirectionLabel = "Üstten!";
-                    break;
-            }
+            var next = UnityEngine.Random.Range(0, CutAngles.Length);
+            if (next == _counterDirIndex)
+                next = (next + 1 + UnityEngine.Random.Range(0, CutAngles.Length - 1)) % CutAngles.Length;
+            _counterDirIndex = next;
+
+            TargetSwingAngle = CutAngles[_counterDirIndex];
+            CounterDirectionLabel = CutLabels[_counterDirIndex];
+            _activeTelegraphDuration = GamePreferences.ParryWindowSeconds(roundNumber);
 
             _phase = CounterPhase.Telegraph;
             _phaseTimer = 0f;
@@ -235,7 +335,10 @@ namespace Gyroslash.Round
             _timeSinceCounter = 0f;
             _cooldown = InitialCooldown;
             _telegraphBlend = 0f;
-            if (_beacon != null) _beacon.SetActive(false);
+            _koBlend = 0f;
+            _wasKnockedOut = false;
+            if (defense != null) defense.DefensePaused = false;
+            StopGlint();
         }
 
         private void ResetState()
@@ -245,7 +348,121 @@ namespace Gyroslash.Round
             _blocksSinceCounter = 0;
             _timeSinceCounter = 0f;
             _telegraphBlend = 0f;
-            if (_beacon != null) _beacon.SetActive(false);
+            if (defense != null) defense.DefensePaused = false;
+            StopGlint();
+        }
+
+        private static int ComputeWaveTier(int roundNumber, int defeats)
+        {
+            var wave = Mathf.Max(0, roundNumber - 1) + Mathf.Max(0, defeats);
+            return (wave % 3) + 1;
+        }
+
+        private void ApplyArmorTier(int tier, int shieldIndex)
+        {
+            _armorTier = Mathf.Clamp(tier, 1, 3);
+            var activated = 0;
+            if (enemyVisual != null && enemyVisual.animator != null)
+            {
+                var parts = enemyVisual.animator.GetComponentsInChildren<Transform>(true);
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    var part = parts[i];
+                    var n = part.name;
+                    if (n.StartsWith("A1_"))
+                    {
+                        var on = _armorTier == 1;
+                        part.gameObject.SetActive(on);
+                        if (on) activated++;
+                    }
+                    else if (n.StartsWith("A2_"))
+                    {
+                        var on = _armorTier == 2;
+                        part.gameObject.SetActive(on);
+                        if (on) activated++;
+                    }
+                    else if (n.StartsWith("A3_"))
+                    {
+                        var on = _armorTier == 3;
+                        part.gameObject.SetActive(on);
+                        if (on) activated++;
+                    }
+                    else if (n == "Full_Helmets")
+                    {
+                        part.gameObject.SetActive(_armorTier == 2);
+                    }
+                    else if (n == "Hoods")
+                    {
+                        part.gameObject.SetActive(_armorTier == 3);
+                    }
+                    else if (n == "Hair")
+                    {
+                        part.gameObject.SetActive(_armorTier == 1);
+                    }
+                    else if (n == "Beard")
+                    {
+                        part.gameObject.SetActive(_armorTier != 2);
+                    }
+                    else if (n == "Head_Equipments" || n == "Body_Equipments" || n == "Leg_Equipments" || n == "Hand_Equipments")
+                    {
+                        part.gameObject.SetActive(true);
+                    }
+                }
+            }
+
+            ApplyShieldAppearance(shieldIndex);
+            Debug.Log($"[EnemyCombatTelegraph] Görünüm değişti: seviye={_armorTier} ({CurrentEnemyTitle}), aktif zırh parçası={activated}");
+        }
+
+        private void ApplyShieldAppearance(int shieldIndex)
+        {
+            if (enemyVisual == null || enemyVisual.shield == null) return;
+
+            var variants = new List<GameObject>();
+            for (var i = 0; i < 4; i++)
+            {
+                var v = enemyVisual.shield.Find($"ShieldVariant_{i}");
+                if (v != null) variants.Add(v.gameObject);
+            }
+
+            if (variants.Count > 0)
+            {
+                var activeIndex = Mathf.Abs(shieldIndex) % variants.Count;
+                for (var i = 0; i < variants.Count; i++)
+                    variants[i].SetActive(i == activeIndex);
+            }
+
+            var scaleMult = _armorTier == 1 ? 1.0f : _armorTier == 2 ? 1.08f : 1.15f;
+            enemyVisual.shield.localScale = _shieldBaseScale * scaleMult;
+
+            var tint = _armorTier == 1
+                ? Color.white
+                : _armorTier == 2
+                    ? new Color(0.60f, 0.65f, 0.74f)
+                    : new Color(0.92f, 0.45f, 0.34f);
+            var metallic = _armorTier == 1 ? 0.1f : _armorTier == 2 ? 0.55f : 0.65f;
+            for (var i = 0; i < _shieldMaterials.Count; i++)
+            {
+                var mat = _shieldMaterials[i];
+                if (mat == null) continue;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            }
+        }
+
+        private void ApplyEnemyMaterialFinish(Transform root)
+        {
+            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (var i = 0; i < renderers.Length; i++)
+            {
+                var smr = renderers[i];
+                var mat = smr.material;
+                if (mat == null) continue;
+                _createdMaterials.Add(mat);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.36f);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.44f);
+            }
         }
 
         private void UpdateGuardPreview(bool activeRound, float dt)
@@ -296,7 +513,7 @@ namespace Gyroslash.Round
         {
             if (!activeRound || _phase == CounterPhase.Idle || _rUpper == null || _rLower == null || _rHand == null || _lUpper == null)
             {
-                if (_beacon != null && _beacon.activeSelf) _beacon.SetActive(false);
+                StopGlint();
                 return;
             }
 
@@ -307,37 +524,68 @@ namespace Gyroslash.Round
             {
                 case CounterPhase.Telegraph:
                 {
-                    var progress = Mathf.Clamp01(_phaseTimer / TelegraphDuration);
+                    var progress = CounterProgress;
                     var blend = Smooth(Mathf.Clamp01(progress / 0.35f));
                     PoseRightArm(Vector3.Lerp(restRightHand, windupHand, blend));
-                    UpdateBeacon(progress);
+                    UpdateGlint(progress);
                     break;
                 }
 
                 case CounterPhase.Strike:
                 {
+                    StopGlint();
                     var progress = Mathf.Clamp01(_phaseTimer / StrikeDuration);
                     var slashEnd = new Vector3(0.04f, 0.06f, 0.68f);
                     var pose = progress < 0.45f
                         ? Vector3.Lerp(windupHand, slashEnd, Smooth(progress / 0.45f))
                         : Vector3.Lerp(slashEnd, restRightHand, Smooth((progress - 0.45f) / 0.55f));
                     PoseRightArm(pose);
-                    if (_beacon != null && _beacon.activeSelf) _beacon.SetActive(false);
                     break;
                 }
 
                 case CounterPhase.Stagger:
                 {
+                    StopGlint();
                     var progress = Mathf.Clamp01(_phaseTimer / StaggerDuration);
                     var recoil = 1f - Smooth(progress);
+                    if (enemyVisual != null && enemyVisual.animator != null)
+                        enemyVisual.animator.transform.localPosition += new Vector3(0f, 0f, -0.34f * recoil);
                     if (_spine != null && enemyVisual != null)
-                        _spine.rotation = Quaternion.AngleAxis(-24f * recoil, enemyVisual.transform.right) * _spine.rotation;
-                    var openHand = Vector3.Lerp(restRightHand, new Vector3(0.54f, -0.22f, -0.05f), recoil);
+                        _spine.rotation = Quaternion.AngleAxis(-32f * recoil, enemyVisual.transform.right) * _spine.rotation;
+                    if (_lUpper != null && enemyVisual != null)
+                        _lUpper.rotation = Quaternion.AngleAxis(35f * recoil, enemyVisual.transform.forward) * _lUpper.rotation;
+                    if (_lHand != null && enemyVisual != null && enemyVisual.shield != null)
+                        enemyVisual.shield.position = _lHand.position + enemyVisual.transform.rotation * enemyVisual.shieldOffset;
+                    var openHand = Vector3.Lerp(restRightHand, new Vector3(0.62f, -0.10f, -0.18f), recoil);
                     PoseRightArm(openHand);
-                    if (_beacon != null && _beacon.activeSelf) _beacon.SetActive(false);
                     break;
                 }
             }
+        }
+
+        private void UpdateIdleBreathing(bool alive)
+        {
+            if (!alive || _phase != CounterPhase.Idle || _spine == null || enemyVisual == null) return;
+            var breathe = Mathf.Sin(Time.time * 2.2f) * 2.2f;
+            _spine.rotation = Quaternion.AngleAxis(breathe, enemyVisual.transform.right) * _spine.rotation;
+        }
+
+        private void UpdateKnockedOutPose()
+        {
+            if (enemyVisual == null || enemyVisual.animator == null || !_hasAnimRestRot) return;
+            var animTransform = enemyVisual.animator.transform;
+            if (_koBlend <= 0.001f)
+            {
+                animTransform.localRotation = _animRestRot;
+                return;
+            }
+
+            var k = Smooth(_koBlend);
+            animTransform.localPosition += new Vector3(0f, -0.68f * k, -0.35f * k);
+            animTransform.localRotation = _animRestRot * Quaternion.Euler(68f * k, 0f, 12f * k);
+
+            if (_lHand != null && enemyVisual.shield != null)
+                enemyVisual.shield.position = _lHand.position + enemyVisual.transform.rotation * enemyVisual.shieldOffset;
         }
 
         private Vector3 GetWindupHandPosition()
@@ -345,11 +593,19 @@ namespace Gyroslash.Round
             switch (_counterDirIndex)
             {
                 case 0:
-                    return new Vector3(-0.42f, 0.36f, 0.14f);
+                    return new Vector3(-0.48f, 0.10f, 0.16f);
                 case 1:
-                    return new Vector3(0.56f, 0.30f, -0.04f);
+                    return new Vector3(0.58f, 0.10f, 0.04f);
+                case 2:
+                    return new Vector3(-0.40f, -0.22f, 0.18f);
+                case 3:
+                    return new Vector3(0.54f, -0.24f, 0.06f);
+                case 4:
+                    return new Vector3(0.56f, 0.48f, -0.04f);
+                case 5:
+                    return new Vector3(-0.36f, 0.50f, 0.12f);
                 default:
-                    return new Vector3(0.20f, 0.62f, -0.06f);
+                    return new Vector3(0.16f, 0.70f, -0.06f);
             }
         }
 
@@ -377,54 +633,111 @@ namespace Gyroslash.Round
             _rLower.rotation = Quaternion.FromToRotation(_rHand.position - _rLower.position, shoulder + dir * dist - _rLower.position) * _rLower.rotation;
         }
 
-        private void CreateBeacon()
+        private void CreateGlintParticles()
         {
-            _beacon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            _beacon.name = "ParryBeacon";
-            _beacon.transform.SetParent(transform, false);
-            var col = _beacon.GetComponent<Collider>();
-            if (col != null)
-            {
-                col.enabled = false;
-                Destroy(col);
-            }
+            var go = new GameObject("AxeGlintParticles");
+            go.transform.SetParent(transform, false);
+            _glintFx = go.AddComponent<ParticleSystem>();
+            _glintFx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit")
-                         ?? Shader.Find("Universal Render Pipeline/Unlit")
-                         ?? Shader.Find("Standard");
+            _glintMain = _glintFx.main;
+            _glintMain.loop = true;
+            _glintMain.playOnAwake = false;
+            _glintMain.startLifetime = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
+            _glintMain.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.2f);
+            _glintMain.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+            _glintMain.startColor = new Color(2.4f, 1.85f, 0.55f, 1f);
+            _glintMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            _glintMain.maxParticles = 96;
+
+            _glintEmission = _glintFx.emission;
+            _glintEmission.enabled = false;
+            _glintEmission.rateOverTime = 36f;
+
+            var shape = _glintFx.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.09f;
+
+            var sizeLife = _glintFx.sizeOverLifetime;
+            sizeLife.enabled = true;
+            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+
+            _glintTex = CreateSparkTexture(32);
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
             if (shader != null)
             {
-                _beaconMat = new Material(shader);
-                if (_beaconMat.HasProperty("_BaseColor")) _beaconMat.SetColor("_BaseColor", new Color(1f, 0.72f, 0.16f));
-                if (_beaconMat.HasProperty("_Color")) _beaconMat.SetColor("_Color", new Color(1f, 0.72f, 0.16f));
-                if (_beaconMat.HasProperty("_EmissionColor"))
-                {
-                    _beaconMat.EnableKeyword("_EMISSION");
-                    _beaconMat.SetColor("_EmissionColor", new Color(2.6f, 1.55f, 0.25f));
-                }
-                var renderer = _beacon.GetComponent<Renderer>();
-                if (renderer != null) renderer.sharedMaterial = _beaconMat;
+                var mat = new Material(shader);
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", _glintTex);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", _glintTex);
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.One);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = 3000;
+                _createdMaterials.Add(mat);
+                var psr = _glintFx.GetComponent<ParticleSystemRenderer>();
+                psr.sharedMaterial = mat;
             }
-
-            _beacon.SetActive(false);
         }
 
-        private void UpdateBeacon(float progress)
+        private void UpdateGlint(float progress)
         {
-            if (_beacon == null || _rHand == null || enemyVisual == null) return;
-            if (!_beacon.activeSelf) _beacon.SetActive(true);
-
-            _beacon.transform.position = _rHand.position + enemyVisual.transform.rotation * new Vector3(0f, 0.22f, 0.10f);
-            var pulse = 0.14f + 0.08f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 18f));
-            _beacon.transform.localScale = Vector3.one * pulse;
-
-            if (_beaconMat != null)
+            if (_glintFx == null || _rHand == null || enemyVisual == null) return;
+            _glintFx.transform.position = _rHand.position + enemyVisual.transform.rotation * new Vector3(0f, 0.32f, 0.14f);
+            var urgent = progress >= 0.68f;
+            _glintMain.startColor = urgent
+                ? new Color(2.8f, 0.72f, 0.28f, 1f)
+                : new Color(2.4f, 1.85f, 0.55f, 1f);
+            if (!_glintEmission.enabled)
             {
-                var urgent = progress >= 0.68f;
-                var emission = urgent ? new Color(3.0f, 0.45f, 0.20f) : new Color(2.6f, 1.55f, 0.25f);
-                if (_beaconMat.HasProperty("_EmissionColor"))
-                    _beaconMat.SetColor("_EmissionColor", emission);
+                _glintEmission.enabled = true;
+                _glintFx.Play();
             }
+        }
+
+        private void StopGlint()
+        {
+            if (_glintFx == null) return;
+            if (_glintEmission.enabled)
+                _glintEmission.enabled = false;
+        }
+
+        private void TriggerParryGlintBurst()
+        {
+            if (_glintFx == null || enemyVisual == null) return;
+            StopGlint();
+            if (_lUpper != null && _rUpper != null)
+            {
+                var chest = (_lUpper.position + _rUpper.position) * 0.5f;
+                _glintFx.transform.position = chest + enemyVisual.transform.rotation * new Vector3(0f, 0.14f, 0.34f);
+            }
+            _glintMain.startColor = new Color(3.2f, 2.7f, 1.25f, 1f);
+            _glintFx.Emit(38);
+        }
+
+        private static Texture2D CreateSparkTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[size * size];
+            var half = size * 0.5f;
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var d = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude / half;
+                    var a = Mathf.Pow(Mathf.Clamp01(1f - d), 1.8f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return tex;
         }
 
         private static float Smooth(float t) => t * t * (3f - 2f * t);

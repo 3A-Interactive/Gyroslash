@@ -9,8 +9,8 @@ namespace Gyroslash.Round
 {
     public class RoundHud : MonoBehaviour
     {
-        private const float FloaterReachX = 330f;
-        private const float FloaterReachY = 190f;
+        private const float FloaterReachX = 390f;
+        private const float FloaterReachY = 175f;
         private const float SafeMarginSide = 300f;
         private const float SafeMarginBottom = 180f;
         private const float SafeMarginTop = 260f;
@@ -30,6 +30,8 @@ namespace Gyroslash.Round
         {
             public RectTransform rect;
             public CanvasGroup group;
+            public Image ribbon;
+            public Text text;
             public Vector2 start;
             public Vector2 direction;
             public float age;
@@ -37,6 +39,7 @@ namespace Gyroslash.Round
         }
 
         private readonly List<Floater> _floaters = new List<Floater>();
+        private readonly Stack<Floater> _floaterPool = new Stack<Floater>();
         private readonly Dictionary<long, float> _incomingAngles = new Dictionary<long, float>();
         private AttackDetector _detector;
 
@@ -45,8 +48,15 @@ namespace Gyroslash.Round
         private RectTransform _floaterLayer;
         private RectTransform _comboRoot;
         private RectTransform _bannerRect;
+        private RectTransform _parryCalloutRect;
+        private RectTransform _parryGuideRoot;
         private RectTransform _endPanel;
         private Image _flash;
+        private Image _parryEdge;
+        private Image _parryGuideGlow;
+        private Image _parryGuideCore;
+        private Image _parryGuideTip;
+        private Image[] _parryGuideChevrons;
         private Image _healthFront;
         private Image _healthTrail;
         private Image _comboImage;
@@ -64,13 +74,20 @@ namespace Gyroslash.Round
         private Text _endRecord;
         private Text _endHint;
         private Text _lockText;
-        private Text _parryText;
-        private Image _parryBar;
+        private Text _parryCalloutTitle;
+        private Text _parryCalloutSub;
+        private Text _parryCompactText;
+        private Text _stunText;
+        private Image _parryCompactBar;
+        private Image _stunBar;
         private CanvasGroup _comboGroup;
         private CanvasGroup _bannerGroup;
+        private CanvasGroup _parryCalloutGroup;
+        private CanvasGroup _parryGuideGroup;
+        private CanvasGroup _parryCompactGroup;
+        private CanvasGroup _stunGroup;
         private CanvasGroup _endGroup;
         private CanvasGroup _lockGroup;
-        private CanvasGroup _parryGroup;
         private EnemyCombatTelegraph _telegraph;
         private MainMenu _mainMenu;
         private Transform _enemy;
@@ -88,6 +105,10 @@ namespace Gyroslash.Round
         private float _comboAlpha;
         private float _bannerAge = 999f;
         private float _bannerLife;
+        private float _parryCalloutAge = 999f;
+        private float _parryCalloutLife = 1.35f;
+        private float _guideSuccessTimer;
+        private float _lastGuideAngle;
         private int _lastCombo;
         private int _comboShown;
         private int _startCount;
@@ -147,12 +168,15 @@ namespace Gyroslash.Round
 
             AnimateHealth(model, dt);
             AnimateParryPrompt(model, dt);
+            AnimateParryGuide(model, dt);
+            AnimatePlayerStun(model, dt);
             AnimateLockWarning(model, dt);
             AnimateScore(model, dt);
             AnimateCombo(model, dt);
             AnimateTimer(model);
             AnimateFloaters(dt);
             AnimateBanner(dt);
+            AnimateParryCallout(dt);
             AnimateEndPanel(model, dt);
             AnimateFlashAndShake(dt);
         }
@@ -188,6 +212,9 @@ namespace Gyroslash.Round
             canvasObject.AddComponent<GraphicRaycaster>();
             _canvasRect = (RectTransform)canvasObject.transform;
 
+            _parryEdge = HudStyle.MakeImage(_canvasRect, "ParryEdge", HudStyle.Radial, Color.clear);
+            HudStyle.Stretch(_parryEdge.rectTransform);
+
             _flash = HudStyle.MakeImage(_canvasRect, "Flash", HudStyle.Radial, Color.clear);
             HudStyle.Stretch(_flash.rectTransform);
 
@@ -195,7 +222,8 @@ namespace Gyroslash.Round
             HudStyle.Stretch(_content);
             BuildHealth();
             BuildLockWarning();
-            BuildParryPrompt();
+            BuildParryGuide();
+            BuildStunBanner();
             BuildTimer();
             BuildScore();
             BuildCombo();
@@ -204,14 +232,15 @@ namespace Gyroslash.Round
             HudStyle.Stretch(_floaterLayer);
 
             BuildBanner();
+            BuildParryCallout();
             BuildEndPanel();
         }
 
         private void BuildHealth()
         {
             var root = HudStyle.MakeRect(_content, "Health");
-            HudStyle.Place(root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -75f), Vector2.zero);
-            HudStyle.FitWidth(root, HudStyle.Load("health_frame"), 780f);
+            HudStyle.Place(root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -58f), Vector2.zero);
+            HudStyle.FitWidth(root, HudStyle.Load("health_frame"), 620f);
 
             var track = HudStyle.MakeSprite(root, "Track", "bar_track");
             HudStyle.Area(track.rectTransform, HoleXMin, HoleYMin, HoleXMax, HoleYMax);
@@ -220,61 +249,107 @@ namespace Gyroslash.Round
             var frame = HudStyle.MakeSprite(root, "Frame", "health_frame");
             HudStyle.Stretch(frame.rectTransform);
 
-            _healthText = Label(root, "HealthText", 32, HudStyle.Cream, HoleXMin, HoleYMin, HoleXMax, HoleYMax);
+            _healthText = Label(root, "HealthText", 28, HudStyle.Cream, HoleXMin, HoleYMin, HoleXMax, HoleYMax);
             HudStyle.AddOutline(_healthText, TagOutline, 2f);
 
             var banner = HudStyle.MakeSprite(_content, "NameBanner", "name_banner");
-            HudStyle.Place(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), Vector2.zero);
-            HudStyle.FitWidth(banner.rectTransform, banner.sprite, 480f);
-            _nameText = Label(banner.rectTransform, "Name", 40, HudStyle.Ink, 0.22f, 0.30f, 0.78f, 0.72f);
+            HudStyle.Place(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -2f), Vector2.zero);
+            HudStyle.FitWidth(banner.rectTransform, banner.sprite, 380f);
+            _nameText = Label(banner.rectTransform, "Name", 34, HudStyle.Ink, 0.22f, 0.30f, 0.78f, 0.72f);
             _nameText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _nameText.resizeTextForBestFit = true;
-            _nameText.resizeTextMinSize = 20;
-            _nameText.resizeTextMaxSize = 40;
+            _nameText.resizeTextMinSize = 18;
+            _nameText.resizeTextMaxSize = 34;
             _nameText.text = enemyName;
         }
 
         private void BuildLockWarning()
         {
             var ribbon = HudStyle.MakeSprite(_content, "LockWarning", "ribbon_gold");
-            HudStyle.Place(ribbon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -264f), Vector2.zero);
-            HudStyle.FitWidth(ribbon.rectTransform, ribbon.sprite, 540f);
+            HudStyle.Place(ribbon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -206f), Vector2.zero);
+            HudStyle.FitWidth(ribbon.rectTransform, ribbon.sprite, 460f);
             _lockGroup = ribbon.gameObject.AddComponent<CanvasGroup>();
             _lockGroup.alpha = 0f;
 
-            _lockText = Label(ribbon.rectTransform, "Text", 23, HudStyle.Ink, 0.14f, 0.22f, 0.86f, 0.84f);
+            _lockText = Label(ribbon.rectTransform, "Text", 21, HudStyle.Ink, 0.14f, 0.22f, 0.86f, 0.84f);
             _lockText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _lockText.resizeTextForBestFit = true;
-            _lockText.resizeTextMinSize = 15;
-            _lockText.resizeTextMaxSize = 23;
+            _lockText.resizeTextMinSize = 14;
+            _lockText.resizeTextMaxSize = 21;
         }
 
-        private void BuildParryPrompt()
+        private void BuildParryGuide()
         {
-            var container = HudStyle.MakeRect(_content, "ParryPrompt");
-            HudStyle.Place(container, new Vector2(0.5f, 1f), Center, new Vector2(0f, -320f), new Vector2(540f, 124f));
-            _parryGroup = container.gameObject.AddComponent<CanvasGroup>();
-            _parryGroup.alpha = 0f;
+            _parryGuideRoot = HudStyle.MakeRect(_content, "ParryGuide");
+            HudStyle.Place(_parryGuideRoot, Center, Center, new Vector2(0f, -55f), new Vector2(400f, 72f));
+            _parryGuideGroup = _parryGuideRoot.gameObject.AddComponent<CanvasGroup>();
+            _parryGuideGroup.alpha = 0f;
 
-            var ribbon = HudStyle.MakeSprite(container, "Ribbon", "ribbon_gold");
-            HudStyle.Place(ribbon.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
-            HudStyle.FitWidth(ribbon.rectTransform, ribbon.sprite, 520f);
+            _parryGuideGlow = HudStyle.MakeImage(_parryGuideRoot, "Glow", HudStyle.SlashLine, HudStyle.Gold);
+            HudStyle.Place(_parryGuideGlow.rectTransform, Center, Center, Vector2.zero, new Vector2(400f, 48f));
 
-            _parryText = Label(ribbon.rectTransform, "Text", 24, HudStyle.Ink, 0.12f, 0.22f, 0.88f, 0.84f);
-            _parryText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _parryText.resizeTextForBestFit = true;
-            _parryText.resizeTextMinSize = 15;
-            _parryText.resizeTextMaxSize = 24;
+            _parryGuideCore = HudStyle.MakeImage(_parryGuideRoot, "Core", HudStyle.SlashLine, HudStyle.Cream);
+            _parryGuideCore.type = Image.Type.Filled;
+            _parryGuideCore.fillMethod = Image.FillMethod.Horizontal;
+            _parryGuideCore.fillOrigin = (int)Image.OriginHorizontal.Left;
+            HudStyle.Place(_parryGuideCore.rectTransform, Center, Center, Vector2.zero, new Vector2(368f, 14f));
 
-            var track = HudStyle.MakeImage(container, "BarTrack", HudStyle.SliderTrack, Color.white);
+            _parryGuideChevrons = new Image[3];
+            for (var i = 0; i < _parryGuideChevrons.Length; i++)
+            {
+                var chevron = HudStyle.MakeImage(_parryGuideRoot, $"Chevron_{i}", HudStyle.SlashArrow, HudStyle.Cream);
+                HudStyle.Place(chevron.rectTransform, Center, Center, Vector2.zero, new Vector2(34f, 34f));
+                _parryGuideChevrons[i] = chevron;
+            }
+
+            _parryGuideTip = HudStyle.MakeImage(_parryGuideRoot, "Tip", HudStyle.SlashArrow, HudStyle.Gold);
+            HudStyle.Place(_parryGuideTip.rectTransform, Center, Center, new Vector2(182f, 0f), new Vector2(52f, 52f));
+
+            var compact = HudStyle.MakeRect(_content, "ParryCompact");
+            HudStyle.Place(compact, Center, Center, new Vector2(0f, -188f), new Vector2(340f, 60f));
+            _parryCompactGroup = compact.gameObject.AddComponent<CanvasGroup>();
+            _parryCompactGroup.alpha = 0f;
+
+            _parryCompactText = Label(compact, "Label", 28, HudStyle.Gold, 0f, 0.42f, 1f, 1f);
+            HudStyle.AddOutline(_parryCompactText, TagOutline, 2.5f);
+
+            var track = HudStyle.MakeImage(compact, "BarTrack", HudStyle.SliderTrack, Color.white);
             track.type = Image.Type.Sliced;
-            HudStyle.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(360f, 16f));
+            HudStyle.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(280f, 14f));
 
-            _parryBar = HudStyle.MakeImage(track.rectTransform, "BarFill", HudStyle.SliderFill, HudStyle.Gold);
-            _parryBar.type = Image.Type.Filled;
-            _parryBar.fillMethod = Image.FillMethod.Horizontal;
-            _parryBar.fillOrigin = (int)Image.OriginHorizontal.Left;
-            HudStyle.Area(_parryBar.rectTransform, 0.02f, 0.16f, 0.98f, 0.84f);
+            _parryCompactBar = HudStyle.MakeImage(track.rectTransform, "BarFill", HudStyle.SliderFill, HudStyle.Gold);
+            _parryCompactBar.type = Image.Type.Filled;
+            _parryCompactBar.fillMethod = Image.FillMethod.Horizontal;
+            _parryCompactBar.fillOrigin = (int)Image.OriginHorizontal.Left;
+            HudStyle.Area(_parryCompactBar.rectTransform, 0.02f, 0.16f, 0.98f, 0.84f);
+        }
+
+        private void BuildStunBanner()
+        {
+            var container = HudStyle.MakeRect(_content, "StunBanner");
+            HudStyle.Place(container, Center, Center, new Vector2(0f, -185f), new Vector2(460f, 112f));
+            _stunGroup = container.gameObject.AddComponent<CanvasGroup>();
+            _stunGroup.alpha = 0f;
+
+            var bg = HudStyle.MakeImage(container, "Bg", HudStyle.SlicedPanel, Color.white);
+            bg.type = Image.Type.Sliced;
+            bg.pixelsPerUnitMultiplier = 0.45f;
+            HudStyle.Stretch(bg.rectTransform);
+
+            _stunText = Label(container, "Text", 26, HudStyle.Warning, 0.08f, 0.56f, 0.92f, 0.88f);
+
+            var track = HudStyle.MakeImage(container, "Track", HudStyle.SliderTrack, Color.white);
+            track.type = Image.Type.Sliced;
+            HudStyle.Place(track.rectTransform, Center, Center, new Vector2(0f, -4f), new Vector2(340f, 18f));
+
+            _stunBar = HudStyle.MakeImage(track.rectTransform, "Fill", HudStyle.SliderFill, HudStyle.Ruby);
+            _stunBar.type = Image.Type.Filled;
+            _stunBar.fillMethod = Image.FillMethod.Horizontal;
+            _stunBar.fillOrigin = (int)Image.OriginHorizontal.Left;
+            HudStyle.Area(_stunBar.rectTransform, 0.02f, 0.16f, 0.98f, 0.84f);
+
+            var sub = Label(container, "Sub", 18, HudStyle.Ink, 0.08f, 0.10f, 0.92f, 0.34f);
+            sub.text = "Kılıç kilitli · Kombo sıfırlandı";
         }
 
         private void BuildTimer()
@@ -292,7 +367,7 @@ namespace Gyroslash.Round
             _timerText = Label(root, "TimerText", 50, HudStyle.Ink, 0.18f, 0.15f, 0.82f, 0.64f);
 
             var roundRibbon = HudStyle.MakeSprite(_content, "RoundBadge", "ribbon_gold");
-            HudStyle.Place(roundRibbon.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(115f, -275f), Vector2.zero);
+            HudStyle.Place(roundRibbon.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(115f, -312f), Vector2.zero);
             HudStyle.FitWidth(roundRibbon.rectTransform, roundRibbon.sprite, 195f);
             _roundBadgeText = Label(roundRibbon.rectTransform, "RoundText", 22, HudStyle.Ink, 0.14f, 0.20f, 0.86f, 0.84f);
             _roundBadgeText.text = "Raunt 1";
@@ -344,6 +419,20 @@ namespace Gyroslash.Round
             _bannerText = Label(_bannerRect, "BannerText", 64, HudStyle.Ink, 0.36f, 0.22f, 0.90f, 0.78f);
         }
 
+        private void BuildParryCallout()
+        {
+            _parryCalloutRect = HudStyle.MakeRect(_canvasRect, "ParryCallout");
+            HudStyle.Place(_parryCalloutRect, Center, Center, new Vector2(0f, 55f), new Vector2(680f, 170f));
+            _parryCalloutGroup = _parryCalloutRect.gameObject.AddComponent<CanvasGroup>();
+            _parryCalloutGroup.alpha = 0f;
+
+            _parryCalloutTitle = Label(_parryCalloutRect, "Title", 76, HudStyle.Gold, 0f, 0.36f, 1f, 1f);
+            HudStyle.AddOutline(_parryCalloutTitle, TagOutline, 3.5f);
+
+            _parryCalloutSub = Label(_parryCalloutRect, "Sub", 34, HudStyle.Cream, 0f, 0f, 1f, 0.38f);
+            HudStyle.AddOutline(_parryCalloutSub, TagOutline, 2.5f);
+        }
+
         private void BuildEndPanel()
         {
             var group = HudStyle.MakeRect(_canvasRect, "EndScreen");
@@ -362,23 +451,28 @@ namespace Gyroslash.Round
             HudStyle.Place(_endPanel, Center, Center, new Vector2(0f, 55f), Vector2.zero);
             HudStyle.FitWidth(_endPanel, panel.sprite, 920f);
 
-            _endTitle = Label(_endPanel, "Title", 58, HudStyle.Ink, 0.30f, 0.68f, 0.95f, 0.92f);
+            _endTitle = Label(_endPanel, "Title", 50, HudStyle.Ink, 0.24f, 0.70f, 0.90f, 0.87f);
             _endTitle.text = "Raunt bitti";
-            _endScore = Label(_endPanel, "Score", 104, HudStyle.Ink, 0.30f, 0.38f, 0.95f, 0.70f);
-            _endDetail = Label(_endPanel, "Detail", 28, HudStyle.Ink, 0.30f, 0.17f, 0.95f, 0.38f);
-            _endRecord = Label(_endPanel, "Record", 30, HudStyle.Ink, 0.30f, 0.02f, 0.95f, 0.17f);
+            _endScore = Label(_endPanel, "Score", 90, HudStyle.Ink, 0.24f, 0.43f, 0.90f, 0.70f);
+            _endDetail = Label(_endPanel, "Detail", 24, HudStyle.Ink, 0.24f, 0.23f, 0.90f, 0.43f);
+            _endDetail.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _endDetail.resizeTextForBestFit = true;
+            _endDetail.resizeTextMinSize = 16;
+            _endDetail.resizeTextMaxSize = 24;
+            _endRecord = Label(_endPanel, "Record", 25, HudStyle.Ink, 0.24f, 0.11f, 0.90f, 0.23f);
 
             _endRibbon = HudStyle.MakeSprite(_endPanel, "Ribbon", "ribbon_gold");
-            HudStyle.Place(_endRibbon.rectTransform, new Vector2(0.62f, 0f), Center, Vector2.zero, Vector2.zero);
+            HudStyle.Place(_endRibbon.rectTransform, new Vector2(0.57f, 0.02f), Center, Vector2.zero, Vector2.zero);
             HudStyle.FitWidth(_endRibbon.rectTransform, _endRibbon.sprite, 420f);
             var ribbonText = Label(_endRibbon.rectTransform, "RibbonText", 44, HudStyle.Ink, 0.12f, 0.20f, 0.88f, 0.85f);
             ribbonText.text = "Yeni rekor!";
 
-            AddEndButton(group, "NextRound", -170f, -240f, "Sonraki Raunt", NextRoundClicked);
-            AddEndButton(group, "MainMenu", 170f, -240f, "Ana Menü", MainMenuClicked);
+            AddEndButton(group, "NextRound", -165f, -220f, "Sonraki Raunt", NextRoundClicked);
+            AddEndButton(group, "MainMenu", 165f, -220f, "Ana Menü", MainMenuClicked);
 
             _endHint = HudStyle.MakeText(group, "Hint", 26, HudStyle.Cream, TextAnchor.MiddleCenter);
-            HudStyle.Place(_endHint.rectTransform, Center, Center, new Vector2(0f, -335f), new Vector2(900f, 44f));
+            HudStyle.Place(_endHint.rectTransform, Center, Center, new Vector2(0f, -300f), new Vector2(900f, 44f));
+            HudStyle.AddOutline(_endHint, TagOutline, 2f);
             _endHint.text = $"{round.restartKey} ile sonraki raunt · Esc ile ana menü";
         }
 
@@ -411,7 +505,7 @@ namespace Gyroslash.Round
             _lastCombo = 0;
             _comboShown = 0;
             _comboAlpha = 0f;
-            _nameText.text = enemyName;
+            _nameText.text = EnemyCombatTelegraph.TitleForRound(Mathf.Max(1, model.RoundNumber));
             _roundBadgeText.text = $"Raunt {Mathf.Max(1, model.RoundNumber)}";
             ShowBanner(model.RoundNumber > 1 ? $"Raunt {model.RoundNumber}!" : "Başla!", 1.1f);
         }
@@ -420,26 +514,47 @@ namespace Gyroslash.Round
         {
             CombatInputGate.Suspend("round_end");
             var newRecord = GamePreferences.RecordRoundResult(model.Score, model.RoundNumber, model.Defeats);
-            _endTitle.text = model.RoundNumber > 1 ? $"Raunt {model.RoundNumber} bitti" : "Raunt bitti";
+            var attempts = model.Hits + model.Blocks + model.Misses;
+            var ratio = attempts > 0 ? (float)(model.Hits + model.Parries) / attempts : 0f;
+            var rank = ComputeRank(model.Score, model.Defeats, ratio);
+            _endTitle.text = $"Raunt {Mathf.Max(1, model.RoundNumber)} · {rank}";
             var parrySuffix = model.Parries > 0 ? $" · Savuşturma {model.Parries}" : string.Empty;
-            _endDetail.text = $"{model.Defeats} düşman düştü · en yüksek kombo x{model.BestCombo}\nİsabet {model.Hits} · Engel {model.Blocks} · Iska {model.Misses}{parrySuffix}";
+            var accuracyText = attempts > 0 ? $" · Doğruluk %{(ratio * 100f):0}" : string.Empty;
+            _endDetail.text = $"{model.Defeats} düşman düştü · en yüksek kombo x{model.BestCombo}{accuracyText}\nİsabet {model.Hits} · Engel {model.Blocks} · Iska {model.Misses}{parrySuffix}";
             _endRibbon.gameObject.SetActive(newRecord);
             _endRecord.text = newRecord ? string.Empty : $"Rekor: {GamePreferences.BestScore.ToString("N0", Culture)}";
             _endHint.text = $"{round.restartKey} ile sonraki raunt · Esc ile ana menü";
+        }
+
+        private static string ComputeRank(int score, int defeats, float ratio)
+        {
+            if (score >= 12000 || (defeats >= 4 && ratio >= 0.72f)) return "S · Efsane";
+            if (score >= 7000 || (defeats >= 2 && ratio >= 0.60f)) return "A · Usta";
+            if (score >= 3000 || defeats >= 1) return "B · Gladyatör";
+            return "C · Çırak";
         }
 
         private void ClearEffects()
         {
             CombatInputGate.Release("round_end");
             for (var i = _floaters.Count - 1; i >= 0; i--)
-                Destroy(_floaters[i].rect.gameObject);
+            {
+                var floater = _floaters[i];
+                floater.rect.gameObject.SetActive(false);
+                _floaterPool.Push(floater);
+            }
             _floaters.Clear();
             _bannerAge = _bannerLife;
+            _parryCalloutAge = _parryCalloutLife;
+            _guideSuccessTimer = 0f;
             _flashAlpha = 0f;
+            if (_parryEdge != null) _parryEdge.color = Color.clear;
             _shake = 0f;
             _endGroup.alpha = 0f;
             _lockGroup.alpha = 0f;
-            if (_parryGroup != null) _parryGroup.alpha = 0f;
+            if (_parryCompactGroup != null) _parryCompactGroup.alpha = 0f;
+            if (_parryGuideGroup != null) _parryGuideGroup.alpha = 0f;
+            if (_stunGroup != null) _stunGroup.alpha = 0f;
         }
 
         private void OnResult(CombatResult result, int points, bool defeated)
@@ -496,18 +611,30 @@ namespace Gyroslash.Round
         {
             if (success)
             {
-                Flash(HudStyle.Gold, 0.55f);
-                _shake = Mathf.Max(_shake, 0.65f);
+                _guideSuccessTimer = 0.28f;
+                Flash(HudStyle.Gold, 0.78f);
+                _shake = Mathf.Max(_shake, 0.95f);
                 _trailHold = 0.35f;
                 _scorePunch = 1f;
-                ShowBanner(defeated ? "Savuşturdu · Düştü!" : $"Savuşturma! +{points}", 1.25f);
+                ShowParryCallout(true, points, defeated);
             }
             else
             {
-                Flash(HudStyle.Ruby, 0.62f);
-                _shake = Mathf.Max(_shake, 0.85f);
-                ShowBanner("Darbe yedin! -3 sn", 1.15f);
+                Flash(HudStyle.Ruby, 0.72f);
+                _shake = Mathf.Max(_shake, 1.0f);
             }
+        }
+
+        private void ShowParryCallout(bool success, int points, bool defeated)
+        {
+            if (!success || _parryCalloutTitle == null || _parryCalloutSub == null) return;
+            _parryCalloutAge = 0f;
+            _parryCalloutLife = 1.35f;
+            _parryCalloutTitle.fontSize = 76;
+            _parryCalloutTitle.color = HudStyle.Gold;
+            _parryCalloutTitle.text = "SAVUŞTURDUN!";
+            var total = points > 0 ? points : 300;
+            _parryCalloutSub.text = defeated ? $"+{total} · DÜŞTÜ!" : $"+{total} · SERSEMLEDİ!";
         }
 
         private void Flash(Color color, float alpha)
@@ -536,29 +663,46 @@ namespace Gyroslash.Round
             var offset = new Vector2(direction.x * FloaterReachX, direction.y * FloaterReachY);
             var start = ClampToSafeArea(EnemyAnchor() + offset) + Random.insideUnitCircle * 25f;
 
-            var root = HudStyle.MakeRect(_floaterLayer, "Tag");
-            HudStyle.Place(root, Center, Center, start, Vector2.zero);
-            var ribbon = HudStyle.MakeSprite(root, "Ribbon", spriteName);
-            HudStyle.FitWidth(root, ribbon.sprite, width);
-            HudStyle.Stretch(ribbon.rectTransform);
-
-            var text = Label(root, "Label", size, HudStyle.Cream, textXMin, 0.18f, 0.93f, 0.82f);
-            text.text = message;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Truncate;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 14;
-            text.resizeTextMaxSize = size;
-            HudStyle.AddOutline(text, TagOutline, 2f);
-
-            _floaters.Add(new Floater
+            Floater floater;
+            if (_floaterPool.Count > 0)
             {
-                rect = root,
-                group = root.gameObject.AddComponent<CanvasGroup>(),
-                start = start,
-                direction = direction,
-                life = 1.1f
-            });
+                floater = _floaterPool.Pop();
+                floater.rect.gameObject.SetActive(true);
+            }
+            else
+            {
+                var root = HudStyle.MakeRect(_floaterLayer, "Tag");
+                var ribbon = HudStyle.MakeSprite(root, "Ribbon", spriteName);
+                HudStyle.Stretch(ribbon.rectTransform);
+                var text = Label(root, "Label", size, HudStyle.Cream, textXMin, 0.18f, 0.93f, 0.82f);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                text.verticalOverflow = VerticalWrapMode.Truncate;
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 14;
+                HudStyle.AddOutline(text, TagOutline, 2f);
+                floater = new Floater
+                {
+                    rect = root,
+                    group = root.gameObject.AddComponent<CanvasGroup>(),
+                    ribbon = ribbon,
+                    text = text
+                };
+            }
+
+            HudStyle.Place(floater.rect, Center, Center, start, Vector2.zero);
+            floater.ribbon.sprite = HudStyle.Load(spriteName);
+            HudStyle.FitWidth(floater.rect, floater.ribbon.sprite, width);
+            HudStyle.Area(floater.text.rectTransform, textXMin, 0.18f, 0.93f, 0.82f);
+            floater.text.text = message;
+            floater.text.resizeTextMaxSize = size;
+            floater.group.alpha = 1f;
+            floater.rect.localScale = Vector3.one;
+            floater.start = start;
+            floater.direction = direction;
+            floater.age = 0f;
+            floater.life = 1.1f;
+
+            _floaters.Add(floater);
         }
 
         private Vector2 ClampToSafeArea(Vector2 point)
@@ -589,6 +733,11 @@ namespace Gyroslash.Round
         private void AnimateHealth(RoundModel model, float dt)
         {
             var target = model.EnemyMaxHealth > 0 ? (float)model.EnemyHealth / model.EnemyMaxHealth : 0f;
+            if (_telegraph != null && _nameText != null)
+            {
+                var title = _telegraph.CurrentEnemyTitle;
+                if (_nameText.text != title) _nameText.text = title;
+            }
             _healthShown = Mathf.Lerp(_healthShown, target, 1f - Mathf.Exp(-14f * dt));
             if (Mathf.Abs(_healthShown - target) < 0.002f) _healthShown = target;
 
@@ -609,15 +758,102 @@ namespace Gyroslash.Round
 
         private void AnimateParryPrompt(RoundModel model, float dt)
         {
-            if (_parryGroup == null) return;
+            if (_parryCompactGroup == null) return;
             var active = model.State == RoundState.Running && _telegraph != null && _telegraph.IsCounterActive;
-            _parryGroup.alpha = Mathf.MoveTowards(_parryGroup.alpha, active ? 1f : 0f, 10f * dt);
+            var stunned = model.State == RoundState.Running && round != null && round.IsPlayerStunned;
+            _parryCompactGroup.alpha = Mathf.MoveTowards(_parryCompactGroup.alpha, active ? 1f : 0f, 12f * dt);
+
+            if (_parryEdge != null)
+            {
+                if (active)
+                {
+                    var edgeAlpha = 0.18f + 0.16f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
+                    _parryEdge.color = HudStyle.WithAlpha(HudStyle.Amber, edgeAlpha);
+                }
+                else if (stunned)
+                {
+                    var edgeAlpha = 0.24f + 0.16f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f));
+                    _parryEdge.color = HudStyle.WithAlpha(HudStyle.Ruby, edgeAlpha);
+                }
+                else
+                {
+                    _parryEdge.color = Color.clear;
+                }
+            }
+
             if (!active) return;
 
-            _parryText.text = $"KARŞI SALDIRI ({_telegraph.CounterDirectionLabel}) — SAVUR!";
-            _parryBar.fillAmount = 1f - _telegraph.CounterProgress;
-            _parryBar.color = _telegraph.CounterProgress > 0.68f ? HudStyle.Ruby : HudStyle.Gold;
-            _parryGroup.transform.localScale = Vector3.one * (1f + 0.045f * Mathf.Sin(Time.unscaledTime * 11f));
+            var urgent = _telegraph.CounterProgress > 0.68f;
+            _parryCompactText.text = _telegraph.CounterDirectionLabel.ToUpper(Culture);
+            _parryCompactText.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
+            _parryCompactBar.fillAmount = 1f - _telegraph.CounterProgress;
+            _parryCompactBar.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
+            _parryCompactGroup.transform.localScale = Vector3.one * (1f + 0.045f * Mathf.Sin(Time.unscaledTime * 11f));
+        }
+
+        private void AnimateParryGuide(RoundModel model, float dt)
+        {
+            if (_parryGuideGroup == null) return;
+
+            var active = model.State == RoundState.Running && _telegraph != null && _telegraph.IsCounterActive;
+            if (active)
+            {
+                _guideSuccessTimer = 0f;
+                _lastGuideAngle = _telegraph.TargetSwingAngle;
+                _parryGuideRoot.localRotation = Quaternion.Euler(0f, 0f, _lastGuideAngle);
+                _parryGuideRoot.localScale = Vector3.one;
+                _parryGuideRoot.anchoredPosition = new Vector2(0f, -55f);
+                _parryGuideGroup.alpha = Mathf.MoveTowards(_parryGuideGroup.alpha, 1f, 14f * dt);
+
+                var tint = _telegraph.CounterProgress > 0.68f ? HudStyle.Ruby : HudStyle.Gold;
+                _parryGuideGlow.color = tint;
+                _parryGuideCore.color = HudStyle.Cream;
+                _parryGuideCore.fillAmount = 1f;
+                _parryGuideTip.color = tint;
+                var tipPulse = 1f + 0.14f * Mathf.Sin(Time.unscaledTime * 16f);
+                _parryGuideTip.rectTransform.localScale = Vector3.one * tipPulse;
+
+                for (var i = 0; i < _parryGuideChevrons.Length; i++)
+                {
+                    var p = Mathf.Repeat(Time.unscaledTime * 1.45f + i / (float)_parryGuideChevrons.Length, 1f);
+                    var x = Mathf.Lerp(-145f, 145f, p);
+                    var alpha = Mathf.Sin(p * Mathf.PI);
+                    var ch = _parryGuideChevrons[i];
+                    ch.rectTransform.anchoredPosition = new Vector2(x, 0f);
+                    ch.color = HudStyle.WithAlpha(HudStyle.Cream, alpha);
+                }
+                return;
+            }
+
+            if (_guideSuccessTimer > 0f)
+            {
+                _guideSuccessTimer = Mathf.Max(0f, _guideSuccessTimer - dt);
+                var t = 1f - (_guideSuccessTimer / 0.28f);
+                _parryGuideRoot.localRotation = Quaternion.Euler(0f, 0f, _lastGuideAngle);
+                _parryGuideRoot.anchoredPosition = new Vector2(0f, -55f);
+                _parryGuideRoot.localScale = new Vector3(1.15f + 0.25f * t, Mathf.Lerp(1.9f, 0f, t), 1f);
+                _parryGuideGroup.alpha = 1f - t;
+                _parryGuideGlow.color = HudStyle.Cream;
+                _parryGuideCore.color = HudStyle.Cream;
+                _parryGuideCore.fillAmount = 1f;
+                return;
+            }
+
+            _parryGuideRoot.localScale = Vector3.one;
+            _parryGuideRoot.anchoredPosition = new Vector2(0f, -55f);
+            _parryGuideGroup.alpha = Mathf.MoveTowards(_parryGuideGroup.alpha, 0f, 14f * dt);
+        }
+
+        private void AnimatePlayerStun(RoundModel model, float dt)
+        {
+            if (_stunGroup == null) return;
+            var stunned = model.State == RoundState.Running && round != null && round.IsPlayerStunned;
+            _stunGroup.alpha = Mathf.MoveTowards(_stunGroup.alpha, stunned ? 1f : 0f, 10f * dt);
+            if (!stunned) return;
+
+            var remaining = round.PlayerStunRemaining;
+            _stunText.text = $"SERSEMLEDİN · {remaining.ToString("0.0", Culture)} sn";
+            _stunBar.fillAmount = Mathf.Clamp01(remaining / RoundManager.PlayerStunDuration);
         }
 
         private void AnimateLockWarning(RoundModel model, float dt)
@@ -704,7 +940,8 @@ namespace Gyroslash.Round
                 var t = floater.age / floater.life;
                 if (t >= 1f)
                 {
-                    Destroy(floater.rect.gameObject);
+                    floater.rect.gameObject.SetActive(false);
+                    _floaterPool.Push(floater);
                     _floaters.RemoveAt(i);
                     continue;
                 }
@@ -730,6 +967,23 @@ namespace Gyroslash.Round
 
             _bannerGroup.alpha = Mathf.Clamp01((_bannerLife - _bannerAge) / 0.4f);
             _bannerRect.localScale = Vector3.one * EaseOutBack(Mathf.Clamp01(_bannerAge / 0.28f));
+        }
+
+        private void AnimateParryCallout(float dt)
+        {
+            if (_parryCalloutGroup == null) return;
+            _parryCalloutAge += dt;
+            if (_parryCalloutAge >= _parryCalloutLife)
+            {
+                _parryCalloutGroup.alpha = 0f;
+                return;
+            }
+
+            var fadeOut = Mathf.Clamp01((_parryCalloutLife - _parryCalloutAge) / 0.35f);
+            _parryCalloutGroup.alpha = fadeOut;
+            var punchT = Mathf.Clamp01(_parryCalloutAge / 0.14f);
+            var scale = Mathf.Lerp(1.45f, 1f, punchT * (2f - punchT));
+            _parryCalloutRect.localScale = Vector3.one * scale;
         }
 
         private void AnimateEndPanel(RoundModel model, float dt)

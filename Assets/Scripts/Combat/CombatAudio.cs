@@ -39,8 +39,19 @@ namespace Gyroslash.Combat
                 _sources[i] = s;
             }
 
+            Prewarm(swingClips);
+            Prewarm(hitClips);
+            Prewarm(blockClips);
+
             if (detector != null) detector.AttackEmitted += OnAttack;
             if (defense != null) defense.CombatResolved += OnResult;
+        }
+
+        private void Prewarm(AudioClip[] clips)
+        {
+            if (clips == null) return;
+            for (var i = 0; i < clips.Length; i++)
+                if (clips[i] != null) StartOffset(clips[i]);
         }
 
         private void OnDestroy()

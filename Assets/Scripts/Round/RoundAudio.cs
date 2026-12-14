@@ -25,8 +25,13 @@ namespace Gyroslash.Round
         private AudioClip _parryWarn;
         private AudioClip _parrySuccess;
         private AudioClip _parryFail;
+        private AudioClip _guardBreak;
+        private AudioClip _weakSwing;
+        private AudioClip _lockWarn;
         private EnemyCombatTelegraph _telegraph;
         private int _lastCountdownSecond;
+        private float _lastWeakAudioAt = -10f;
+        private bool _hadLockedSector;
 
         private void Awake()
         {
@@ -48,6 +53,9 @@ namespace Gyroslash.Round
             _parryWarn = Load("parry_warn");
             _parrySuccess = Load("parry_success");
             _parryFail = Load("parry_fail");
+            _guardBreak = Load("guard_break");
+            _weakSwing = Load("weak_swing");
+            _lockWarn = Load("lock_warn");
         }
 
         private void Start()
@@ -60,11 +68,14 @@ namespace Gyroslash.Round
             }
             if (round == null) round = FindAnyObjectByType<RoundManager>();
             _telegraph = FindAnyObjectByType<EnemyCombatTelegraph>();
-            if (_telegraph != null) _telegraph.CounterStarted += OnCounterStarted;
+            if (_telegraph != null)
+                _telegraph.CounterStarted += OnCounterStarted;
             if (round == null) return;
             round.ResultApplied += OnResult;
             round.RoundFinished += OnRoundFinished;
             round.ParryResolved += OnParryResolved;
+            round.SpecialHitTriggered += OnSpecialHit;
+            round.WeakSwingRejected += OnWeakSwing;
         }
 
         private void Update()
@@ -72,8 +83,16 @@ namespace Gyroslash.Round
             if (round == null || round.Model == null || round.Model.State != RoundState.Running)
             {
                 _lastCountdownSecond = 0;
+                _hadLockedSector = false;
                 return;
             }
+
+            var hasLock = round.defense != null &&
+                          round.defense.AdaptiveStrategy != null &&
+                          round.defense.AdaptiveStrategy.LockedSector.HasValue;
+            if (hasLock && !_hadLockedSector && _lockWarn != null)
+                _eventSource.PlayOneShot(_lockWarn, volume * 0.85f);
+            _hadLockedSector = hasLock;
 
             var remaining = round.Model.TimeRemaining;
             if (remaining <= 10f && remaining > 0f)
@@ -94,11 +113,14 @@ namespace Gyroslash.Round
         private void OnDestroy()
         {
             if (_instance == this) _instance = null;
-            if (_telegraph != null) _telegraph.CounterStarted -= OnCounterStarted;
+            if (_telegraph != null)
+                _telegraph.CounterStarted -= OnCounterStarted;
             if (round == null) return;
             round.ResultApplied -= OnResult;
             round.RoundFinished -= OnRoundFinished;
             round.ParryResolved -= OnParryResolved;
+            round.SpecialHitTriggered -= OnSpecialHit;
+            round.WeakSwingRejected -= OnWeakSwing;
         }
 
         public static void PlayClick()
@@ -139,9 +161,22 @@ namespace Gyroslash.Round
             if (_roundEnd != null) _eventSource.PlayOneShot(_roundEnd, volume);
         }
 
+        private void OnSpecialHit(bool isPower, bool isGuardBreak)
+        {
+            if (isGuardBreak && _guardBreak != null)
+                _eventSource.PlayOneShot(_guardBreak, volume);
+        }
+
+        private void OnWeakSwing()
+        {
+            if (Time.unscaledTime - _lastWeakAudioAt < 0.6f) return;
+            _lastWeakAudioAt = Time.unscaledTime;
+            if (_weakSwing != null) _eventSource.PlayOneShot(_weakSwing, volume * 0.70f);
+        }
+
         private void OnCounterStarted(string _)
         {
-            if (_parryWarn != null) _eventSource.PlayOneShot(_parryWarn, volume * 0.85f);
+            if (_parryWarn != null) _eventSource.PlayOneShot(_parryWarn, volume);
         }
 
         private void OnParryResolved(bool success, int points, bool defeated)
@@ -153,6 +188,10 @@ namespace Gyroslash.Round
                 {
                     if (_defeat != null) _eventSource.PlayOneShot(_defeat, volume);
                     if (_crowdCheer != null) _eventSource.PlayOneShot(_crowdCheer, volume * 0.65f);
+                }
+                else if (_crowdCheer != null)
+                {
+                    _eventSource.PlayOneShot(_crowdCheer, volume * 0.50f);
                 }
             }
             else if (_parryFail != null)

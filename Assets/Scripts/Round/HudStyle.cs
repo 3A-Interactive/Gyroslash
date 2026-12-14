@@ -26,6 +26,8 @@ namespace Gyroslash.Round
         private static Sprite _slicedPanel;
         private static Sprite _sliderTrack;
         private static Sprite _sliderFill;
+        private static Sprite _slashLine;
+        private static Sprite _slashArrow;
 
         public static Font Serif
         {
@@ -110,6 +112,24 @@ namespace Gyroslash.Round
             {
                 if (_sliderFill == null) _sliderFill = BuildSliderFill(64, 20);
                 return _sliderFill;
+            }
+        }
+
+        public static Sprite SlashLine
+        {
+            get
+            {
+                if (_slashLine == null) _slashLine = BuildSlashLine(256, 32);
+                return _slashLine;
+            }
+        }
+
+        public static Sprite SlashArrow
+        {
+            get
+            {
+                if (_slashArrow == null) _slashArrow = BuildSlashArrow(64);
+                return _slashArrow;
             }
         }
 
@@ -401,6 +421,76 @@ namespace Gyroslash.Round
             texture.SetPixels(pixels);
             texture.Apply();
             return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(8f, 6f, 8f, 6f));
+        }
+
+        private static Sprite BuildSlashLine(int width, int height)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[width * height];
+            var halfH = (height - 1) * 0.5f;
+            var whiteGold = new Color(1f, 0.96f, 0.84f, 1f);
+            var warmGold = new Color(1f, 0.78f, 0.24f, 1f);
+            for (var y = 0; y < height; y++)
+            {
+                var ny = Mathf.Abs((y - halfH) / halfH);
+                for (var x = 0; x < width; x++)
+                {
+                    var nx = x / (float)(width - 1);
+                    var endTaper = Mathf.SmoothStep(0f, 1f, Mathf.Min(nx / 0.14f, (1f - nx) / 0.10f));
+                    var thickness = Mathf.Lerp(0.18f, 1f, endTaper);
+                    var dy = ny / Mathf.Max(0.05f, thickness);
+                    var a = Mathf.Pow(Mathf.Clamp01(1f - dy), 1.65f) * endTaper;
+                    var core = Mathf.Clamp01(1f - dy * 2.1f);
+                    var c = Color.Lerp(warmGold, whiteGold, core);
+                    c.a = a;
+                    pixels[y * width + x] = c;
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildSlashArrow(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color[size * size];
+            var outline = new Color(0.24f, 0.12f, 0.04f, 1f);
+            var fill = new Color(1f, 0.93f, 0.72f, 1f);
+            for (var y = 0; y < size; y++)
+            {
+                var py = (y + 0.5f) / size * 2f - 1f;
+                var ay = Mathf.Abs(py);
+                for (var x = 0; x < size; x++)
+                {
+                    var px = (x + 0.5f) / size * 2f - 1f;
+                    var spineX = 0.58f - ay * 1.15f;
+                    var perpDist = Mathf.Abs(px - spineX) * 0.66f;
+                    var capDist = Mathf.Max(0f, ay - 0.72f);
+                    var dist = Mathf.Sqrt(perpDist * perpDist + capDist * capDist);
+                    if (dist >= 0.28f)
+                    {
+                        pixels[y * size + x] = Color.clear;
+                        continue;
+                    }
+                    var aa = Mathf.Clamp01((0.28f - dist) / 0.05f);
+                    var isFill = Mathf.Clamp01((0.17f - dist) / 0.04f);
+                    var c = Color.Lerp(outline, fill, isFill);
+                    c.a = aa;
+                    pixels[y * size + x] = c;
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
     }
 }

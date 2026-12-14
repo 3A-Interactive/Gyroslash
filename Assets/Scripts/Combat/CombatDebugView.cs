@@ -43,6 +43,8 @@ namespace Gyroslash.Combat
         private float _bigUntil;
         private float _flashUntil;
         private Color _flashColor;
+        private bool _colorsInitialized;
+        private bool _hasActiveTint;
 
         // Saldırı bitti ama temas olmadıysa, temas için tanınan kısa süreden sonra "DEĞMEDİ" deriz.
         private long _pendingMissId = -1;
@@ -81,7 +83,17 @@ namespace Gyroslash.Combat
                 _thinTrail = AddTrail(tip, 0.01f, new Color(1f, 1f, 1f, 0.6f));
                 _attackTrail = AddTrail(tip, 0.04f, new Color(1f, 0.85f, 0.1f, 1f));
                 _attackTrail.emitting = false;
+            }
+        }
 
+        private void EnsureColorSnapshots()
+        {
+            if (_colorsInitialized) return;
+            _colorsInitialized = true;
+
+            var pivot = detector != null && detector.sword != null ? detector.sword.transform : null;
+            if (pivot != null)
+            {
                 _bladeRenderers = pivot.GetComponentsInChildren<Renderer>();
                 _bladeColors = SaveColors(_bladeRenderers);
             }
@@ -143,12 +155,20 @@ namespace Gyroslash.Combat
             if (_attackTrail != null) _attackTrail.emitting = attacking && visible;
             if (_thinTrail != null) _thinTrail.emitting = visible;
 
-            // Kılıç: saldırı sürerken sarı.
-            SetColors(_bladeRenderers, _bladeColors, attacking && visible ? new Color(1f, 0.85f, 0.1f) : (Color?)null, 0.8f);
-
-            // Düşman: temasta sonucun rengiyle parlar, sonra söner.
-            var flash = visible ? Mathf.Clamp01((_flashUntil - Time.unscaledTime) / 0.6f) : 0f;
-            SetColors(_enemyRenderers, _enemyColors, flash > 0f ? _flashColor : (Color?)null, flash);
+            if (visible)
+            {
+                EnsureColorSnapshots();
+                _hasActiveTint = true;
+                SetColors(_bladeRenderers, _bladeColors, attacking ? new Color(1f, 0.85f, 0.1f) : (Color?)null, 0.8f);
+                var flash = Mathf.Clamp01((_flashUntil - Time.unscaledTime) / 0.6f);
+                SetColors(_enemyRenderers, _enemyColors, flash > 0f ? _flashColor : (Color?)null, flash);
+            }
+            else if (_hasActiveTint)
+            {
+                _hasActiveTint = false;
+                SetColors(_bladeRenderers, _bladeColors, null, 0f);
+                SetColors(_enemyRenderers, _enemyColors, null, 0f);
+            }
 
             if (_pendingMissId >= 0 && Time.unscaledTime >= _pendingMissAt)
             {

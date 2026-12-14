@@ -24,6 +24,8 @@ namespace Gyroslash.Round
         private Image _connectionDot;
         private MenuButton _durationButton;
         private MenuButton _difficultyButton;
+        private MenuButton _sensitivityButton;
+        private MenuButton _fakePhoneButton;
         private PhoneReceiver _receiver;
         private ArenaCameraDirector _cameraDirector;
         private float _nextStatusPoll;
@@ -159,6 +161,17 @@ namespace Gyroslash.Round
                 _durationButton.SetLabel($"{GamePreferences.RoundDurationSeconds} sn");
             if (_difficultyButton != null)
                 _difficultyButton.SetLabel(GamePreferences.DifficultyLabel(GamePreferences.Difficulty));
+            if (_sensitivityButton != null)
+                _sensitivityButton.SetLabel(GamePreferences.MouseSensitivityLabel());
+            if (_fakePhoneButton != null)
+                _fakePhoneButton.SetLabel(CombatInputGate.IsFakePhoneActiveOrRestorable ? "Fare: Açık" : "Fare: Kapalı");
+        }
+
+        private void ToggleFakePhoneFromMenu()
+        {
+            CombatInputGate.ToggleFakePhone();
+            RefreshDynamicLabels();
+            RefreshConnection();
         }
 
         private void RefreshConnection()
@@ -211,7 +224,7 @@ namespace Gyroslash.Round
             _canvasGroup.alpha = 1f;
             var canvasRect = (RectTransform)_root.transform;
 
-            var vignette = HudStyle.MakeImage(canvasRect, "LeftVignette", HudStyle.LeftVignette, new Color(1f, 1f, 1f, 0.72f));
+            var vignette = HudStyle.MakeImage(canvasRect, "LeftVignette", HudStyle.LeftVignette, new Color(1f, 1f, 1f, 0.84f));
             vignette.raycastTarget = true;
             HudStyle.Stretch(vignette.rectTransform);
 
@@ -244,61 +257,78 @@ namespace Gyroslash.Round
             AddLeftButton(canvasRect, "SettingsButton", -586f, 275f, "Ayarlar", 26, () => ShowDrawer(_settingsPanel));
             AddLeftButton(canvasRect, "QuitButton", -690f, 275f, "Çıkış", 26, Quit);
 
-            var sealPanel = HudStyle.MakeSprite(canvasRect, "StatusScroll", "end_panel");
-            HudStyle.Place(sealPanel.rectTransform, new Vector2(0f, 0f), Center, new Vector2(290f, 114f), Vector2.zero);
-            HudStyle.FitWidth(sealPanel.rectTransform, sealPanel.sprite, 460f);
+            var sealPanel = HudStyle.MakeImage(canvasRect, "StatusScroll", HudStyle.SlicedPanel, Color.white);
+            sealPanel.type = Image.Type.Sliced;
+            sealPanel.pixelsPerUnitMultiplier = 0.45f;
+            HudStyle.Place(sealPanel.rectTransform, new Vector2(0f, 0f), Center, new Vector2(290f, 114f), new Vector2(450f, 146f));
 
             _recordText = HudStyle.MakeText(sealPanel.rectTransform, "RecordText", 20, HudStyle.Ink, TextAnchor.MiddleLeft);
             _recordText.lineSpacing = 1.22f;
-            HudStyle.Area(_recordText.rectTransform, 0.27f, 0.48f, 0.93f, 0.88f);
+            HudStyle.Area(_recordText.rectTransform, 0.08f, 0.46f, 0.92f, 0.88f);
 
             var divider = HudStyle.MakeImage(sealPanel.rectTransform, "ScrollDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
-            HudStyle.Area(divider.rectTransform, 0.27f, 0.42f, 0.92f, 0.45f);
+            HudStyle.Area(divider.rectTransform, 0.08f, 0.40f, 0.92f, 0.43f);
 
             var dotWrap = HudStyle.MakeRect(sealPanel.rectTransform, "DotWrap");
-            HudStyle.Area(dotWrap, 0.27f, 0.12f, 0.34f, 0.38f);
+            HudStyle.Area(dotWrap, 0.08f, 0.14f, 0.14f, 0.36f);
             _connectionDot = HudStyle.MakeImage(dotWrap, "Dot", HudStyle.Knob, Color.white);
             HudStyle.Place(_connectionDot.rectTransform, Center, Center, Vector2.zero, new Vector2(18f, 18f));
 
             _connectionText = HudStyle.MakeText(sealPanel.rectTransform, "ConnectionText", 18, HudStyle.Ink, TextAnchor.MiddleLeft);
             _connectionText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            HudStyle.Area(_connectionText.rectTransform, 0.34f, 0.10f, 0.93f, 0.40f);
+            HudStyle.Area(_connectionText.rectTransform, 0.15f, 0.11f, 0.92f, 0.38f);
         }
 
         private void BuildSettingsPanel(RectTransform canvasRect)
         {
-            var panel = BuildDrawerFrame(canvasRect, "SettingsPanel", "Ayarlar", 840f, 600f);
+            var panel = BuildDrawerFrame(canvasRect, "SettingsPanel", "Ayarlar", 860f, 700f);
             _settingsPanel = panel.gameObject;
 
-            VolumeControl.Create(panel, "Volume", new Vector2(0f, -155f), 620f);
+            VolumeControl.Create(panel, "Volume", new Vector2(0f, -135f), 640f);
 
-            _durationButton = AddSettingRow(panel, "DurationRow", -270f, "Raunt Süresi", 210f, GamePreferences.CycleDuration);
-            _difficultyButton = AddSettingRow(panel, "DifficultyRow", -385f, "Zorluk", 280f, GamePreferences.CycleDifficulty);
+            _durationButton = AddSettingRow(panel, "DurationRow", -230f, "Raunt Süresi", 220f, GamePreferences.CycleDuration);
+            _difficultyButton = AddSettingRow(panel, "DifficultyRow", -325f, "Zorluk", 320f, GamePreferences.CycleDifficulty);
+            _sensitivityButton = AddSettingRow(panel, "SensitivityRow", -420f, "Fare Hassasiyeti", 220f, GamePreferences.CycleMouseSensitivity);
+
+            var inputRow = HudStyle.MakeRect(panel, "InputRow");
+            HudStyle.Place(inputRow, new Vector2(0.5f, 1f), Center, new Vector2(0f, -515f), new Vector2(640f, 84f));
+            var inputLabel = HudStyle.MakeText(inputRow, "Label", 26, HudStyle.Ink, TextAnchor.MiddleLeft);
+            HudStyle.Place(inputLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(220f, 44f));
+            inputLabel.text = "Giriş Kontrolü";
+
+            _fakePhoneButton = MenuButton.Create(inputRow, "FakePhoneToggle", 210f, "Fare: Kapalı", 22, ToggleFakePhoneFromMenu);
+            var fakeRect = _fakePhoneButton.GetComponent<RectTransform>();
+            HudStyle.Place(fakeRect, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-180f, 0f), fakeRect.sizeDelta);
+
+            var recenterButton = MenuButton.Create(inputRow, "Recenter", 165f, "Ortala", 22, CombatInputGate.RecenterSword);
+            var recRect = recenterButton.GetComponent<RectTransform>();
+            HudStyle.Place(recRect, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, recRect.sizeDelta);
 
             var closeButton = MenuButton.Create(panel, "CloseSettings", 220f, "Kapat", 26, () => ShowDrawer(null));
-            HudStyle.Place(closeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, -510f), closeButton.GetComponent<RectTransform>().sizeDelta);
+            HudStyle.Place(closeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, -618f), closeButton.GetComponent<RectTransform>().sizeDelta);
 
             _settingsPanel.SetActive(false);
         }
 
         private void BuildHowToPanel(RectTransform canvasRect)
         {
-            var panel = BuildDrawerFrame(canvasRect, "HowToPanel", "Nasıl Oynanır", 840f, 600f);
+            var panel = BuildDrawerFrame(canvasRect, "HowToPanel", "Nasıl Oynanır", 860f, 650f);
             _howToPanel = panel.gameObject;
 
-            var body = HudStyle.MakeText(panel, "HowToBody", 24, HudStyle.Ink, TextAnchor.UpperLeft);
+            var body = HudStyle.MakeText(panel, "HowToBody", 23, HudStyle.Ink, TextAnchor.UpperLeft);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
-            body.lineSpacing = 1.32f;
-            HudStyle.Area(body.rectTransform, 0.11f, 0.25f, 0.89f, 0.80f);
+            body.lineSpacing = 1.28f;
+            HudStyle.Area(body.rectTransform, 0.10f, 0.22f, 0.90f, 0.82f);
             body.text =
                 "• Gerçek telefon: aynı ağdan UDP 9000 ile bağlanır; kılıcı geniş açıyla savur.\n"
-                + "• Fare ile oynanış: sağ tık basılı tutarak yön ver, sol tıkla savur (F2 aç/kapa, R ortalar).\n"
-                + "• Geniş savuruş: küçük bilek sallamaları işlemez; hızlı ve geniş kesikler Güçlü Kesik (+50) verir.\n"
-                + "• Gard Kırma & Adaptif AI: 3 farklı yönden vuruş Gard Kırar (+250); tek yönü tekrarlarsan kilitlenir.\n"
-                + "• Duraklatma: düello sırasında Esc menüyü açar; raunt sonunda Enter sonraki rauntu başlatır.";
+                + "• Fare ile oynanış: sağ tık basılı tutarak yön ver, sol tıkla savur (Ayarlar veya F2 açar).\n"
+                + "• Güçlü Kesik & Gard Kırma: geniş ve sert vuruş +50 puan; 3 farklı yönden vuruş Gard Kırar (+250).\n"
+                + "• Karşı Saldırı & Savuşturma: beliren ok yönünde kesersen +300 puan ve düşman sersemler.\n"
+                + "• Sersemlik: süre dolana kadar kesemezsen darbe yersin; 2,2 sn kılıç kilitlenir ve kombo sıfırlanır.\n"
+                + "• Kontroller: R / Ortala kılıcı hizalar; Esc duraklatır; raunt sonunda Enter sonraki rauntu açar.";
 
             var closeButton = MenuButton.Create(panel, "CloseHowTo", 220f, "Anladım", 26, () => ShowDrawer(null));
-            HudStyle.Place(closeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, -510f), closeButton.GetComponent<RectTransform>().sizeDelta);
+            HudStyle.Place(closeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(0f, -565f), closeButton.GetComponent<RectTransform>().sizeDelta);
 
             _howToPanel.SetActive(false);
         }

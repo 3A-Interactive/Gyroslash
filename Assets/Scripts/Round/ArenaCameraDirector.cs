@@ -210,6 +210,8 @@ namespace Gyroslash.Round
             _menuCamera = go.AddComponent<Camera>();
             _menuCamera.CopyFrom(_combatCamera);
             _menuCamera.depth = _combatCamera.depth + 10f;
+            _menuCamera.allowMSAA = true;
+            _menuCamera.allowHDR = true;
             _menuCamera.clearFlags = CameraClearFlags.SolidColor;
             _menuCamera.backgroundColor = new Color(0.55f, 0.44f, 0.35f);
             go.SetActive(false);

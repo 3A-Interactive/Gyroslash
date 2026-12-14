@@ -4,6 +4,7 @@ using EnemyDefense.Decision;
 using EnemyDefense.Domain;
 using EnemyDefense.FSM;
 using Gyroslash.Combat;
+using Gyroslash.Phone;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,6 +12,8 @@ namespace Gyroslash.Round
 {
     public class RoundManager : MonoBehaviour
     {
+        public const float PlayerStunDuration = 2.2f;
+
         public EnemyDefenseLink defense;
         public RoundSettings settings = new RoundSettings();
         public Key restartKey = Key.Enter;
@@ -21,9 +24,13 @@ namespace Gyroslash.Round
 
         private AttackDetector _detector;
         private SwingJudge _swingJudge;
+        private EnemyCombatTelegraph _telegraph;
         private long _suppressedAttackId = -1;
+        private bool _stunActive;
 
         public RoundModel Model { get; private set; }
+        public float PlayerStunRemaining { get; private set; }
+        public bool IsPlayerStunned => PlayerStunRemaining > 0f;
 
         public event Action<CombatResult, int, bool> ResultApplied;
         public event Action RoundFinished;
@@ -43,9 +50,11 @@ namespace Gyroslash.Round
             if (FindAnyObjectByType<ArenaEnvironment>() == null) gameObject.AddComponent<ArenaEnvironment>();
             _swingJudge = SwingJudge.Ensure(gameObject);
             SwordSlashFx.Ensure(gameObject);
-            EnemyCombatTelegraph.Ensure(gameObject);
+            _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
 
             GamePreferences.ApplyTo(settings);
+            GamePreferences.ApplyDifficultyToDefense(defense);
+            GamePreferences.ApplyMouseSensitivity();
             Model = new RoundModel(settings);
         }
 
@@ -58,6 +67,7 @@ namespace Gyroslash.Round
 
         private void OnDisable()
         {
+            ClearPlayerStun();
             if (defense != null) defense.CombatResolved -= OnCombatResolved;
             if (_detector != null) _detector.AttackEmitted -= OnAttackEmitted;
         }
@@ -77,6 +87,20 @@ namespace Gyroslash.Round
 
         private void Update()
         {
+            if (PlayerStunRemaining > 0f)
+            {
+                if (Model.State != RoundState.Running)
+                {
+                    ClearPlayerStun();
+                }
+                else
+                {
+                    PlayerStunRemaining = Mathf.Max(0f, PlayerStunRemaining - Time.deltaTime);
+                    if (PlayerStunRemaining <= 0f)
+                        ClearPlayerStun();
+                }
+            }
+
             if (Model.State == RoundState.Running)
             {
                 Model.Tick(Time.deltaTime);
@@ -85,6 +109,7 @@ namespace Gyroslash.Round
             }
             else if (Model.State == RoundState.Finished && RestartPressed())
             {
+                CombatInputGate.Release("round_end");
                 NextRound();
             }
         }
@@ -93,6 +118,8 @@ namespace Gyroslash.Round
         {
             defense.Coordinator.EndRound();
             GamePreferences.ApplyTo(settings);
+            var sword = FindAnyObjectByType<SwordController>();
+            if (sword != null) sword.ResetCalibration();
             Begin(1);
         }
 
@@ -111,6 +138,7 @@ namespace Gyroslash.Round
 
         public void ReturnToMenu()
         {
+            ClearPlayerStun();
             defense.Coordinator.EndRound();
             _recentHitSectors.Clear();
             _suppressedAttackId = -1;
@@ -134,13 +162,29 @@ namespace Gyroslash.Round
             return defeated;
         }
 
-        public void ApplyParryFailure(float timePenaltySeconds = 3f)
+        public void ApplyParryFailure(float stunSeconds = PlayerStunDuration)
         {
-            var finished = Model.ApplyParryFailure(timePenaltySeconds);
+            Model.ApplyParryFailure(0f);
             _recentHitSectors.Clear();
+            if (Model.State == RoundState.Running)
+            {
+                PlayerStunRemaining = Mathf.Max(0f, stunSeconds);
+                if (PlayerStunRemaining > 0f)
+                {
+                    _stunActive = true;
+                    CombatInputGate.Suspend("player_stun", true);
+                }
+            }
             ParryResolved?.Invoke(false, 0, false);
-            Debug.Log($"[RoundManager] Karşı saldırı isabet etti: -{timePenaltySeconds:0} sn, kalan={Model.TimeRemaining:0}");
-            if (finished) Finish();
+            Debug.Log($"[RoundManager] Karşı saldırı isabet etti: {PlayerStunRemaining:0.0} sn sersemlik");
+        }
+
+        private void ClearPlayerStun()
+        {
+            PlayerStunRemaining = 0f;
+            if (!_stunActive) return;
+            _stunActive = false;
+            CombatInputGate.Release("player_stun");
         }
 
         private bool RestartPressed()
@@ -150,9 +194,12 @@ namespace Gyroslash.Round
 
         private void Begin(int roundNumber)
         {
+            ClearPlayerStun();
             _recentHitSectors.Clear();
             _suppressedAttackId = -1;
             if (_swingJudge != null) _swingJudge.ResetHistory();
+            GamePreferences.ApplyDifficultyToDefense(defense);
+            GamePreferences.ApplyMouseSensitivity();
             Model.Start(roundNumber);
             defense.Coordinator.StartRound();
             Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} başladı: {settings.durationSeconds:0} sn, düşman canı={Model.EnemyMaxHealth}");
@@ -160,6 +207,7 @@ namespace Gyroslash.Round
 
         private void Finish()
         {
+            ClearPlayerStun();
             defense.Coordinator.EndRound();
             RoundFinished?.Invoke();
             Debug.Log($"[RoundManager] Raunt bitti: skor={Model.Score} düşürülen={Model.Defeats}. Yeniden başlatmak için {restartKey}.");
@@ -181,16 +229,20 @@ namespace Gyroslash.Round
                 return;
             }
 
+            var effectiveResult = result;
+            if (_telegraph != null && _telegraph.IsStaggered && result.Outcome == CombatOutcome.Blocked)
+                effectiveResult = new CombatResult(result.AttackId, CombatOutcome.Hit);
+
             var isPower = false;
             var isGuardBreak = false;
             var bonusDamage = 0;
             var bonusPoints = 0;
 
-            if (result.Outcome == CombatOutcome.Hit)
+            if (effectiveResult.Outcome == CombatOutcome.Hit)
             {
                 if (_swingJudge != null)
                 {
-                    var verdict = _swingJudge.EvaluateHit(result.AttackId);
+                    var verdict = _swingJudge.EvaluateHit(effectiveResult.AttackId);
                     if (verdict == SwingVerdict.WeakOrCircular)
                     {
                         WeakSwingRejected?.Invoke();
@@ -199,7 +251,7 @@ namespace Gyroslash.Round
                     isPower = verdict == SwingVerdict.Power;
                 }
 
-                isGuardBreak = RecordHitSectorAndCheckGuardBreak(result.AttackId);
+                isGuardBreak = RecordHitSectorAndCheckGuardBreak(effectiveResult.AttackId);
                 if (isPower)
                 {
                     bonusDamage += 5;
@@ -214,11 +266,11 @@ namespace Gyroslash.Round
             }
 
             var scoreBefore = Model.Score;
-            var defeated = Model.Resolve(result.Outcome, bonusDamage, bonusPoints);
+            var defeated = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints);
             if (isPower || isGuardBreak)
                 SpecialHitTriggered?.Invoke(isPower, isGuardBreak);
-            ResultApplied?.Invoke(result, Model.Score - scoreBefore, defeated);
-            Debug.Log($"[RoundManager] {result.Outcome} skor={Model.Score} kombo={Model.Combo} can={Model.EnemyHealth}/{Model.EnemyMaxHealth} süre={Model.TimeRemaining:0}");
+            ResultApplied?.Invoke(effectiveResult, Model.Score - scoreBefore, defeated);
+            Debug.Log($"[RoundManager] {effectiveResult.Outcome} skor={Model.Score} kombo={Model.Combo} can={Model.EnemyHealth}/{Model.EnemyMaxHealth} süre={Model.TimeRemaining:0}");
             if (defeated)
             {
                 Debug.Log("[RoundManager] Düşman düştü");

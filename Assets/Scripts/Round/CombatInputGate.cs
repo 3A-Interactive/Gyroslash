@@ -12,8 +12,10 @@ namespace Gyroslash.Round
         private static CombatInputGate _instance;
 
         private readonly HashSet<string> _blockers = new HashSet<string>();
+        private readonly HashSet<string> _swordBlockers = new HashSet<string>();
         private AttackDetector _detector;
         private FakePhone _fakePhone;
+        private SwordController _swordController;
         private bool _restoreFakePhone;
         private int _restoreFrames;
 
@@ -70,8 +72,9 @@ namespace Gyroslash.Round
 
         private void OnDisable()
         {
-            if (_blockers.Count == 0 && _restoreFrames == 0) return;
+            if (_blockers.Count == 0 && _swordBlockers.Count == 0 && _restoreFrames == 0) return;
             _blockers.Clear();
+            _swordBlockers.Clear();
             _restoreFrames = 0;
             Restore();
         }
@@ -81,7 +84,7 @@ namespace Gyroslash.Round
             if (_instance == this) _instance = null;
         }
 
-        public static void Suspend(string reason)
+        public static void Suspend(string reason, bool freezeSword = false)
         {
             if (string.IsNullOrEmpty(reason)) return;
             if (_instance == null)
@@ -92,6 +95,7 @@ namespace Gyroslash.Round
             if (_instance == null) return;
             _instance._restoreFrames = 0;
             _instance._blockers.Add(reason);
+            if (freezeSword) _instance._swordBlockers.Add(reason);
             _instance.ApplyBlocked();
         }
 
@@ -99,14 +103,56 @@ namespace Gyroslash.Round
         {
             if (_instance == null || string.IsNullOrEmpty(reason)) return;
             _instance._blockers.Remove(reason);
+            _instance._swordBlockers.Remove(reason);
+            _instance.CacheTargets();
+            if (_instance._swordBlockers.Count == 0 && _instance._swordController != null)
+                _instance._swordController.enabled = true;
             if (_instance._blockers.Count == 0)
                 _instance._restoreFrames = 2;
+        }
+
+        public static void ToggleFakePhone()
+        {
+            if (_instance == null)
+            {
+                var round = FindAnyObjectByType<RoundManager>();
+                if (round != null) Ensure(round.gameObject);
+            }
+            if (_instance == null) return;
+            _instance.CacheTargets();
+            if (_instance._fakePhone == null) return;
+
+            var currentlyActive = IsFakePhoneActiveOrRestorable;
+            if (_instance._blockers.Count > 0)
+            {
+                _instance._restoreFakePhone = !currentlyActive;
+                _instance._fakePhone.enabled = false;
+            }
+            else
+            {
+                _instance._fakePhone.enabled = !currentlyActive;
+                _instance._restoreFakePhone = false;
+                if (_instance._fakePhone.enabled)
+                {
+                    var receiver = FindAnyObjectByType<PhoneReceiver>();
+                    if (receiver != null) receiver.ResetSequence();
+                }
+            }
+        }
+
+        public static void RecenterSword()
+        {
+            var sword = _instance != null && _instance._swordController != null
+                ? _instance._swordController
+                : FindAnyObjectByType<SwordController>();
+            if (sword != null) sword.Recenter();
         }
 
         private void CacheTargets()
         {
             if (_detector == null) _detector = FindAnyObjectByType<AttackDetector>();
             if (_fakePhone == null) _fakePhone = FindAnyObjectByType<FakePhone>();
+            if (_swordController == null) _swordController = FindAnyObjectByType<SwordController>();
         }
 
         private void ApplyBlocked()
@@ -118,13 +164,22 @@ namespace Gyroslash.Round
                 _restoreFakePhone = true;
                 _fakePhone.enabled = false;
             }
+            if (_swordBlockers.Count > 0 && _swordController != null)
+                _swordController.enabled = false;
         }
 
         private void Restore()
         {
             CacheTargets();
             if (_detector != null) _detector.enabled = true;
-            if (_restoreFakePhone && _fakePhone != null) _fakePhone.enabled = true;
+            if (_restoreFakePhone && _fakePhone != null)
+            {
+                var receiver = FindAnyObjectByType<PhoneReceiver>();
+                if (receiver != null) receiver.ResetSequence();
+                _fakePhone.enabled = true;
+            }
+            if (_swordBlockers.Count == 0 && _swordController != null)
+                _swordController.enabled = true;
             _restoreFakePhone = false;
         }
     }

@@ -141,13 +141,16 @@ namespace Gyroslash.Round
             return true;
         }
 
-        public bool ApplyParryFailure(float timePenaltySeconds = 3f)
+        public bool ApplyParryFailure(float timePenaltySeconds = 0f)
         {
             if (State != RoundState.Running)
                 return false;
 
             Combo = 0;
-            TimeRemaining = Math.Max(0f, TimeRemaining - Math.Max(0f, timePenaltySeconds));
+            if (timePenaltySeconds <= 0f)
+                return false;
+
+            TimeRemaining = Math.Max(0f, TimeRemaining - timePenaltySeconds);
             if (TimeRemaining <= 0f)
             {
                 State = RoundState.Finished;
@@ -164,7 +167,7 @@ namespace Gyroslash.Round
 
         public void Tick(float deltaSeconds)
         {
-            if (State != RoundState.Running)
+            if (State != RoundState.Running || EnemyHealth <= 0)
                 return;
 
             TimeRemaining = Math.Max(0f, TimeRemaining - deltaSeconds);

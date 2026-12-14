@@ -134,7 +134,23 @@ namespace Gyroslash.Enemy
             if (shield != null)
             {
                 shield.position = _lHand.position + transform.rotation * shieldOffset;
-                shield.rotation = transform.rotation;
+                var tiltEuler = Vector3.zero;
+                if (g > 0.01f && guarding)
+                {
+                    switch (action)
+                    {
+                        case DefenseAction.GuardLeft:
+                            tiltEuler = new Vector3(0f, 18f * g, 0f);
+                            break;
+                        case DefenseAction.GuardRight:
+                            tiltEuler = new Vector3(0f, -18f * g, 0f);
+                            break;
+                        case DefenseAction.GuardUp:
+                            tiltEuler = new Vector3(-26f * g, 0f, 0f);
+                            break;
+                    }
+                }
+                shield.rotation = transform.rotation * Quaternion.Euler(tiltEuler);
             }
         }
 

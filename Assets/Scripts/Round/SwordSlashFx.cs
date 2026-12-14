@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EnemyDefense.Domain;
 using Gyroslash.Combat;
 using Gyroslash.Phone;
@@ -9,11 +10,15 @@ namespace Gyroslash.Round
     {
         public RoundManager round;
 
+        private readonly List<Material> _createdMaterials = new List<Material>();
         private SwordController _sword;
         private AttackDetector _detector;
         private Transform _swordModel;
         private Vector3 _modelRestPos;
+        private Quaternion _modelRestRot = Quaternion.identity;
         private Vector3 _recoilOffset;
+        private Vector3 _recoilEuler;
+        private Vector3 _stunOffset;
         private TrailRenderer _trail;
         private Material _trailMaterial;
 
@@ -33,36 +38,99 @@ namespace Gyroslash.Round
             if (_sword != null)
             {
                 _swordModel = _sword.transform.Find("SwordModel");
-                if (_swordModel != null) _modelRestPos = _swordModel.localPosition;
+                if (_swordModel != null)
+                {
+                    _modelRestPos = _swordModel.localPosition;
+                    _modelRestRot = _swordModel.localRotation;
+                    ApplyMetallicFinish(_swordModel);
+                }
                 CreateSlashTrail();
             }
 
-            if (round != null) round.ResultApplied += OnResult;
+            if (round != null)
+            {
+                round.ResultApplied += OnResult;
+                round.ParryResolved += OnParryResolved;
+            }
         }
 
         private void OnDestroy()
         {
-            if (round != null) round.ResultApplied -= OnResult;
+            if (round != null)
+            {
+                round.ResultApplied -= OnResult;
+                round.ParryResolved -= OnParryResolved;
+            }
             if (_trailMaterial != null) Destroy(_trailMaterial);
+            for (var i = 0; i < _createdMaterials.Count; i++)
+                if (_createdMaterials[i] != null) Destroy(_createdMaterials[i]);
         }
 
         private void Update()
         {
+            var stunned = round != null && round.IsPlayerStunned;
             if (_trail != null && _detector != null)
-                _trail.emitting = _detector.IsAttacking && _detector.CurrentTipSpeed >= 5.0f;
+                _trail.emitting = !stunned && _detector.IsAttacking && _detector.CurrentTipSpeed >= 5.0f;
 
-            if (_swordModel != null && _recoilOffset.sqrMagnitude > 0.000001f)
+            if (_swordModel == null) return;
+
+            var dt = Time.deltaTime;
+            var targetStun = stunned
+                ? new Vector3(Mathf.Sin(Time.time * 34f) * 0.025f, -0.14f, -0.10f)
+                : Vector3.zero;
+            _stunOffset = Vector3.Lerp(_stunOffset, targetStun, 1f - Mathf.Exp(-(stunned ? 18f : 12f) * dt));
+            if (!stunned && _stunOffset.sqrMagnitude < 0.000004f) _stunOffset = Vector3.zero;
+
+            if (_recoilOffset.sqrMagnitude > 0.000001f)
             {
-                _recoilOffset = Vector3.Lerp(_recoilOffset, Vector3.zero, 1f - Mathf.Exp(-18f * Time.deltaTime));
+                _recoilOffset = Vector3.Lerp(_recoilOffset, Vector3.zero, 1f - Mathf.Exp(-18f * dt));
                 if (_recoilOffset.sqrMagnitude < 0.000004f) _recoilOffset = Vector3.zero;
-                _swordModel.localPosition = _modelRestPos + _recoilOffset;
             }
+
+            if (_recoilEuler.sqrMagnitude > 0.001f)
+            {
+                _recoilEuler = Vector3.Lerp(_recoilEuler, Vector3.zero, 1f - Mathf.Exp(-16f * dt));
+                if (_recoilEuler.sqrMagnitude < 0.004f) _recoilEuler = Vector3.zero;
+            }
+
+            var idleBob = stunned
+                ? Vector3.zero
+                : new Vector3(0f, Mathf.Sin(Time.time * 1.8f) * 0.006f, 0f);
+            _swordModel.localPosition = _modelRestPos + idleBob + _recoilOffset + _stunOffset;
+
+            var stunRoll = stunned ? Quaternion.Euler(14f, 0f, -18f) : Quaternion.identity;
+            _swordModel.localRotation = _modelRestRot * stunRoll * Quaternion.Euler(_recoilEuler);
         }
 
         private void OnResult(CombatResult result, int points, bool defeated)
         {
             if (result.Outcome == CombatOutcome.Blocked && _swordModel != null)
+            {
                 _recoilOffset = new Vector3(0f, -0.025f, -0.09f);
+                _recoilEuler = new Vector3(-14f, 8f, -18f);
+            }
+        }
+
+        private void OnParryResolved(bool success, int points, bool defeated)
+        {
+            if (success && _swordModel != null)
+            {
+                _recoilOffset = new Vector3(0f, 0.045f, -0.15f);
+                _recoilEuler = new Vector3(-22f, -12f, 24f);
+            }
+        }
+
+        private void ApplyMetallicFinish(Transform swordRoot)
+        {
+            var renderers = swordRoot.GetComponentsInChildren<Renderer>(true);
+            for (var i = 0; i < renderers.Length; i++)
+            {
+                var mat = renderers[i].material;
+                if (mat == null) continue;
+                _createdMaterials.Add(mat);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.72f);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.62f);
+            }
         }
 
         private void CreateSlashTrail()
@@ -72,7 +140,8 @@ namespace Gyroslash.Round
             tipGo.transform.SetParent(_sword.transform, false);
             tipGo.transform.localPosition = new Vector3(0f, 0f, 0.92f);
 
-            _trail = tipGo.GetComponent<TrailRenderer>() ?? tipGo.AddComponent<TrailRenderer>();
+            _trail = tipGo.GetComponent<TrailRenderer>();
+            if (_trail == null) _trail = tipGo.AddComponent<TrailRenderer>();
             _trail.time = 0.16f;
             _trail.minVertexDistance = 0.04f;
             _trail.startWidth = 0.11f;

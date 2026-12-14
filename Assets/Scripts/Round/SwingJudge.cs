@@ -13,7 +13,7 @@ namespace Gyroslash.Round
         WeakOrCircular
     }
 
-    [DefaultExecutionOrder(95)]
+    [DefaultExecutionOrder(105)]
     public sealed class SwingJudge : MonoBehaviour
     {
         private sealed class SwingSample
@@ -87,12 +87,12 @@ namespace Gyroslash.Round
                 }
                 _prevPlanar = planar;
                 _hasPrevPlanar = true;
-                _swirlAccumDeg = Mathf.MoveTowards(_swirlAccumDeg, 0f, 95f * Time.deltaTime);
+                _swirlAccumDeg = Mathf.MoveTowards(_swirlAccumDeg, 0f, 95f * Time.unscaledDeltaTime);
             }
             else
             {
                 _hasPrevPlanar = false;
-                _idleTime += Time.deltaTime;
+                _idleTime += Time.unscaledDeltaTime;
                 if (_idleTime >= 0.055f)
                     _swirlAccumDeg = 0f;
             }
@@ -120,7 +120,7 @@ namespace Gyroslash.Round
         public SwingVerdict EvaluateHit(long attackId)
         {
             var now = Time.unscaledTime;
-            if (now - _lastValidHitAt < 0.34f)
+            if (now - _lastValidHitAt < 0.18f)
                 return SwingVerdict.WeakOrCircular;
 
             if (!_samples.TryGetValue(attackId, out var sample))
@@ -138,11 +138,11 @@ namespace Gyroslash.Round
 
             if (Mathf.Abs(_swirlAccumDeg) > 130f)
                 return SwingVerdict.WeakOrCircular;
-            if (sample.peakSpeed < 5.4f)
+            if (sample.peakSpeed < 4.8f)
                 return SwingVerdict.WeakOrCircular;
-            if (elapsed >= 0.045f && netArc < 15f)
+            if (elapsed >= 0.045f && netArc < 14f)
                 return SwingVerdict.WeakOrCircular;
-            if (straightness < 0.66f || linearity < 0.62f)
+            if (straightness < 0.58f || linearity < 0.48f)
                 return SwingVerdict.WeakOrCircular;
 
             _lastValidHitAt = now;

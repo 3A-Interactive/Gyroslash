@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EnemyDefense.Configuration;
 using EnemyDefense.Decision;
 using EnemyDefense.Domain;
@@ -40,8 +41,8 @@ namespace Gyroslash.Combat
         [Header("Adaptif AI (Atakan)")]
         [Tooltip("Kapalıysa eski sabit DirectDefenseStrategy çalışır.")]
         public bool useAdaptiveStrategy = true;
-        [Tooltip("Tahmin tutunca veya baskın yön kilitlenince tepki süresi. 0+1=1 ms: hem sol (<40 ms) hem sağ (~70 ms) yakalanır.")]
-        public int preparedReactionDelayMs = 0;
+        [Tooltip("Tahmin tutunca veya baskın yön kilitlenince tepki süresi. 45 ms: insan okunabilirliği için üstün tepki.")]
+        public int preparedReactionDelayMs = 45;
         [Range(0f, 1f)] public float maxPreparedRatio = 0.75f;
         [Tooltip("Bu hız ve üstündeki savuruşlarda düşman sektörden bağımsız Dodge yapar (0 = kapalı).")]
         [Range(0f, 1f)] public float dodgeSpeedThreshold = 0f;
@@ -59,6 +60,23 @@ namespace Gyroslash.Combat
         public AdaptiveDefenseStrategy AdaptiveStrategy { get; private set; }
         public CombatResult LastResult { get; private set; }
         public AttackEventResult LastAttackEventResult { get; private set; }
+        public bool DefensePaused { get; set; }
+
+        private static readonly DefenseMapping BalancedMapping = new DefenseMapping(
+            new Dictionary<AttackDirectionSector, DefenseAction>
+            {
+                { AttackDirectionSector.East, DefenseAction.GuardLeft },
+                { AttackDirectionSector.NorthEast, DefenseAction.GuardUp },
+                { AttackDirectionSector.North, DefenseAction.GuardUp },
+                { AttackDirectionSector.NorthWest, DefenseAction.GuardUp },
+                { AttackDirectionSector.West, DefenseAction.GuardRight },
+                { AttackDirectionSector.SouthWest, DefenseAction.GuardRight },
+                { AttackDirectionSector.South, DefenseAction.Dodge },
+                { AttackDirectionSector.SouthEast, DefenseAction.GuardLeft }
+            });
+
+        private IClock _clock;
+        private long _pausedResolvedAttackId = -1;
 
         private sealed class UnityClock : IClock
         {
@@ -70,10 +88,25 @@ namespace Gyroslash.Combat
             if (detector == null) detector = FindAnyObjectByType<AttackDetector>();
             if (contact == null) contact = FindAnyObjectByType<SwordContact>();
 
-            var clock = new UnityClock();
+            _clock = new UnityClock();
             Fsm = new EnemyDefenseFsm(
                 new DefenseTimingConfig(guardRaiseDurationMs, dodgeDurationMs, recoveryDurationMs, respawnDurationMs),
-                clock);
+                _clock);
+            BuildCoordinator();
+        }
+
+        public void ConfigureDifficulty(int reactionMs, int preparedMs, float maxPrepared)
+        {
+            reactionDelayMs = reactionMs;
+            preparedReactionDelayMs = preparedMs;
+            maxPreparedRatio = maxPrepared;
+            if (Fsm == null) return;
+            if (_clock == null) _clock = new UnityClock();
+            BuildCoordinator();
+        }
+
+        private void BuildCoordinator()
+        {
             var decision = new DecisionConfig(minConfidence, reactionDelayMs, activeDurationMs);
 
             IDefenseStrategy strategy;
@@ -97,12 +130,13 @@ namespace Gyroslash.Combat
                     lockdownWindowCount: lockdownWindowCount,
                     lockdownStreak: lockdownStreak,
                     dodgeSpeedThreshold: dodgeSpeedThreshold);
-                AdaptiveStrategy = new AdaptiveDefenseStrategy(DefenseMapping.MvpDefault, decision, adaptation, clock);
+                AdaptiveStrategy = new AdaptiveDefenseStrategy(BalancedMapping, decision, adaptation, _clock);
                 strategy = AdaptiveStrategy;
             }
             else
             {
-                strategy = new DirectDefenseStrategy(DefenseMapping.MvpDefault, decision);
+                AdaptiveStrategy = null;
+                strategy = new DirectDefenseStrategy(BalancedMapping, decision);
             }
 
             Coordinator = new DefenseCoordinator(Fsm, strategy, decision);
@@ -133,11 +167,26 @@ namespace Gyroslash.Combat
 
         private void OnAttack(AttackEvent e)
         {
+            if (DefensePaused) return;
             LastAttackEventResult = Coordinator.OnAttackEvent(e);
         }
 
         private void OnContact(long attackId, SwordTarget target)
         {
+            if (DefensePaused)
+            {
+                if (Fsm == null || Fsm.CurrentState == DefenseState.Inactive || Fsm.CurrentState == DefenseState.KnockedOut)
+                    return;
+                if (attackId == _pausedResolvedAttackId || (LastResult != null && LastResult.AttackId == attackId))
+                    return;
+                _pausedResolvedAttackId = attackId;
+                var hit = new CombatResult(attackId, CombatOutcome.Hit);
+                LastResult = hit;
+                Debug.Log($"[EnemyDefenseLink] {hit}");
+                CombatResolved?.Invoke(hit);
+                return;
+            }
+
             var result = Coordinator.OnContact(attackId);
             if (result == null)
                 return; // raunt dışı, KO ya da aynı saldırının ikinci teması
