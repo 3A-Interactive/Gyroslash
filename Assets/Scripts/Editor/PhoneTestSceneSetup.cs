@@ -1,5 +1,6 @@
 using Gyroslash.Combat;
 using Gyroslash.Phone;
+using Gyroslash.Round;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -53,6 +54,17 @@ namespace Gyroslash.EditorTools
             var detector = GetOrAdd<AttackDetector>(systems);
             var defense = GetOrAdd<EnemyDefenseLink>(systems);
             GetOrAdd<CombatDebugView>(systems);   // sadece debug: iz, parlama, büyük sonuç yazısı
+            GetOrAdd<RoundManager>(systems);
+            GetOrAdd<RoundHud>(systems);
+            GetOrAdd<PauseMenu>(systems);
+            GetOrAdd<RoundAudio>(systems);
+            GetOrAdd<CombatInputGate>(systems);
+            GetOrAdd<ArenaCameraDirector>(systems);
+            GetOrAdd<SwingJudge>(systems);
+            GetOrAdd<SwordSlashFx>(systems);
+            GetOrAdd<MainMenu>(systems);
+            GetOrAdd<ArenaEnvironment>(systems);
+            GetOrAdd<EnemyCombatTelegraph>(systems);
 
             // --- Kılıç ---
             var sword = Object.FindAnyObjectByType<SwordController>();

@@ -849,6 +849,11 @@ GameObject:
   - component: {fileID: 1029185390}
   - component: {fileID: 1029185389}
   - component: {fileID: 1029185391}
+  - component: {fileID: 1029185392}
+  - component: {fileID: 1029185393}
+  - component: {fileID: 1029185394}
+  - component: {fileID: 1029185396}
+  - component: {fileID: 1029185395}
   m_Layer: 0
   m_Name: PhoneSystems
   m_TagString: Untagged
@@ -988,6 +993,85 @@ MonoBehaviour:
   trailSeconds: 1.5
   bladeLength: 0.94350004
   visible: 1
+--- !u!114 &1029185392
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029185384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b3778ea66481c59c9c2651503e83f75, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Round.RoundManager
+  defense: {fileID: 0}
+  settings:
+    durationSeconds: 60
+    enemyMaxHealth: 100
+    damagePerHit: 20
+    pointsPerHit: 100
+    maxComboMultiplier: 5
+    defeatBonus: 500
+    enemyHealthStepPerRound: 20
+    enemyMaxHealthCap: 200
+  restartKey: 2
+--- !u!114 &1029185393
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029185384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86668153627c9412a85bb25c8f6c9bd0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Round.RoundHud
+  round: {fileID: 0}
+  enemyName: "SAVA\u015E\xC7I"
+--- !u!114 &1029185394
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029185384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e16d24af15b8c23ce92fbedf6adb8b67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Round.PauseMenu
+  round: {fileID: 0}
+  pauseKey: 60
+--- !u!114 &1029185395
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029185384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7d2e5165dd7e794e8557d390ba59a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Round.MainMenu
+  round: {fileID: 0}
+  menuKey: 60
+--- !u!114 &1029185396
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029185384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d18d0127d8d1e680190d9f56cc675985, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Round.RoundAudio
+  round: {fileID: 0}
+  volume: 0.85
 --- !u!1001 &1451194411
 PrefabInstance:
   m_ObjectHideFlags: 0
