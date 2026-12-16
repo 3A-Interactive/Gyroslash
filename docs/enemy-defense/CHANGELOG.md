@@ -8,6 +8,10 @@ yaklaşımını temel alır.
 
 ### Added
 
+- plan-v2 K11: `DefenseCoordinator.OnContact(attackId)` eklendi. Temas anında Guarding → `Blocked`, Dodging → `Missed`, diğer durumlar → `Hit`; aynı saldırının ikinci teması `null` döner. 9 yeni test (toplam 180).
+- `Assets/Sandbox/MouseSandbox`: telefonsuz, fareyle elle deneme ortamı (yeni ve eski Input System desteği).
+- `docs/PLANS.md`: plan-v2'ye göre aşamalı yapılacaklar planı.
+- `README.gyroslash-branch.md`: oyun reposu (Gyroslash) dalı için Yiğit, Latif, Enes ve Alkan'a entegrasyon rehberi.
 - Proje kapsamını ve ekip sorumluluklarını açıklayan ana README eklendi.
 - Fazlar, bağımlılıklar ve tamamlanma kapıları için faz rehberi eklendi.
 - Sistem bileşenleri ve uçtan uca veri akışı belgelendi.
@@ -25,6 +29,7 @@ yaklaşımını temel alır.
 
 ### Changed
 
+- plan-v2 K7: [ADR-0012](docs/adr/0012-attack-detector-ownership.md) geçersiz (Superseded); Attack Detector artık Yiğit'te. Faz AD kapsam dışıdır.
 - Merkezi `plans` belgeleriyle açı, olay ve FSM sözleşmeleri harmanlandı:
   `AttackDetector` sürekli `incomingAngle` üretir; AI sekiz geliş sektörünü
   `GuardLeft`, `GuardRight`, `GuardUp` veya `Dodge` eylemine çevirir.
