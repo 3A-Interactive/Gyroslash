@@ -101,6 +101,9 @@ namespace Gyroslash.EditorTools
             }
             if (existingVisual != null)
                 EnsureShieldVariants(existingVisual);
+            var debugView = Object.FindAnyObjectByType<CombatDebugView>();
+            if (debugView != null)
+                debugView.target = Object.FindAnyObjectByType<SwordTarget>();
 
             // --- Oyuncunun kılıcı ---
             var sword = Object.FindAnyObjectByType<SwordController>();
@@ -143,6 +146,8 @@ namespace Gyroslash.EditorTools
             // --- Sesler ---
             var audio = sword.GetComponent<CombatAudio>();
             if (audio == null) audio = Undo.AddComponent<CombatAudio>(sword.gameObject);
+            audio.detector = Object.FindAnyObjectByType<AttackDetector>();
+            audio.defense = Object.FindAnyObjectByType<EnemyDefenseLink>();
             audio.swingClips = Clips(SwingIds);
             audio.hitClips = Clips(HitIds);
             audio.blockClips = Clips(BlockIds);
