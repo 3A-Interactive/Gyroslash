@@ -72,8 +72,7 @@ namespace Gyroslash.Phone
 
         private void OnEnable()
         {
-            if (receiver == null)
-                receiver = FindAnyObjectByType<PhoneReceiver>();
+            if (!Gyroslash.Combat.SceneRef.Require(this, receiver, nameof(receiver))) return;
             _nameAtEnable = receiver != null ? receiver.DeviceName : null;
             _client = new UdpClient();
             _seq = 0;

@@ -48,7 +48,7 @@ namespace Gyroslash.Enemy
 
         private void Start()
         {
-            if (defense == null) defense = FindAnyObjectByType<EnemyDefenseLink>();
+            if (!Gyroslash.Combat.SceneRef.Require(this, defense, nameof(defense))) return;
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (animator == null || !animator.isHuman)
             {

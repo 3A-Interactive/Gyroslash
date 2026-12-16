@@ -85,8 +85,8 @@ namespace Gyroslash.Combat
 
         private void Awake()
         {
-            if (detector == null) detector = FindAnyObjectByType<AttackDetector>();
-            if (contact == null) contact = FindAnyObjectByType<SwordContact>();
+            SceneRef.Require(this, detector, nameof(detector));
+            SceneRef.Require(this, contact, nameof(contact));
 
             _clock = new UnityClock();
             Fsm = new EnemyDefenseFsm(

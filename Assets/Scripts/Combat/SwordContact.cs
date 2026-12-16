@@ -39,8 +39,7 @@ namespace Gyroslash.Combat
 
         private void Awake()
         {
-            if (detector == null)
-                detector = FindAnyObjectByType<AttackDetector>();
+            SceneRef.Require(this, detector, nameof(detector));
         }
 
         private void OnTriggerEnter(Collider other)
