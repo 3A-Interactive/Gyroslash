@@ -50,10 +50,10 @@ namespace Gyroslash.EditorTools
                 systems = receiver.gameObject;
             }
             var hud = GetOrAdd<PhoneDebugHud>(systems);
-            GetOrAdd<FakePhone>(systems);
+            var fakePhone = GetOrAdd<FakePhone>(systems);
             var detector = GetOrAdd<AttackDetector>(systems);
             var defense = GetOrAdd<EnemyDefenseLink>(systems);
-            GetOrAdd<CombatDebugView>(systems);   // sadece debug: iz, parlama, büyük sonuç yazısı
+            var debugView = GetOrAdd<CombatDebugView>(systems);
             GetOrAdd<RoundManager>(systems);
             GetOrAdd<RoundHud>(systems);
             GetOrAdd<PauseMenu>(systems);
@@ -102,12 +102,17 @@ namespace Gyroslash.EditorTools
             // --- Bağlantılar ---
             hud.receiver = receiver;
             hud.sword = sword;
+            hud.fakePhone = fakePhone;
             hud.detector = detector;
             hud.defense = defense;
+            fakePhone.receiver = receiver;
             detector.sword = sword;
             contact.detector = detector;
             defense.detector = detector;
             defense.contact = contact;
+            debugView.detector = detector;
+            debugView.contact = contact;
+            debugView.defense = defense;
 
             // --- Deneme düşmanı ---
             if (Object.FindAnyObjectByType<SwordTarget>() == null)
@@ -124,6 +129,7 @@ namespace Gyroslash.EditorTools
                 enemy.AddComponent<SwordTarget>();
                 SetColor(enemy.GetComponent<Renderer>(), new Color(0.7f, 0.25f, 0.2f));
             }
+            debugView.target = Object.FindAnyObjectByType<SwordTarget>();
 
             Selection.activeGameObject = systems;
             EditorSceneManager.MarkSceneDirty(systems.scene);

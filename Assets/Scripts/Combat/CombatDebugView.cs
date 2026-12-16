@@ -20,6 +20,7 @@ namespace Gyroslash.Combat
         public AttackDetector detector;
         public SwordContact contact;
         public EnemyDefenseLink defense;
+        public SwordTarget target;
 
         [Tooltip("İzin ekranda kalma süresi, saniye.")]
         public float trailSeconds = 1.5f;
@@ -52,23 +53,12 @@ namespace Gyroslash.Combat
 
         private GUIStyle _bigStyle, _logStyle;
 
-        /// <summary>
-        /// Sahneye eklemeyi unutursan da çalışsın: Play'de sahnede AttackDetector varsa ve CombatDebugView yoksa kendini ekler.
-        /// (Menüden sahne kurmaya gerek kalmasın diye.)
-        /// </summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void AutoAdd()
-        {
-            if (FindAnyObjectByType<CombatDebugView>() != null) return;
-            var detector = FindAnyObjectByType<AttackDetector>();
-            if (detector != null) detector.gameObject.AddComponent<CombatDebugView>();
-        }
-
         private void Start()
         {
-            if (detector == null) detector = FindAnyObjectByType<AttackDetector>();
-            if (contact == null) contact = FindAnyObjectByType<SwordContact>();
-            if (defense == null) defense = FindAnyObjectByType<EnemyDefenseLink>();
+            if (!SceneRef.Require(this, detector, nameof(detector))) return;
+            if (!SceneRef.Require(this, contact, nameof(contact))) return;
+            if (!SceneRef.Require(this, defense, nameof(defense))) return;
+            if (!SceneRef.Require(this, target, nameof(target))) return;
 
             if (detector != null) detector.AttackEmitted += OnAttack;
             if (contact != null) contact.Contacted += OnContact;
@@ -98,7 +88,6 @@ namespace Gyroslash.Combat
                 _bladeColors = SaveColors(_bladeRenderers);
             }
 
-            var target = FindAnyObjectByType<SwordTarget>();
             if (target != null)
             {
                 _enemyRenderers = target.GetComponentsInChildren<Renderer>();

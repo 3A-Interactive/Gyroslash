@@ -876,7 +876,7 @@ MonoBehaviour:
   receiver: {fileID: 1029185387}
   sword: {fileID: 1666647309}
   visible: 1
-  fakePhone: {fileID: 0}
+  fakePhone: {fileID: 1029185386}
   detector: {fileID: 1029185390}
   defense: {fileID: 1029185389}
 --- !u!114 &1029185386
@@ -901,7 +901,7 @@ MonoBehaviour:
   strikeSeconds: 0.15
   recoverSeconds: 0.5
   autoDisableOnRealPhone: 1
-  receiver: {fileID: 0}
+  receiver: {fileID: 1029185387}
 --- !u!114 &1029185387
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -987,9 +987,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d7b03e919616cf940989bf9775538791, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Combat.CombatDebugView
-  detector: {fileID: 0}
-  contact: {fileID: 0}
-  defense: {fileID: 0}
+  detector: {fileID: 1029185390}
+  contact: {fileID: 1666647311}
+  defense: {fileID: 1029185389}
+  target: {fileID: 117122320}
   trailSeconds: 1.5
   bladeLength: 0.94350004
   visible: 1
@@ -1255,8 +1256,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c776e154165d604ea66227b90abdfc2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Combat.CombatAudio
-  detector: {fileID: 0}
-  defense: {fileID: 0}
+  detector: {fileID: 1029185390}
+  defense: {fileID: 1029185389}
   swingClips:
   - {fileID: 8300000, guid: 2829a5212f9da134e88443a1f91d0e48, type: 3}
   - {fileID: 8300000, guid: e82bbf25f546510468b7945834cf6b6f, type: 3}

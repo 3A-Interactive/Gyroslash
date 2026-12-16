@@ -28,8 +28,8 @@ namespace Gyroslash.Combat
 
         private void Start()
         {
-            if (detector == null) detector = FindAnyObjectByType<AttackDetector>();
-            if (defense == null) defense = FindAnyObjectByType<EnemyDefenseLink>();
+            if (!SceneRef.Require(this, detector, nameof(detector))) return;
+            if (!SceneRef.Require(this, defense, nameof(defense))) return;
 
             for (var i = 0; i < _sources.Length; i++)
             {

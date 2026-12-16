@@ -27,12 +27,9 @@ namespace Gyroslash.Phone
 
         private void Start()
         {
-            if (fakePhone == null)
-                fakePhone = FindAnyObjectByType<FakePhone>(FindObjectsInactive.Include);
-            if (detector == null)
-                detector = FindAnyObjectByType<AttackDetector>();
-            if (defense == null)
-                defense = FindAnyObjectByType<EnemyDefenseLink>();
+            if (!Gyroslash.Combat.SceneRef.Require(this, fakePhone, nameof(fakePhone))) return;
+            if (!Gyroslash.Combat.SceneRef.Require(this, detector, nameof(detector))) return;
+            if (!Gyroslash.Combat.SceneRef.Require(this, defense, nameof(defense))) return;
         }
 
         private void Update()
@@ -43,8 +40,6 @@ namespace Gyroslash.Phone
 
             if (kb != null && kb.f2Key.wasPressedThisFrame)
             {
-                if (fakePhone == null)
-                    fakePhone = FindAnyObjectByType<FakePhone>(FindObjectsInactive.Include);
                 if (fakePhone != null)
                     fakePhone.enabled = !fakePhone.enabled;
             }

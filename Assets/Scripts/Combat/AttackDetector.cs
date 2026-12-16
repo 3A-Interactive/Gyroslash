@@ -78,8 +78,7 @@ namespace Gyroslash.Combat
         private void Awake()
         {
             _cfg = config != null ? config : ScriptableObject.CreateInstance<AttackDetectorConfig>();
-            if (sword == null)
-                sword = FindAnyObjectByType<SwordController>();
+            SceneRef.Require(this, sword, nameof(sword));
         }
 
         private void OnDisable()
