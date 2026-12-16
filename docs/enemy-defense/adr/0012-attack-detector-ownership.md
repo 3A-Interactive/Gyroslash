@@ -1,7 +1,7 @@
 # ADR-0012: Attack Detector'ın sahipliği ve hareket örneği sınırı
 
 - Tarih: 2026-10-22
-- Durum: Accepted
+- Durum: Superseded — plan-v2 K7 (2026-12-10): AttackDetector Yiğit'tedir; `AttackEvent` sözleşmesi aynı kalır.
 - Karar sahibi: Atakan
 - Bilgilendirilecek: Yiğit (eksen varsayımı)
 - Revizyon: 2026-10-23 — saplama kapsamdan çıkarıldı; girdi kılıç yönü + açısal hız oldu.

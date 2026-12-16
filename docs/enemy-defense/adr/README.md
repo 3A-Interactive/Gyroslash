@@ -25,7 +25,7 @@ zamanda kronolojik karar günlüğüdür.
 | [0009](0009-event-handling-and-timing.md) | 2026-10-21 | Accepted | Savunma olaylarının işlenmesi ve zaman kaynağı |
 | [0010](0010-unity-host-project-and-package.md) | 2026-10-21 | Accepted | Unity 6000.6.6f1 host projesi ve yerel UPM paketi |
 | [0011](0011-predictive-round-adaptation.md) | 2026-10-22 | Proposed | Tahmine dayalı tur içi adaptasyon: üç sayaç ve hazırlık duruşu |
-| [0012](0012-attack-detector-ownership.md) | 2026-10-22 | Accepted | Attack Detector Atakan'a geçti; Yiğit kılıç yönünü ve açısal hızı sağlar |
+| [0012](0012-attack-detector-ownership.md) | 2026-10-22 | Superseded (K7) | Attack Detector Atakan'a geçti (plan-v2 ile Yiğit'e döndü); Yiğit kılıç yönünü ve açısal hızı sağlar |
 
 ## Yeni ADR ekleme
 

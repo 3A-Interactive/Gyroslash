@@ -31,13 +31,13 @@ Paketler yoksa oyun yine derlenir ve çalışır, sadece sahnede düşman/kılı
 - Telefon girdisi, kılıç, saldırı algılama, temas: `Assets/Scripts/Phone`, `Assets/Scripts/Combat` (Yiğit). Notlar: `Assets/Scripts/Phone/README.md`.
 - Düşman görseli (animasyonsuz prosedürel poz): `Assets/Scripts/Enemy` (Yiğit, geçici; gerçek animasyon gelince değişir).
 - Düşman savunma AI'ı: `Packages/com.gyroslash.enemydefense` (Atakan). Ayrıntılar aşağıda.
-- Telefon uygulaması ayrı repoda: `3A-Interactive/mobile`. Protokol: plan-v2 `02-PROTOKOL.md` (UDP 9000, JSON).
+- Telefon uygulaması ayrı repoda: `3A-Interactive/mobile`. Protokol: `docs/plan/02-PROTOKOL.md` (UDP 9000, JSON).
 
 ---
 # Düşman Savunma AI'ı (`Packages/com.gyroslash.enemydefense` — Atakan)
 
 Saldırıya göre savunma seçen, tepki/blok/kaçınma zamanlamasını yöneten FSM ve oyuncunun raunt içi
-alışkanlıklarını öğrenen adaptif strateji. Plan kaynağı: `plan-v2` → `gorevler/ATAKAN.md`, K7, K8, K11.
+alışkanlıklarını öğrenen adaptif strateji. Plan kaynağı: `docs/plan/` → `gorevler/ATAKAN.md`, K7, K8, K11.
 
 ## Durum
 
