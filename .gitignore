@@ -113,6 +113,15 @@ InitTestScene*.unity*
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
 
+# Unity IL2CPP / Burst build backup folders (should never be shipped or committed)
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+
+# OS-generated metadata files
+.DS_Store
+Thumbs.db
+desktop.ini
+
 # Asset Store paketleri: lisans kişiye özel, public repoya konmaz.
 # Herkes kendi Unity hesabından import eder (Package Manager → My Assets), sonra menü: Gyroslash → Asset'leri Sahneye Tak
 /[Aa]ssets/Axe Warrior/

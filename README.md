@@ -1,6 +1,13 @@
 # Gyroslash (Unity oyun reposu)
 
-Telefonu kılıç gibi tutup savurduğun birinci şahıs kılıç düellosu. Unity 6.6 (6000.6.x), URP, sadece yeni Input System.
+Telefonu kılıç gibi tutup savurduğun birinci şahıs kılıç düellosu. Unity 6.6 (`6000.6.10f1`), URP, sadece yeni Input System.
+
+## Gereksinimler
+
+- **Unity:** `6000.6.10f1` (Unity 6.6, URP, yeni Input System). Unity paket bağımlılıkları `Packages/manifest.json` üzerinden otomatik yüklenir.
+- **Git LFS:** `.gitattributes` ses, görsel, font ve 3B model dosyalarını Git LFS ile işaretler. `git diff` / `git checkout` sırasında `git-lfs: command not found` hatası almamak için sistemde kurulu olmalıdır:
+  - macOS: `brew install git-lfs && git lfs install`
+  - Windows / Linux: [git-lfs.com](https://git-lfs.com) üzerinden kurulum sonrası `git lfs install`
 
 ## İlk kurulum: Asset Store paketleri (ZORUNLU)
 
