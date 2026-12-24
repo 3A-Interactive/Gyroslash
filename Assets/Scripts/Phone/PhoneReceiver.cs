@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -17,7 +18,9 @@ namespace Gyroslash.Phone
     /// - Socket.Receive beklerken bloklar. Update'te yapsaydık oyun donardı, o yüzden ayrı thread'de çalışır.
     /// - Arka plan thread'i Unity API'sine (transform, Time vs.) DOKUNAMAZ. Sadece paketi parse edip
     ///   "son örnek" değişkenine kilitle (lock) yazar. Ana thread Update'te oradan okur.
-    /// - Kılıç için sadece EN SON örnek önemli; eski örnekleri biriktirmeyiz.
+    /// - Kılıcın dönüşü için sadece EN SON örnek önemli.
+    /// - Konum için ivmenin integrali alınır, orada atlanan her örnek hata olur; bu yüzden son kareden
+    ///   beri gelenlerin hepsi NewSamples'ta durur.
     /// - "recenter" gibi komutlar kaybolmasın diye ayrı bir kuyruğa girer.
     /// </summary>
     public class PhoneReceiver : MonoBehaviour
@@ -34,6 +37,9 @@ namespace Gyroslash.Phone
         public bool IsConnected { get; private set; }
         public bool HasSample { get; private set; }
         public PhoneSample LatestSample { get; private set; }
+
+        /// <summary>Son Update'ten beri gelen örnekler, eskiden yeniye. Sonraki Update'te değişir.</summary>
+        public IReadOnlyList<PhoneSample> NewSamples => _newSamples;
 
         /// <summary>Son saniyede gelen örnek sayısı (Hz).</summary>
         public int PacketsPerSecond { get; private set; }
@@ -52,10 +58,12 @@ namespace Gyroslash.Phone
         /// </summary>
         public bool LastSampleFromLocalhost { get; private set; } = true;
 
+        private List<PhoneSample> _newSamples = new List<PhoneSample>(MaxPendingSamples);
+
         // ---- thread'ler arası paylaşılan veriler (hepsi _lock ile korunur) ----
         private readonly object _lock = new object();
-        private PhoneSample _sharedSample;
-        private bool _sharedHasNew;
+        private const int MaxPendingSamples = 64;
+        private List<PhoneSample> _sharedSamples = new List<PhoneSample>(MaxPendingSamples);
         private int _sharedCountThisSecond;
         private long _sharedLostThisSecond;
         private long _lastSeq = -1;
@@ -215,6 +223,11 @@ namespace Gyroslash.Phone
             {
                 sample.Gx = p.g[0]; sample.Gy = p.g[1]; sample.Gz = p.g[2];
             }
+            if (p.a != null && p.a.Length >= 3)
+            {
+                sample.HasAcceleration = true;
+                sample.Ax = p.a[0]; sample.Ay = p.a[1]; sample.Az = p.a[2];
+            }
 
             lock (_lock)
             {
@@ -225,9 +238,11 @@ namespace Gyroslash.Phone
                     _sharedLostThisSecond += p.seq - _lastSeq - 1;
                 _lastSeq = p.seq;
 
-                _sharedSample = sample;
+                // Oyun uzun süre takıldıysa en eskiyi at; bellek büyümesin.
+                if (_sharedSamples.Count >= MaxPendingSamples)
+                    _sharedSamples.RemoveAt(0);
+                _sharedSamples.Add(sample);
                 _sharedFromLocalhost = fromLocalhost;
-                _sharedHasNew = true;
                 _sharedCountThisSecond++;
             }
         }
@@ -247,12 +262,13 @@ namespace Gyroslash.Phone
         {
             lock (_lock)
             {
-                if (_sharedHasNew)
+                _newSamples.Clear();
+                (_newSamples, _sharedSamples) = (_sharedSamples, _newSamples);
+                if (_newSamples.Count > 0)
                 {
-                    LatestSample = _sharedSample;
+                    LatestSample = _newSamples[_newSamples.Count - 1];
                     LastSampleFromLocalhost = _sharedFromLocalhost;
                     HasSample = true;
-                    _sharedHasNew = false;
                 }
                 if (_sharedDeviceName != null)
                 {

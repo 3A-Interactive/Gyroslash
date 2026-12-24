@@ -25,6 +25,12 @@ namespace Gyroslash.Phone
 
         /// <summary>Açısal hız, rad/s, Android telefon koordinatlarında [x, y, z].</summary>
         public float[] g;
+
+        /// <summary>
+        /// Yerçekimi çıkarılmış ivme, m/s², Android telefon koordinatlarında [x, y, z].
+        /// Eski uygulama yollamaz; o zaman kılıç sadece döner.
+        /// </summary>
+        public float[] a;
     }
 
     /// <summary>
@@ -38,5 +44,7 @@ namespace Gyroslash.Phone
         public double ReceivedAtMs;   // PC'deki alım anı (PhoneReceiver saatine göre)
         public float Qx, Qy, Qz, Qw;  // Android koordinatları
         public float Gx, Gy, Gz;      // Android koordinatları, rad/s
+        public bool HasAcceleration;
+        public float Ax, Ay, Az;      // Android koordinatları, m/s², yerçekimsiz
     }
 }

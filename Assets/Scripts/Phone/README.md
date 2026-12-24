@@ -4,6 +4,7 @@
 - Kontroller: sağ tık basılıyken fare = kılıcı çevir, tekerlek = roll, **R** = yeniden ortala, **C** = FakePhone'dan recenter yolla, **F1** = debug kutusunu gizle.
 - Sahne kurmak için: menü **Gyroslash → Telefon Test Sahnesini Kur**.
 - Gerçek telefonla kılıç bir eksende ters dönerse sadece `PhoneOrientation.cs`'deki işaretler değişir.
+- **Konum**: telefon ivme (`a`) yollarsa kılıç kısa hamleleri de takip eder. Bu kalıcı 1:1 konum değil: el yana uzatılıp tutulursa kılıç yavaşça ortaya döner. Ayarlar `SwordController` → Konum başlığında; `trackPosition` kapatılırsa kılıç sadece döner. Bir eksende ters giderse `PhoneOrientation.AccelerationToUnityLocal`.
 - Windows Güvenlik Duvarı ilk Play'de sorar: UDP 9000 için **izin ver**.
 
 # Saldırı + temas (Assets/Scripts/Combat)

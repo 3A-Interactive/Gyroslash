@@ -18,13 +18,15 @@ Tek sayfa, kasten basit. Değişiklik için önce grupta konuşulur.
 
 **Sensör örneği** (akış açıkken 60-100 Hz):
 ```json
-{"type":"s","seq":1234,"t":5678901,"q":[x,y,z,w],"g":[x,y,z]}
+{"type":"s","seq":1234,"t":5678901,"q":[x,y,z,w],"g":[x,y,z],"a":[x,y,z]}
 ```
 - `seq`: her pakette 1 artar (kayıp/sıra kontrolü).
 - `t`: telefonun monoton saati, ms (`SystemClock.elapsedRealtime()`).
 - `q`: yönelim quaternion'u, **sıra [x, y, z, w]**, telefon koordinatlarında, `GAME_ROTATION_VECTOR` kaynaklı.
   Dikkat: Android `getQuaternionFromVector` **[w, x, y, z]** verir, yollamadan önce sırayı çevir.
 - `g`: açısal hız, rad/s, telefon koordinatlarında (`GYROSCOPE`).
+- `a`: yerçekimi çıkarılmış ivme, m/s², telefon koordinatlarında (`LINEAR_ACCELERATION`), önceki paketten beri gelen okumaların ortalaması.
+  İsteğe bağlı: telefon yollamazsa kılıç sadece döner.
 - Telefon koordinatları: X ekranın sağı, Y telefonun üst kenarı (bıçak ucu), Z ekrandan dışarı.
 
 **Kalibre et / yeniden ortala** (kullanıcı butona basınca):

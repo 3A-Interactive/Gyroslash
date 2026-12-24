@@ -1,10 +1,11 @@
+using Gyroslash.Motion;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Gyroslash.Phone
 {
     /// <summary>
-    /// Telefonun yönelimini kılıca 1:1 uygular. Bu scripti kılıcın PİVOT objesine koy
+    /// Telefonun yönelimini kılıca 1:1 uygular, ivmesinden kısa hamleleri konuma çevirir. Bu scripti kılıcın PİVOT objesine koy
     /// (el gibi düşün: kameranın child'ı, ekranın sağ altında). Kılıç modeli pivot'un child'ı olur
     /// ve bıçağı pivot'un +Z yönüne uzanır.
     ///
@@ -35,6 +36,11 @@ namespace Gyroslash.Phone
         [Tooltip("İlk örnek gelince otomatik kalibre et.")]
         public bool autoRecenterOnFirstSample = true;
 
+        [Header("Konum (kısa hamle takibi)")]
+        [Tooltip("Telefonun ivmesinden kılıcın konumunu da oynat. Kapalıysa kılıç sadece döner.")]
+        public bool trackPosition = true;
+        public HandPositionSettings positionSettings = new HandPositionSettings();
+
         /// <summary>Kılıcın dünyadaki yönelimi (pivot'un rotation'ı).</summary>
         public Quaternion SwordRotation { get; private set; } = Quaternion.identity;
 
@@ -43,6 +49,9 @@ namespace Gyroslash.Phone
 
         /// <summary>Kılıcın açısal hızı, dünya koordinatlarında, rad/s. AttackDetector kullanacak.</summary>
         public Vector3 AngularVelocity { get; private set; }
+
+        /// <summary>Kılıcın merkezine göre kayması, dünya koordinatlarında, metre.</summary>
+        public Vector3 PositionOffset { get; private set; }
 
         /// <summary>Kılıcı en son süren örneğin bilgileri (AttackEvent'in zaman/sıra alanları için).</summary>
         public long LastSourceTimestampMs { get; private set; }
@@ -55,9 +64,18 @@ namespace Gyroslash.Phone
         private Quaternion _yawFix = Quaternion.identity;
         private bool _calibrated;
         private Quaternion _lastPhoneUnity = Quaternion.identity;
+        private readonly HandPositionEstimator _position = new HandPositionEstimator();
+        private Vector3 _restLocalPosition;
+        private long _lastPositionSampleMs = -1;
+
+        private void Awake()
+        {
+            _restLocalPosition = transform.localPosition;
+        }
 
         private void OnEnable()
         {
+            ResetPosition();
             if (receiver != null)
                 receiver.RecenterRequested += Recenter;
         }
@@ -105,6 +123,42 @@ namespace Gyroslash.Phone
             LastSequence = s.Seq;
 
             transform.rotation = SwordRotation;
+            UpdatePosition();
+        }
+
+        private void UpdatePosition()
+        {
+            if (!trackPosition || !receiver.IsConnected)
+            {
+                ResetPosition();
+            }
+            else
+            {
+                foreach (var s in receiver.NewSamples)
+                {
+                    if (!s.HasAcceleration)
+                        continue;
+                    var dt = _lastPositionSampleMs < 0 ? 0f : (s.PhoneTimeMs - _lastPositionSampleMs) / 1000f;
+                    _lastPositionSampleMs = s.PhoneTimeMs;
+
+                    _position.Step(dt,
+                        PhoneOrientation.AccelerationToUnityLocal(s.Ax, s.Ay, s.Az),
+                        _yawFix * PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw),
+                        new Vector3(s.Gx, s.Gy, s.Gz).magnitude,
+                        positionSettings);
+                }
+            }
+
+            PositionOffset = reference != null ? reference.rotation * _position.Offset : _position.Offset;
+            var parent = transform.parent;
+            var rest = parent != null ? parent.TransformPoint(_restLocalPosition) : _restLocalPosition;
+            transform.position = rest + PositionOffset;
+        }
+
+        private void ResetPosition()
+        {
+            _position.Reset();
+            _lastPositionSampleMs = -1;
         }
 
         /// <summary>
@@ -140,6 +194,7 @@ namespace Gyroslash.Phone
             var yawDegrees = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
             _yawFix = Quaternion.Euler(0f, -yawDegrees, 0f);
             _calibrated = true;
+            ResetPosition();
         }
     }
 }
