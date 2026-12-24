@@ -37,6 +37,7 @@ Paketler yoksa oyun yine derlenir ve çalışır, sadece sahnede düşman/kılı
 
 - Telefon girdisi, kılıç, saldırı algılama, temas: `Assets/Scripts/Phone`, `Assets/Scripts/Combat` (Yiğit). Notlar: `Assets/Scripts/Phone/README.md`.
 - Düşman görseli (animasyonsuz prosedürel poz): `Assets/Scripts/Enemy` (Yiğit, geçici; gerçek animasyon gelince değişir).
+- Arena görünümü: `Assets/Scripts/Round` içinde `ArenaEnvironment`, `ColosseumBuilder`, `ArenaProps`, `ArenaCrowd`. Doku ve materyaller `Assets/Resources/Arena` altında; hepsi `ArenaAssetBaker` ile koddan üretildi (dış asset yok). Renk/parlaklık için materyali elle değiştir; **Gyroslash → Arena Doku ve Materyallerini Üret** menüsü elle yapılan ayarların üstüne yazar.
 - Düşman savunma AI'ı: `Packages/com.gyroslash.enemydefense` (Atakan). Ayrıntılar aşağıda.
 - Telefon uygulaması ayrı repoda: `3A-Interactive/mobile`. Protokol: `docs/plan/02-PROTOKOL.md` (UDP 9000, JSON).
 
