@@ -68,11 +68,15 @@ namespace Gyroslash.Combat
 
         private void OnResult(CombatResult r)
         {
-            if (r.Outcome == CombatOutcome.Hit) Play(hitClips, 1f);
-            else if (r.Outcome == CombatOutcome.Blocked) Play(blockClips, 1f);
+            // Hızlı savurma daha gür ve daha tok duyulsun.
+            var speed = detector != null && detector.LastEvent != null ? detector.LastEvent.Speed : 1f;
+            var loudness = Mathf.Lerp(0.75f, 1f, speed);
+            var pitch = Mathf.Lerp(1.08f, 0.88f, speed);
+            if (r.Outcome == CombatOutcome.Hit) Play(hitClips, loudness, pitch);
+            else if (r.Outcome == CombatOutcome.Blocked) Play(blockClips, loudness, pitch);
         }
 
-        private void Play(AudioClip[] clips, float loudness)
+        private void Play(AudioClip[] clips, float loudness, float pitch = 1f)
         {
             if (clips == null || clips.Length == 0) return;
             var clip = clips[Random.Range(0, clips.Length)];
@@ -82,7 +86,7 @@ namespace Gyroslash.Combat
             _next = (_next + 1) % _sources.Length;
             s.clip = clip;
             s.volume = volume * loudness;
-            s.pitch = Random.Range(0.95f, 1.05f);
+            s.pitch = pitch * Random.Range(0.95f, 1.05f);
             s.time = StartOffset(clip);
             s.Play();
         }

@@ -6,6 +6,12 @@
 - Gerçek telefonla kılıç bir eksende ters dönerse sadece `PhoneOrientation.cs`'deki işaretler değişir.
 - Windows Güvenlik Duvarı ilk Play'de sorar: UDP 9000 için **izin ver**.
 
+# Kılıç modları ve vuruş hissi
+
+- **F4** ya da Ayarlar'daki Kılıç Modu: **Birebir** (varsayılan, kılıç hep telefonu takip eder) / **Savurma** (saldırı algılanınca o yönde hazır savurma oynar, sonra takibe döner). Kod: `Round/SwordSwingAnimator.cs`.
+- Savurma modunda vuruşu bıçağın collider'ı değil animasyon bildirir; düşmanın tepkisi de animasyonun gecikmesi kadar kaydırılır (`EnemyDefenseLink.attackDelayMs`). Animasyon süresini değiştirirsen bu ikisini birlikte ayarla.
+- Vuruş duraklaması, kamera itmesi, kesik izi ve kıvılcım: `Round/CombatImpactFx.cs`. Duraklama + itme, Ayarlar'daki Vuruş Sarsıntısı ile kapanır.
+
 # Saldırı + temas (Assets/Scripts/Combat)
 
 - **AttackDetector**: kılıç yönü + açısal hızdan `AttackEvent` üretir (Started/Active/Ended/Cancelled). Eşikler `AttackDetectorConfig` asset'inde (Create → Gyroslash → Attack Detector Config); asset yoksa varsayılanlar.

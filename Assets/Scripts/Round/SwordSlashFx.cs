@@ -21,6 +21,11 @@ namespace Gyroslash.Round
         private Vector3 _stunOffset;
         private TrailRenderer _trail;
         private Material _trailMaterial;
+        private SwordSwingAnimator _swing;
+        private Gradient _normalGradient;
+        private Gradient _powerGradient;
+        private float _peakSpeed;
+        private bool _powerTrail;
 
         public static SwordSlashFx Ensure(GameObject host)
         {
@@ -34,6 +39,7 @@ namespace Gyroslash.Round
             if (round == null) round = FindAnyObjectByType<RoundManager>();
             _sword = FindAnyObjectByType<SwordController>();
             _detector = FindAnyObjectByType<AttackDetector>();
+            _swing = FindAnyObjectByType<SwordSwingAnimator>();
 
             if (_sword != null)
             {
@@ -70,7 +76,7 @@ namespace Gyroslash.Round
         {
             var stunned = round != null && round.IsPlayerStunned;
             if (_trail != null && _detector != null)
-                _trail.emitting = !stunned && _detector.IsAttacking && _detector.CurrentTipSpeed >= 5.0f;
+                UpdateTrail(stunned);
 
             if (_swordModel == null) return;
 
@@ -102,8 +108,30 @@ namespace Gyroslash.Round
             _swordModel.localRotation = _modelRestRot * stunRoll * Quaternion.Euler(_recoilEuler);
         }
 
+        /// <summary>İz savurmanın hızını gösterir: "Güçlü Kesik" hızına çıkınca kalınlaşır ve beyazlaşır.</summary>
+        private void UpdateTrail(bool stunned)
+        {
+            var swingMode = _swing != null && _swing.IsModeActive;
+            var cutting = swingMode
+                ? _swing.IsCutting
+                : _detector.IsAttacking && _detector.CurrentTipSpeed >= 5.0f;
+
+            if (_detector.IsAttacking) _peakSpeed = Mathf.Max(_peakSpeed, _detector.CurrentTipSpeed);
+            else if (!cutting) _peakSpeed = 0f;
+
+            _trail.emitting = !stunned && cutting;
+            var power = _peakSpeed >= SwingJudge.PowerSpeed;
+            // İz sönene kadar rengi değiştirme, yoksa havadaki iz bir anda renk atlar.
+            if (power == _powerTrail || (!cutting && _trail.positionCount > 0)) return;
+            _powerTrail = power;
+            _trail.colorGradient = power ? _powerGradient : _normalGradient;
+            _trail.widthMultiplier = power ? 1.7f : 1f;
+        }
+
         private void OnResult(CombatResult result, int points, bool defeated)
         {
+            // Savurma modunda sekmeyi animasyonun kendisi oynatır.
+            if (_swing != null && _swing.IsModeActive) return;
             if (result.Outcome == CombatOutcome.Blocked && _swordModel != null)
             {
                 _recoilOffset = new Vector3(0f, -0.025f, -0.09f);
@@ -169,7 +197,23 @@ namespace Gyroslash.Round
                     new GradientAlphaKey(0.45f, 0.45f),
                     new GradientAlphaKey(0f, 1f)
                 });
+            _normalGradient = grad;
             _trail.colorGradient = grad;
+
+            _powerGradient = new Gradient();
+            _powerGradient.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(Color.white, 0f),
+                    new GradientColorKey(new Color(1f, 0.86f, 0.45f), 0.55f),
+                    new GradientColorKey(new Color(1f, 0.32f, 0.10f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(1f, 0f),
+                    new GradientAlphaKey(0.7f, 0.5f),
+                    new GradientAlphaKey(0f, 1f)
+                });
         }
     }
 }

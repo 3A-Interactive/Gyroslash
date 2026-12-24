@@ -16,6 +16,9 @@ namespace Gyroslash.Round
     [DefaultExecutionOrder(105)]
     public sealed class SwingJudge : MonoBehaviour
     {
+        /// <summary>Bu uç hızı (rad/s) ve üstü "Güçlü Kesik" adayıdır.</summary>
+        public const float PowerSpeed = 8.8f;
+
         private sealed class SwingSample
         {
             public Vector3 startDir;
@@ -147,7 +150,7 @@ namespace Gyroslash.Round
 
             _lastValidHitAt = now;
 
-            if (sample.peakSpeed >= 8.8f && straightness >= 0.80f && (netArc >= 34f || (elapsed < 0.045f && sample.peakSpeed >= 10.2f)))
+            if (sample.peakSpeed >= PowerSpeed && straightness >= 0.80f && (netArc >= 34f || (elapsed < 0.045f && sample.peakSpeed >= 10.2f)))
                 return SwingVerdict.Power;
 
             return SwingVerdict.Valid;
