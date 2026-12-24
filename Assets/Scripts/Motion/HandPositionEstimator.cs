@@ -11,7 +11,7 @@ namespace Gyroslash.Motion
         [Range(0f, 3f)] public float gain = 1f;
 
         [Tooltip("Kılıç merkezden en fazla bu kadar uzaklaşır, metre.")]
-        [Range(0.05f, 1f)] public float maxRange = 0.45f;
+        [Range(0.05f, 1f)] public float maxRange = 0.25f;
 
         [Tooltip("Hareket sürerken hızın sönme süresi, saniye. Büyük = daha birebir ama daha çok kayar.")]
         [Range(0.1f, 5f)] public float velocityDecaySeconds = 1f;
@@ -30,6 +30,18 @@ namespace Gyroslash.Motion
 
         [Tooltip("Durma sayılması için bu kadar saniye sakin kalmalı.")]
         public float stillSeconds = 0.08f;
+
+        [Tooltip("Telefon bundan hızlı dönerken ivmeye güven azalmaya başlar, rad/s.")]
+        public float rotationFadeStart = 1.2f;
+
+        [Tooltip("Telefon bundan hızlı dönerken konum hiç oynamaz, sadece merkeze döner, rad/s.")]
+        public float rotationFadeEnd = 3.5f;
+
+        [Tooltip("Dönüş bittikten sonra konumun yeniden açılma süresi, saniye.")]
+        [Range(0.02f, 1f)] public float rotationReleaseSeconds = 0.15f;
+
+        [Tooltip("Telefon hızlı dönerken merkeze dönme süresi, saniye.")]
+        [Range(0.02f, 1f)] public float rotatingReturnSeconds = 0.15f;
     }
 
     /// <summary>
@@ -40,11 +52,16 @@ namespace Gyroslash.Motion
     /// 2.5 metre eder. O yüzden: el durunca hız sıfırlanır ve sensör hatası öğrenilir, hız ve konum
     /// zamanla söner (kılıç merkeze döner), menzil sınırlıdır. Hamleler hissedilir ama eli yana
     /// uzatıp orada tutarsan kılıç yavaşça ortaya gelir.
+    ///
+    /// Savurma: telefon bilek, dirsek ya da omuz etrafında döndüğü için her savurma da ivme üretir. Kılıç zaten
+    /// dönüyor; bu ivme de konuma eklenirse kabza ayrıca 35-45 cm kayar ve el durduktan sonra kendi kendine geri
+    /// süzülür. O yüzden telefon hızlı dönerken ivme sayılmaz.
     /// </summary>
     public sealed class HandPositionEstimator
     {
         private const float MaxStepSeconds = 0.05f;
         private const float BiasLearnSeconds = 0.5f;
+        private const float RotatingVelocityDecaySeconds = 0.04f;
 
         /// <summary>Merkeze göre konum, metre (gain uygulanmış, menzille sınırlı).</summary>
         public Vector3 Offset { get; private set; }
@@ -54,6 +71,7 @@ namespace Gyroslash.Motion
         private Vector3 _previousAcceleration;
         private bool _hasPrevious;
         private float _calmSeconds;
+        private float _recentAngularSpeed;
 
         /// <param name="dt">Önceki örnekten bu yana geçen süre, telefonun saatiyle.</param>
         /// <param name="deviceAcceleration">Yerçekimsiz ivme, telefon-yerel Unity eksenlerinde, m/s².</param>
@@ -78,7 +96,11 @@ namespace Gyroslash.Motion
             if (still)
                 _deviceBias = Vector3.Lerp(_deviceBias, deviceAcceleration, 1f - Mathf.Exp(-dt / BiasLearnSeconds));
 
-            var acceleration = deviceToWorld * (deviceAcceleration - _deviceBias);
+            // Dönüş bitince de bir süre güvenme: yavaşlama ivmesi tek başına sayılırsa kılıç geriye fırlar.
+            _recentAngularSpeed = Mathf.Max(angularSpeed, _recentAngularSpeed * Mathf.Exp(-dt / s.rotationReleaseSeconds));
+            var rotating = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(s.rotationFadeStart, s.rotationFadeEnd, _recentAngularSpeed));
+
+            var acceleration = deviceToWorld * (deviceAcceleration - _deviceBias) * (1f - rotating);
             if (still)
             {
                 Velocity = Vector3.zero;
@@ -87,13 +109,14 @@ namespace Gyroslash.Motion
             {
                 var average = _hasPrevious ? 0.5f * (_previousAcceleration + acceleration) : acceleration;
                 var before = Velocity;
-                Velocity = (Velocity + average * dt) * Mathf.Exp(-dt / s.velocityDecaySeconds);
+                Velocity = (Velocity + average * dt) * Mathf.Exp(-dt / s.velocityDecaySeconds - rotating * dt / RotatingVelocityDecaySeconds);
                 Offset += 0.5f * (before + Velocity) * dt * s.gain;
             }
             _previousAcceleration = acceleration;
             _hasPrevious = true;
 
-            Offset *= Mathf.Exp(-dt / (still ? s.stillReturnSeconds : s.movingReturnSeconds));
+            var returnRate = Mathf.Lerp(1f / (still ? s.stillReturnSeconds : s.movingReturnSeconds), 1f / s.rotatingReturnSeconds, rotating);
+            Offset *= Mathf.Exp(-dt * returnRate);
 
             if (Offset.magnitude > s.maxRange)
             {
@@ -111,6 +134,7 @@ namespace Gyroslash.Motion
             Velocity = Vector3.zero;
             _hasPrevious = false;
             _calmSeconds = 0f;
+            _recentAngularSpeed = 0f;
         }
     }
 }

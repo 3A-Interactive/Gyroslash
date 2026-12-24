@@ -41,6 +41,9 @@ namespace Gyroslash.Phone
         public bool trackPosition = true;
         public HandPositionSettings positionSettings = new HandPositionSettings();
 
+        /// <summary>Solak: kılıç ekranın solunda durur. Dönüş ve saldırı yönü değişmez, sadece duruş yeri aynalanır.</summary>
+        [System.NonSerialized] public bool leftHanded;
+
         /// <summary>Kılıcın dünyadaki yönelimi (pivot'un rotation'ı).</summary>
         public Quaternion SwordRotation { get; private set; } = Quaternion.identity;
 
@@ -92,7 +95,10 @@ namespace Gyroslash.Phone
                 Recenter();
 
             if (receiver == null || !receiver.HasSample)
+            {
+                transform.position = RestPosition();
                 return;
+            }
 
             var s = receiver.LatestSample;
             var phoneUnity = PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw);
@@ -150,9 +156,14 @@ namespace Gyroslash.Phone
             }
 
             PositionOffset = reference != null ? reference.rotation * _position.Offset : _position.Offset;
-            var parent = transform.parent;
-            var rest = parent != null ? parent.TransformPoint(_restLocalPosition) : _restLocalPosition;
-            transform.position = rest + PositionOffset;
+            transform.position = RestPosition() + PositionOffset;
+        }
+
+        private Vector3 RestPosition()
+        {
+            var local = _restLocalPosition;
+            if (leftHanded) local.x = -local.x;
+            return transform.parent != null ? transform.parent.TransformPoint(local) : local;
         }
 
         private void ResetPosition()
