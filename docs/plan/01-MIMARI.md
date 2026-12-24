@@ -26,7 +26,7 @@
 | Sistem | Sahip | Girdi | Çıktı |
 |---|---|---|---|
 | Sensör okuma | **Alkan** | Android `SensorManager` | `Sample(q, g, t)` (uygulama içi) |
-| Bağlantı + ekranlar | **Enes** | `Sample`, PC IP | UDP paketleri (02-PROTOKOL) |
+| Bağlantı + ekranlar | **Enes** | `Sample`, PC'nin `ack`'i | UDP paketleri (02-PROTOKOL) |
 | Telefon alıcı, kalibrasyon, kılıç | **Yiğit** | UDP paketleri | Kılıç yönelimi (her kare) |
 | Saldırı algılama | **Yiğit** | Kılıç yönü + açısal hız | `AttackEvent` |
 | Kılıç-düşman teması | **Yiğit** | Kılıç collider | "temas oldu" olayı |

@@ -146,8 +146,12 @@ namespace Gyroslash.Round
             ToggleFakePhone();
         }
 
+        /// <summary>Kalibrasyon: telefon bağlı değilse aramaya başlar, bağlıysa kılıcı ortalar.</summary>
         public static void RecenterSword()
         {
+            var receiver = FindAnyObjectByType<PhoneReceiver>();
+            if (receiver != null) receiver.BeginPairing();
+
             var sword = _instance != null && _instance._swordController != null
                 ? _instance._swordController
                 : FindAnyObjectByType<SwordController>();
@@ -181,8 +185,12 @@ namespace Gyroslash.Round
             if (_restoreFakePhone && _fakePhone != null)
             {
                 var receiver = FindAnyObjectByType<PhoneReceiver>();
-                if (receiver != null) receiver.ResetSequence();
-                _fakePhone.enabled = true;
+                // Menüdeyken gerçek telefon bağlandıysa fareyi geri açma, iki kaynak karışmasın.
+                if (receiver == null || !receiver.HasRealPhone)
+                {
+                    if (receiver != null) receiver.ResetSequence();
+                    _fakePhone.enabled = true;
+                }
             }
             if (_swordBlockers.Count == 0 && _swordController != null)
                 _swordController.enabled = true;

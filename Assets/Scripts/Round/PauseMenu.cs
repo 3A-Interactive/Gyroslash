@@ -214,7 +214,7 @@ namespace Gyroslash.Round
             howToText.lineSpacing = 1.30f;
             HudStyle.Area(howToText.rectTransform, 0.11f, 0.22f, 0.89f, 0.84f);
             howToText.text =
-                "• Gerçek telefon: UDP 9000 üzerinden bağlanır; geniş açıyla kes.\n"
+                "• Gerçek telefon: burada Kılıcı Ortala'ya, telefonda Kalibrasyon'a bas; geniş açıyla kes.\n"
                 + "• Fare kontrolü: sağ tık basılı tutarak döndür, sol tıkla savur (F2 aç/kapa, R ortalar).\n"
                 + "• Güçlü Kesik & Gard Kırma: hızlı geniş vuruş +50; 3 farklı yönden vuruş Gard Kırar (+250).\n"
                 + "• Savuşturma: beliren ok yönünde kesersen +300 puan ve düşman sersemler.\n"

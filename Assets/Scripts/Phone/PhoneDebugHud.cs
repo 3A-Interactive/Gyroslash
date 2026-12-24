@@ -73,7 +73,7 @@ namespace Gyroslash.Phone
                 var e = sword.SwordRotation.eulerAngles;
                 var w = sword.AngularVelocity.magnitude;
                 text += $"Kılıç: pitch {Wrap(e.x):0}°  yaw {Wrap(e.y):0}°  roll {Wrap(e.z):0}°\n" +
-                        $"Açısal hız: {w:0.0} rad/s\n";
+                        $"Açısal hız: {w:0.0} rad/s   Konum: {sword.PositionOffset.magnitude * 100f:0} cm\n";
             }
             if (detector != null)
             {
