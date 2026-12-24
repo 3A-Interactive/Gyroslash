@@ -28,6 +28,9 @@ namespace Gyroslash.Phone
         [Tooltip("Bu kadar ms paket gelmezse telefon koptu sayılır.")]
         public int timeoutMs = 3000;
 
+        [Tooltip("Kalibrasyona basınca kaç saniye telefon aransın?")]
+        public int pairingSeconds = 60;
+
         /// <summary>Telefon "yeniden ortala" butonuna basınca tetiklenir (ana thread'de).</summary>
         public event Action RecenterRequested;
 
@@ -52,6 +55,15 @@ namespace Gyroslash.Phone
         /// </summary>
         public bool LastSampleFromLocalhost { get; private set; } = true;
 
+        /// <summary>Gerçek bir telefondan şu an veri akıyor mu? (FakePhone sayılmaz)</summary>
+        public bool HasRealPhone => IsConnected && HasSample && !LastSampleFromLocalhost;
+
+        /// <summary>Kalibrasyona basıldı, telefonun hello'su bekleniyor.</summary>
+        public bool IsPairing
+        {
+            get { lock (_lock) return _running && NowMs < _pairingUntilMs; }
+        }
+
         // ---- thread'ler arası paylaşılan veriler (hepsi _lock ile korunur) ----
         private readonly object _lock = new object();
         private PhoneSample _sharedSample;
@@ -61,6 +73,8 @@ namespace Gyroslash.Phone
         private long _lastSeq = -1;
         private string _sharedDeviceName;
         private bool _sharedFromLocalhost = true;
+        private double _pairingUntilMs;      // bu ana kadar yeni bir telefonun hello'su kabul edilir
+        private IPAddress _pairedAddress;    // son eşleşen telefon
 
         private readonly ConcurrentQueue<string> _commands = new ConcurrentQueue<string>();
 
@@ -136,6 +150,38 @@ namespace Gyroslash.Phone
             catch (Exception) { /* desteklenmiyorsa sorun değil */ }
         }
 
+        /// <summary>
+        /// Kalibrasyon butonu: telefon ağa broadcast ile hello yollar, biz de bu süre içinde gelen ilk hello'ya
+        /// ack döneriz. Telefon PC'nin adresini ack'in geldiği yerden öğrenir, kimse IP yazmaz.
+        /// Telefon zaten bağlıysa bir şey yapmaz.
+        /// </summary>
+        public void BeginPairing()
+        {
+            if (HasRealPhone) return;
+            lock (_lock) _pairingUntilMs = NowMs + pairingSeconds * 1000.0;
+        }
+
+        /// <summary>
+        /// Hello'ya cevap verelim mi? Kalibrasyona basılmadıysa ağdaki yabancı telefonlara cevap vermeyiz.
+        /// Eşleşmiş telefonun hello'suna her zaman cevap veririz: ack yolda kaybolabilir ya da telefon kopup dönebilir.
+        /// </summary>
+        private bool AcceptHello(PhonePacket packet, IPEndPoint sender)
+        {
+            lock (_lock)
+            {
+                if (!IPAddress.IsLoopback(sender.Address))
+                {
+                    if (NowMs >= _pairingUntilMs && !sender.Address.Equals(_pairedAddress))
+                        return false;
+                    _pairedAddress = sender.Address;
+                    _pairingUntilMs = 0;
+                }
+                _sharedDeviceName = string.IsNullOrEmpty(packet.device) ? sender.Address.ToString() : packet.device;
+                _lastSeq = -1; // Yeni bağlantı: telefonun seq sayacı sıfırdan başlar.
+                return true;
+            }
+        }
+
         // ================= ARKA PLAN THREAD'İ =================
         private void ReceiveLoop()
         {
@@ -175,6 +221,10 @@ namespace Gyroslash.Phone
             if (packet == null || packet.type == null)
                 return;
 
+            // Kabul edilmeyen hello "bağlı" göstermesin diye bu kontrol zaman damgasından önce.
+            if (packet.type == PhonePacket.TypeHello && !AcceptHello(packet, sender))
+                return;
+
             _lastPacketAtMs = NowMs;
             _hasAnyPacket = true;
 
@@ -185,11 +235,6 @@ namespace Gyroslash.Phone
                     break;
 
                 case PhonePacket.TypeHello:
-                    lock (_lock)
-                    {
-                        _sharedDeviceName = string.IsNullOrEmpty(packet.device) ? sender.Address.ToString() : packet.device;
-                        _lastSeq = -1; // Yeni bağlantı: telefonun seq sayacı sıfırdan başlar.
-                    }
                     SendAck(sender);
                     break;
 

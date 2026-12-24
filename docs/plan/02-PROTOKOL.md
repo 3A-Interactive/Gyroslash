@@ -6,12 +6,16 @@ Tek sayfa, kasten basit. Değişiklik için önce grupta konuşulur.
 
 - **Taşıma:** UDP, aynı yerel ağ (Wi-Fi veya telefon hotspot'u).
 - **Port:** PC `9000`'i dinler.
-- **Eşleşme:** telefonda PC'nin IP'si elle girilir (QR yok).
+- **Eşleşme:** IP yazılmaz. İki tarafta da Kalibrasyon'a basılır (sıra fark etmez):
+  1. Telefon `hello`'yu bulunduğu yerel ağlara UDP broadcast ile yollar (her arayüzün broadcast adresi + `255.255.255.255`, port 9000).
+  2. PC, Kalibrasyon'a basıldıktan sonraki 60 saniye içinde gelen ilk `hello`'ya `ack` döner. Basılmadıysa cevap vermez.
+     Oyun açık kaldıkça daha önce eşleşmiş telefonun `hello`'suna her zaman cevap verir (ack kaybı, kopup dönme).
+  3. Telefon PC'nin adresini `ack`'in geldiği yerden öğrenir; sonraki her şeyi sadece oraya yollar.
 - **Kodlama:** UTF-8 JSON, her pakette bir mesaj. Her mesajda `type` alanı var.
 
 ## Telefon → PC
 
-**Merhaba** (Bağlan'a basınca, bağlanana kadar saniyede 1):
+**Merhaba** (Kalibrasyon'a basınca, `ack` gelene kadar saniyede 2, broadcast):
 ```json
 {"type":"hello","device":"Pixel 7"}
 ```
@@ -34,11 +38,11 @@ Tek sayfa, kasten basit. Değişiklik için önce grupta konuşulur.
 
 ## PC → Telefon
 
-**Onay** (`hello` gelince, gönderen adres:porta):
+**Onay** (kabul edilen `hello` gelince, gönderen adres:porta, kaynak port 9000):
 ```json
 {"type":"ack"}
 ```
-Telefon `ack` alınca "Bağlandı" gösterir ve akışı başlatır. 3 saniye hiç paket gelmezse PC "telefon koptu" sayar.
+Telefon `ack` alınca "Bağlandı" gösterir, akışı başlatır ve ilk örneklerin ardından bir kez `recenter` yollar. 3 saniye hiç paket gelmezse PC "telefon koptu" sayar.
 
 ## Tutuş
 

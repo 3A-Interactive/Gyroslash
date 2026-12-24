@@ -314,11 +314,11 @@ namespace Gyroslash.Round
                 val => GamePreferences.SetMouseSensitivity(val));
 
             var row2 = CreateRow(page, 2, "Kılıç Hizalama",
-                "Kılıcın başlangıç açısını merkeze sıfırlar. Oyun sırasında R tuşuyla da anında yapılabilir.");
+                "Kılıcın açısını merkeze sıfırlar (oyunda R). Telefon bağlı değilse aynı Wi-Fi'daki telefonu arar.");
             _recenterButton = BuildRowButton(row2, "Kılıcı Ortala", 230f, OnRecenterClicked);
 
             var row3 = CreateRow(page, 3, "Telefon Bağlantısı",
-                "Aynı Wi-Fi ağındaki telefon uygulaması UDP 9000 portundan jiroskop verisi gönderdiğinde otomatik bağlanır.");
+                "Aynı Wi-Fi'da hem burada Kılıcı Ortala'ya hem telefonda Kalibrasyon'a bas, IP yazmadan bağlanır.");
             BuildStatusReadout(row3, out _controlsConnDot, out _controlsConnValue);
         }
 
@@ -688,6 +688,7 @@ namespace Gyroslash.Round
         {
             CombatInputGate.RecenterSword();
             _recenterFeedbackUntil = Time.unscaledTime + 1.5f;
+            RefreshConnection();
             UpdateTimedButtonStates(Time.unscaledTime);
         }
 
@@ -719,7 +720,8 @@ namespace Gyroslash.Round
             }
 
             if (_recenterButton != null)
-                _recenterButton.SetText(_recenterFeedbackUntil > now ? "Hizalandı ✓" : "Kılıcı Ortala");
+                _recenterButton.SetText(_receiver != null && _receiver.IsPairing ? "Aranıyor…"
+                    : _recenterFeedbackUntil > now ? "Hizalandı ✓" : "Kılıcı Ortala");
 
             if (_defaultsButton != null)
             {
@@ -816,6 +818,11 @@ namespace Gyroslash.Round
                 text = $"Telefon bağlı ({_receiver.DeviceName})";
                 dotColor = new Color32(82, 186, 102, 255);
             }
+            else if (_receiver != null && _receiver.IsPairing)
+            {
+                text = "Telefon aranıyor…";
+                dotColor = new Color32(217, 162, 52, 255);
+            }
             else if (hasFakePhone)
             {
                 text = "Fare modu hazır (F2)";
@@ -823,7 +830,7 @@ namespace Gyroslash.Round
             }
             else
             {
-                text = "Bekleniyor (UDP 9000 · F2)";
+                text = "Bağlı değil (F2: fare)";
                 dotColor = new Color32(186, 72, 56, 255);
             }
 
