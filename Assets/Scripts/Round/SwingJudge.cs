@@ -19,8 +19,15 @@ namespace Gyroslash.Round
         /// <summary>Bu uç hızı (rad/s) ve üstü "Güçlü Kesik" adayıdır.</summary>
         public const float PowerSpeed = 8.8f;
 
+        // Kısa bir bilek hareketi yetsin; titreme ve çevirme yine zayıf sayılsın.
+        private const float MinPeakSpeed = 3.6f;
+        private const float MinArcDegrees = 11f;
+        /// <summary>El bu kadar yol aldıysa bıçak dönmese de gerçek bir kesiktir, metre.</summary>
+        private const float ArmCutMeters = 0.12f;
+
         private sealed class SwingSample
         {
+            public Vector3 startHand;
             public Vector3 startDir;
             public Vector3 lastDir;
             public float pathArcDeg;
@@ -71,7 +78,7 @@ namespace Gyroslash.Round
             }
 
             var view = ViewTransform();
-            var tip = Vector3.Cross(_sword.AngularVelocity, _sword.BladeDirection);
+            var tip = _detector != null ? _detector.CurrentTipVelocity : Vector3.Cross(_sword.AngularVelocity, _sword.BladeDirection);
             var planar = view != null
                 ? new Vector2(Vector3.Dot(tip, view.right), Vector3.Dot(tip, view.up))
                 : new Vector2(tip.x, tip.y);
@@ -141,11 +148,12 @@ namespace Gyroslash.Round
 
             if (Mathf.Abs(_swirlAccumDeg) > 130f)
                 return SwingVerdict.WeakOrCircular;
-            if (sample.peakSpeed < 4.8f)
+            if (sample.peakSpeed < MinPeakSpeed)
                 return SwingVerdict.WeakOrCircular;
-            if (elapsed >= 0.045f && netArc < 14f)
+            var armCut = _sword != null && Vector3.Distance(_sword.PositionOffset, sample.startHand) >= ArmCutMeters;
+            if (!armCut && elapsed >= 0.045f && netArc < MinArcDegrees)
                 return SwingVerdict.WeakOrCircular;
-            if (straightness < 0.58f || linearity < 0.48f)
+            if ((!armCut && straightness < 0.58f) || linearity < 0.48f)
                 return SwingVerdict.WeakOrCircular;
 
             _lastValidHitAt = now;
@@ -166,6 +174,7 @@ namespace Gyroslash.Round
 
             _samples[e.AttackId] = new SwingSample
             {
+                startHand = _sword != null ? _sword.PositionOffset : Vector3.zero,
                 startDir = dir,
                 lastDir = dir,
                 pathArcDeg = 0f,

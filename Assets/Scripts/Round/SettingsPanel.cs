@@ -502,8 +502,8 @@ namespace Gyroslash.Round
         private static string SwordModeDescription()
         {
             return GamePreferences.SwordMode == SwordMode.Swing
-                ? "Savurma: Saldırın algılanınca kılıç o yönde hazır bir savurma yapar, sonra telefonu takibe döner (kısayol: F4)."
-                : "Birebir: Kılıç telefonun hareketini her an aynen takip eder, vuruş kılıç değince sayılır (kısayol: F4).";
+                ? "Savurma: Saldırın algılanınca kılıç o yönde hazır bir savurma yapar, sonra telefonu takibe döner (kısayol: M ya da F4)."
+                : "Birebir: Kılıç telefonun hareketini her an aynen takip eder, vuruş kılıç değince sayılır (kısayol: M ya da F4).";
         }
 
         private static string DifficultyDescription()

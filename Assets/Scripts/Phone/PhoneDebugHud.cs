@@ -98,7 +98,7 @@ namespace Gyroslash.Phone
 
             var fakeOn = fakePhone != null && fakePhone.enabled;
             text += $"FakePhone (fare): {(fakeOn ? "AÇIK" : "kapalı")}\n";
-            text += "R: ortala   Sol tık: savur   F1: gizle   F2: FakePhone aç/kapa   F4: kılıç modu";
+            text += "R: ortala   Sol tık: savur   F1: gizle   F2: FakePhone aç/kapa   M/F4: kılıç modu";
 
             var lines = text.Split('\n').Length;
             GUI.Box(new Rect(10, 10, 540, 18 * lines + 20), text, _style);

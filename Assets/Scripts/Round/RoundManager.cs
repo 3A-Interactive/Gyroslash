@@ -50,6 +50,7 @@ namespace Gyroslash.Round
             if (FindAnyObjectByType<ArenaEnvironment>() == null) gameObject.AddComponent<ArenaEnvironment>();
             _swingJudge = SwingJudge.Ensure(gameObject);
             SwordSwingAnimator.Ensure(gameObject);
+            SwordModeNotice.Ensure(gameObject);
             SwordSlashFx.Ensure(gameObject);
             CombatImpactFx.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);

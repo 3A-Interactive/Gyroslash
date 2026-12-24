@@ -53,6 +53,9 @@ namespace Gyroslash.Combat
         /// <summary>Bu karedeki ham uç hızı (rad/s). Debug için.</summary>
         public float CurrentTipSpeed { get; private set; }
 
+        /// <summary>Bu karedeki uç hızı, dünya koordinatlarında (rad/s sayılır).</summary>
+        public Vector3 CurrentTipVelocity { get; private set; }
+
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
 
         /// <summary>Detector'ın saati, ms. SwordContact aynı saati kullanır.</summary>
@@ -99,6 +102,7 @@ namespace Gyroslash.Combat
             if (!sword.HasLiveData)
             {
                 CurrentTipSpeed = 0f;
+                CurrentTipVelocity = Vector3.zero;
                 _tracker.Cancel(NowMs);
                 return;
             }
@@ -116,6 +120,11 @@ namespace Gyroslash.Combat
 
             // ω × d : bıçak ucunun hızı (bıçak 1 birim sayılır).
             var tip = Vector3.Cross(sword.AngularVelocity, sword.BladeDirection);
+            // Kol bilek dönmeden savruluyorsa elin hızı daha büyüktür. Toplanmaz: ivmeden gelen hız gürültülü,
+            // bilek savurmasını yavaşlatmasın.
+            var slide = sword.HandSlideVelocity * _cfg.handSpeedWeight;
+            if (slide.sqrMagnitude > tip.sqrMagnitude) tip = slide;
+            CurrentTipVelocity = tip;
             CurrentTipSpeed = tip.magnitude;
             var view = View;
             _tracker.Step(NowMs, tip, sword.BladeDirection, view != null ? view.rotation : Quaternion.identity);

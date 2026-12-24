@@ -53,6 +53,9 @@ namespace Gyroslash.Phone
         /// <summary>Kılıcın açısal hızı, dünya koordinatlarında, rad/s. AttackDetector kullanacak.</summary>
         public Vector3 AngularVelocity { get; private set; }
 
+        /// <summary>Elin dönüşten bağımsız hızı (kolu yana itmek gibi), dünya koordinatlarında, m/s.</summary>
+        public Vector3 HandSlideVelocity { get; private set; }
+
         /// <summary>Kılıcın merkezine göre kayması, dünya koordinatlarında, metre.</summary>
         public Vector3 PositionOffset { get; private set; }
 
@@ -150,16 +153,22 @@ namespace Gyroslash.Phone
                     _position.Step(dt,
                         PhoneOrientation.AccelerationToUnityLocal(s.Ax, s.Ay, s.Az),
                         _yawFix * PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw),
-                        new Vector3(s.Gx, s.Gy, s.Gz).magnitude,
+                        PhoneOrientation.GyroToUnityLocal(s.Gx, s.Gy, s.Gz),
                         positionSettings);
                 }
             }
 
-            PositionOffset = reference != null ? reference.rotation * _position.Offset : _position.Offset;
+            var view = reference != null ? reference.rotation : Quaternion.identity;
+            var arm = trackPosition
+                ? HandPositionEstimator.ArmOffset(Quaternion.Inverse(view) * BladeDirection, positionSettings.forearmLength)
+                : Vector3.zero;
+            PositionOffset = view * (arm + _position.Offset);
+            HandSlideVelocity = view * _position.Velocity;
             transform.position = RestPosition() + PositionOffset;
         }
 
-        private Vector3 RestPosition()
+        /// <summary>Elin kaymasız duruş yeri, dünya koordinatlarında.</summary>
+        public Vector3 RestPosition()
         {
             var local = _restLocalPosition;
             if (leftHanded) local.x = -local.x;

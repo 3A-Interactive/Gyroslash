@@ -15,10 +15,13 @@ namespace Gyroslash.Combat
     {
         [Header("Eşikler (rad/s)")]
         [Tooltip("Uç hızı bunu geçince saldırı BAŞLAR (Started).")]
-        public float startSpeed = 4f;
+        public float startSpeed = 3.2f;
 
         [Tooltip("Uç hızı bunun altına düşünce saldırı BİTER. startSpeed'den küçük olmalı (histerezis: eşikte titreyip aç-kapa yapmasın).")]
-        public float endSpeed = 2.5f;
+        public float endSpeed = 2.2f;
+
+        [Tooltip("Kolu bileği çevirmeden savurmak da saldırı sayılsın: elin hızı (m/s) × bu = uç hızı. 0 = sadece dönüş sayılır.")]
+        public float handSpeedWeight = 2.5f;
 
         [Tooltip("Bu hız ve üstü speed = 1 sayılır. Normalizasyon için.")]
         public float fullSpeed = 12f;

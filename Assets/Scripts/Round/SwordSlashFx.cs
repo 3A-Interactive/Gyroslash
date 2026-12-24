@@ -115,7 +115,7 @@ namespace Gyroslash.Round
             var swingMode = _swing != null && _swing.IsModeActive;
             var cutting = swingMode
                 ? _swing.IsCutting
-                : _detector.IsAttacking && _detector.CurrentTipSpeed >= 5.0f;
+                : _detector.IsAttacking && _detector.CurrentTipSpeed >= 3.6f;
 
             if (_detector.IsAttacking) _peakSpeed = Mathf.Max(_peakSpeed, _detector.CurrentTipSpeed);
             else if (!cutting) _peakSpeed = 0f;
