@@ -9,23 +9,19 @@ namespace Gyroslash.Round
         public sealed class MeshBuilder
         {
             private readonly List<Vector3> _verts = new List<Vector3>();
-            private readonly List<Vector3> _norms = new List<Vector3>();
             private readonly List<Vector2> _uvs = new List<Vector2>();
             private readonly List<int> _tris = new List<int>();
-            private bool _hasExplicitNormals;
+
+            /// <summary>Eklenen her köşeye uygulanır; prop'ları kendi yerelinde kurup arenaya yerleştirmek için.</summary>
+            public Matrix4x4 Xform = Matrix4x4.identity;
 
             public void AddQuad(Vector3 v0, Vector3 v1, Vector3 v2, Vector3 v3, Vector2 uv0, Vector2 uv1, Vector2 uv2, Vector2 uv3)
             {
                 var i = _verts.Count;
-                _verts.Add(v0);
-                _verts.Add(v1);
-                _verts.Add(v2);
-                _verts.Add(v3);
-                var n = Vector3.Cross(v1 - v0, v2 - v0).normalized;
-                _norms.Add(n);
-                _norms.Add(n);
-                _norms.Add(n);
-                _norms.Add(n);
+                _verts.Add(Xform.MultiplyPoint3x4(v0));
+                _verts.Add(Xform.MultiplyPoint3x4(v1));
+                _verts.Add(Xform.MultiplyPoint3x4(v2));
+                _verts.Add(Xform.MultiplyPoint3x4(v3));
                 _uvs.Add(uv0);
                 _uvs.Add(uv1);
                 _uvs.Add(uv2);
@@ -91,29 +87,62 @@ namespace Gyroslash.Round
                 }
             }
 
-            public void AddBakedMesh(Mesh source, Vector3 pos, Quaternion rot, float scale)
+            /// <summary>UV'si metreyle ölçeklenen kutu: doku her yüzde aynı büyüklükte görünür, esnemez.</summary>
+            public void AddBlock(Vector3 center, Vector3 size, Quaternion rot, float metersPerTile = StoneTile)
             {
-                if (source == null) return;
-                _hasExplicitNormals = true;
-                var baseIdx = _verts.Count;
-                var sv = source.vertices;
-                var sn = source.normals;
-                var su = source.uv;
-                var hasNormals = sn != null && sn.Length == sv.Length;
-                var hasUvs = su != null && su.Length == sv.Length;
-
-                for (var i = 0; i < sv.Length; i++)
+                var h = size * 0.5f;
+                // Aynı ölçüdeki komşu bloklar birbirinin kopyası gibi durmasın diye konuma göre kaydır.
+                var shift = new Vector2(Mathf.Repeat(center.x * 0.37f + center.z * 0.61f, 1f), 0f);
+                for (var axis = 0; axis < 3; axis++)
+                for (var sign = -1; sign <= 1; sign += 2)
                 {
-                    _verts.Add(pos + rot * (sv[i] * scale));
-                    _norms.Add(hasNormals ? (rot * sn[i]).normalized : Vector3.up);
-                    _uvs.Add(hasUvs ? su[i] : Vector2.zero);
+                    var n = Vector3.zero;
+                    n[axis] = sign;
+                    var up = axis == 1 ? Vector3.forward : Vector3.up;
+                    var right = Vector3.Cross(up, n);
+                    var hr = Mathf.Abs(Vector3.Dot(right, h));
+                    var hu = Mathf.Abs(Vector3.Dot(up, h));
+                    var c = Vector3.Scale(n, h);
+                    var uv = new Vector2(hr, hu) * (2f / metersPerTile);
+                    AddQuad(
+                        center + rot * (c + right * hr - up * hu),
+                        center + rot * (c + right * hr + up * hu),
+                        center + rot * (c - right * hr + up * hu),
+                        center + rot * (c - right * hr - up * hu),
+                        shift, shift + new Vector2(0f, uv.y), shift + uv, shift + new Vector2(uv.x, 0f));
                 }
+            }
 
-                for (var sub = 0; sub < source.subMeshCount; sub++)
+            /// <summary>
+            /// Torna: (yarıçap, yükseklik) profilini Y ekseni etrafında çevirir. Profil aşağıdan yukarı verilirse dış yüz,
+            /// yukarıdan aşağı verilirse iç yüz görünür. Yüzler düz gölgeli kalır (düşman modeliyle aynı low-poly dil).
+            /// </summary>
+            public void AddLathe(Vector3 origin, Quaternion rot, Vector2[] profile, int sides, float metersPerTile, Rect? cell = null)
+            {
+                var v = 0f;
+                for (var p = 0; p + 1 < profile.Length; p++)
                 {
-                    var tris = source.GetTriangles(sub);
-                    for (var t = 0; t < tris.Length; t++)
-                        _tris.Add(baseIdx + tris[t]);
+                    var a = profile[p];
+                    var b = profile[p + 1];
+                    var v1 = v + Vector2.Distance(a, b) / metersPerTile;
+                    var turns = Mathf.Max(1f, Mathf.Round(Mathf.PI * 2f * Mathf.Max(a.x, b.x) / metersPerTile));
+                    for (var i = 0; i < sides; i++)
+                    {
+                        var a0 = i * 360f / sides;
+                        var a1 = (i + 1) * 360f / sides;
+                        var u0 = i * turns / sides;
+                        var u1 = (i + 1) * turns / sides;
+                        var uv = cell.HasValue
+                            ? new[] { cell.Value.min, cell.Value.min, cell.Value.max, cell.Value.max }
+                            : new[] { new Vector2(u1, v), new Vector2(u1, v1), new Vector2(u0, v1), new Vector2(u0, v) };
+                        AddQuad(
+                            origin + rot * RingPoint(a1, a.x, a.y),
+                            origin + rot * RingPoint(a1, b.x, b.y),
+                            origin + rot * RingPoint(a0, b.x, b.y),
+                            origin + rot * RingPoint(a0, a.x, a.y),
+                            uv[0], uv[1], uv[2], uv[3]);
+                    }
+                    v = v1;
                 }
             }
 
@@ -127,18 +156,19 @@ namespace Gyroslash.Round
                 mesh.SetVertices(_verts);
                 mesh.SetUVs(0, _uvs);
                 mesh.SetTriangles(_tris, 0);
-                if (_hasExplicitNormals)
-                    mesh.SetNormals(_norms);
-                else
-                    mesh.RecalculateNormals();
+                mesh.RecalculateNormals();
+                mesh.RecalculateTangents(); // normal map bunsuz yanlış aydınlanır
                 mesh.RecalculateBounds();
                 return mesh;
             }
         }
 
+        /// <summary>Taş dokusunun bir tekrarı kaç metre.</summary>
+        public const float StoneTile = 2.4f;
+
         private static readonly Rect UnitUv = new Rect(0f, 0f, 1f, 1f);
 
-        private static Vector3 RingPoint(float angleDeg, float radius, float y)
+        public static Vector3 RingPoint(float angleDeg, float radius, float y)
         {
             var r = angleDeg * Mathf.Deg2Rad;
             return new Vector3(Mathf.Sin(r) * radius, y, Mathf.Cos(r) * radius);
@@ -150,7 +180,7 @@ namespace Gyroslash.Round
             var segments = 48;
             var radius = 7.8f;
             var center = Vector3.zero;
-            var uvScale = 0.22f;
+            var uvScale = 1f / 4.5f;
             var uvCenter = new Vector2(0.5f, 0.5f);
 
             for (var i = 0; i < segments; i++)
@@ -163,6 +193,11 @@ namespace Gyroslash.Round
                 var uv1 = new Vector2(p1.x * uvScale + 0.5f, p1.z * uvScale + 0.5f);
                 mb.AddQuad(center, p0, p1, center, uvCenter, uv0, uv1, uvCenter);
             }
+            // Kapı tünelinin zemini.
+            var t0 = new Vector3(-2f, 0f, 7f);
+            var t1 = new Vector3(2f, 0f, 12f);
+            mb.AddQuad(t0, new Vector3(t0.x, 0f, t1.z), t1, new Vector3(t1.x, 0f, t0.z),
+                new Vector2(t0.x, t0.z) * uvScale, new Vector2(t0.x, t1.z) * uvScale, new Vector2(t1.x, t1.z) * uvScale, new Vector2(t1.x, t0.z) * uvScale);
             return mb.ToMesh("ArenaSandMesh");
         }
 
@@ -189,14 +224,46 @@ namespace Gyroslash.Round
                 {
                     var a0 = lon * (360f / lonSteps);
                     var a1 = (lon + 1) * (360f / lonSteps);
+                    var u0 = lon / (float)lonSteps;
+                    var u1 = (lon + 1) / (float)lonSteps;
                     var v0 = RingPoint(a0, r0, y0);
                     var v1 = RingPoint(a0, r1, y1);
                     var v2 = RingPoint(a1, r1, y1);
                     var v3 = RingPoint(a1, r0, y0);
-                    mb.AddQuad(v0, v1, v2, v3, new Vector2(0f, t0), new Vector2(0f, t1), new Vector2(1f, t1), new Vector2(1f, t0));
+                    mb.AddQuad(v0, v1, v2, v3, new Vector2(u0, t0), new Vector2(u0, t1), new Vector2(u1, t1), new Vector2(u1, t0));
                 }
             }
             return mb.ToMesh("SkyDomeMesh");
+        }
+
+        /// <summary>Halka üstünde dikey yüz. inward: arenanın ortasına bakar.</summary>
+        private static void AddRingWall(MeshBuilder mb, int i, int segments, float radius, float y0, float y1, bool inward = true)
+        {
+            var a0 = i * (360f / segments);
+            var a1 = (i + 1) * (360f / segments);
+            var turns = Mathf.Round(Mathf.PI * 2f * radius / StoneTile);
+            var u0 = i * turns / segments;
+            var u1 = (i + 1) * turns / segments;
+            if (!inward)
+            {
+                (a0, a1) = (a1, a0);
+                (u0, u1) = (u1, u0);
+            }
+            mb.AddQuad(RingPoint(a0, radius, y0), RingPoint(a0, radius, y1), RingPoint(a1, radius, y1), RingPoint(a1, radius, y0),
+                new Vector2(u0, y0 / StoneTile), new Vector2(u0, y1 / StoneTile), new Vector2(u1, y1 / StoneTile), new Vector2(u1, y0 / StoneTile));
+        }
+
+        /// <summary>Halka üstünde yatay yüz, yukarı bakar.</summary>
+        private static void AddRingFloor(MeshBuilder mb, int i, int segments, float r0, float r1, float y)
+        {
+            var a0 = i * (360f / segments);
+            var a1 = (i + 1) * (360f / segments);
+            var turns = Mathf.Round(Mathf.PI * 2f * r0 / StoneTile);
+            var u0 = i * turns / segments;
+            var u1 = (i + 1) * turns / segments;
+            var v = (r1 - r0) / StoneTile;
+            mb.AddQuad(RingPoint(a0, r0, y), RingPoint(a0, r1, y), RingPoint(a1, r1, y), RingPoint(a1, r0, y),
+                new Vector2(u0, 0f), new Vector2(u0, v), new Vector2(u1, v), new Vector2(u1, 0f));
         }
 
         public static Mesh BuildAmphitheaterBowl()
@@ -208,28 +275,18 @@ namespace Gyroslash.Round
             var tiers = 7;
             var tierDepth = 1.12f;
             var tierRise = 0.72f;
+            const float lip = 0.10f; // oturma sırasının öne taşan burnu: altına gölge düşürür, sıraları ayırır
 
             for (var i = 0; i < segments; i++)
             {
-                var a0 = i * (360f / segments);
-                var a1 = (i + 1) * (360f / segments);
-                var mid = (a0 + a1) * 0.5f;
+                var mid = (i + 0.5f) * (360f / segments);
                 var isGate = Mathf.Abs(Mathf.DeltaAngle(mid, 0f)) < 15.5f;
 
                 if (!isGate)
                 {
-                    var b0 = RingPoint(a0, podiumRadius, 0f);
-                    var b1 = RingPoint(a1, podiumRadius, 0f);
-                    var t0 = RingPoint(a0, podiumRadius, podiumHeight);
-                    var t1 = RingPoint(a1, podiumRadius, podiumHeight);
-                    mb.AddQuad(b0, t0, t1, b1, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1.2f, 1f), new Vector2(1.2f, 0f));
-
-                    var plinth0 = RingPoint(a0, podiumRadius - 0.16f, 0f);
-                    var plinth1 = RingPoint(a1, podiumRadius - 0.16f, 0f);
-                    var plinthTop0 = RingPoint(a0, podiumRadius - 0.16f, 0.28f);
-                    var plinthTop1 = RingPoint(a1, podiumRadius - 0.16f, 0.28f);
-                    mb.AddQuad(plinth0, plinthTop0, plinthTop1, plinth1, Vector2.zero, Vector2.up * 0.2f, new Vector2(1.2f, 0.2f), new Vector2(1.2f, 0f));
-                    mb.AddQuad(plinthTop0, RingPoint(a0, podiumRadius, 0.28f), RingPoint(a1, podiumRadius, 0.28f), plinthTop1, Vector2.zero, Vector2.up * 0.2f, new Vector2(1.2f, 0.2f), new Vector2(1.2f, 0f));
+                    AddRingWall(mb, i, segments, podiumRadius, 0f, podiumHeight);
+                    AddRingWall(mb, i, segments, podiumRadius - 0.16f, 0f, 0.28f);
+                    AddRingFloor(mb, i, segments, podiumRadius - 0.16f, podiumRadius, 0.28f);
                 }
 
                 var rStart = podiumRadius;
@@ -237,41 +294,19 @@ namespace Gyroslash.Round
                 for (var tier = 0; tier < tiers; tier++)
                 {
                     var yTop = yBase + tierRise;
-                    var rEnd = rStart + tierDepth;
-
                     if (!(isGate && tier < 3))
                     {
-                        var riserB0 = RingPoint(a0, rStart, yBase);
-                        var riserB1 = RingPoint(a1, rStart, yBase);
-                        var riserT0 = RingPoint(a0, rStart, yTop);
-                        var riserT1 = RingPoint(a1, rStart, yTop);
-                        mb.AddQuad(riserB0, riserT0, riserT1, riserB1, Vector2.zero, Vector2.up * 0.5f, new Vector2(1.2f, 0.5f), new Vector2(1.2f, 0f));
-
-                        var seat0 = RingPoint(a0, rStart, yTop);
-                        var seat1 = RingPoint(a0, rEnd, yTop);
-                        var seat2 = RingPoint(a1, rEnd, yTop);
-                        var seat3 = RingPoint(a1, rStart, yTop);
-                        mb.AddQuad(seat0, seat1, seat2, seat3, Vector2.zero, Vector2.up * 0.7f, new Vector2(1.2f, 0.7f), new Vector2(1.2f, 0f));
+                        AddRingWall(mb, i, segments, rStart, yBase, yTop - lip);
+                        AddRingWall(mb, i, segments, rStart - lip, yTop - lip, yTop);
+                        AddRingFloor(mb, i, segments, rStart - lip, rStart + tierDepth, yTop);
                     }
-
-                    rStart = rEnd;
+                    rStart += tierDepth;
                     yBase = yTop;
                 }
 
                 var walkwayOuter = 18.2f;
-                mb.AddQuad(
-                    RingPoint(a0, rStart, yBase),
-                    RingPoint(a0, walkwayOuter, yBase),
-                    RingPoint(a1, walkwayOuter, yBase),
-                    RingPoint(a1, rStart, yBase),
-                    Vector2.zero, Vector2.up, new Vector2(1.4f, 1f), new Vector2(1.4f, 0f));
-
-                mb.AddQuad(
-                    RingPoint(a1, walkwayOuter, 0f),
-                    RingPoint(a1, walkwayOuter, yBase + 4.9f),
-                    RingPoint(a0, walkwayOuter, yBase + 4.9f),
-                    RingPoint(a0, walkwayOuter, 0f),
-                    Vector2.zero, Vector2.up * 4f, new Vector2(1.8f, 4f), new Vector2(1.8f, 0f));
+                AddRingFloor(mb, i, segments, rStart, walkwayOuter, yBase);
+                AddRingWall(mb, i, segments, walkwayOuter, 0f, yBase + 4.9f, inward: false);
             }
 
             return mb.ToMesh("AmphitheaterBowlMesh");
@@ -294,7 +329,15 @@ namespace Gyroslash.Round
                 if (!isGate)
                 {
                     var railPos = RingPoint(mid, podiumRadius - 0.05f, 2.15f);
-                    mb.AddBox(railPos, new Vector3(1.12f, 0.24f, 0.52f), rot, new Rect(0f, 0f, 1f, 0.3f));
+                    mb.AddBlock(railPos, new Vector3(1.01f, 0.24f, 0.52f), rot);
+
+                    // Podyum duvarını bölen yarım payeler.
+                    if (i % 2 == 0)
+                    {
+                        mb.AddBlock(RingPoint(a0, podiumRadius - 0.04f, 1.02f), new Vector3(0.34f, 2.04f, 0.26f), Quaternion.Euler(0f, a0, 0f));
+                        mb.AddBlock(RingPoint(a0, podiumRadius - 0.08f, 1.90f), new Vector3(0.46f, 0.16f, 0.34f), Quaternion.Euler(0f, a0, 0f));
+                        mb.AddBlock(RingPoint(a0, podiumRadius - 0.12f, 0.16f), new Vector3(0.48f, 0.32f, 0.40f), Quaternion.Euler(0f, a0, 0f));
+                    }
                 }
 
                 if (i % 6 == 0 && !isGate)
@@ -303,12 +346,23 @@ namespace Gyroslash.Round
                     {
                         var r = 7.72f + s * 0.56f;
                         var y = 2.10f + s * 0.36f;
-                        mb.AddBox(RingPoint(mid, r, y), new Vector3(0.92f, 0.22f, 0.58f), rot, new Rect(0f, 0f, 0.8f, 0.3f));
+                        mb.AddBlock(RingPoint(mid, r, y), new Vector3(0.92f, 0.22f, 0.58f), rot);
                     }
                 }
             }
 
             return mb.ToMesh("AmphitheaterTrimMesh");
+        }
+
+        /// <summary>Kaideli, hafif şişkin gövdeli, başlıklı sütun.</summary>
+        private static void AddColumn(MeshBuilder mb, Vector3 basePos, float r, float h)
+        {
+            mb.AddLathe(basePos, Quaternion.identity, new[]
+            {
+                new Vector2(r * 1.28f, 0f), new Vector2(r * 1.32f, h * 0.03f), new Vector2(r * 1.10f, h * 0.06f),
+                new Vector2(r, h * 0.08f), new Vector2(r * 1.02f, h * 0.40f), new Vector2(r * 0.86f, h * 0.88f),
+                new Vector2(r * 1.02f, h * 0.90f), new Vector2(r * 0.90f, h * 0.92f), new Vector2(r * 1.34f, h)
+            }, 12, StoneTile * 0.8f);
         }
 
         public static Mesh BuildArchedColonnade()
@@ -328,9 +382,9 @@ namespace Gyroslash.Round
                 var pPos = RingPoint(a0, radius, baseY);
                 var pRot = Quaternion.Euler(0f, a0, 0f);
 
-                mb.AddBox(pPos + Vector3.up * 0.16f, new Vector3(0.86f, 0.32f, 0.86f), pRot, UnitUv);
-                mb.AddCylinder(pPos + Vector3.up * 0.32f, 0.34f, 0.29f, pillarH, 10, UnitUv);
-                mb.AddBox(pPos + Vector3.up * (0.32f + pillarH + 0.14f), new Vector3(0.84f, 0.28f, 0.84f), pRot, UnitUv);
+                mb.AddBlock(pPos + Vector3.up * 0.16f, new Vector3(0.86f, 0.32f, 0.86f), pRot);
+                AddColumn(mb, pPos + Vector3.up * 0.32f, 0.32f, pillarH);
+                mb.AddBlock(pPos + Vector3.up * (0.32f + pillarH + 0.14f), new Vector3(0.84f, 0.28f, 0.84f), pRot);
 
                 var archCenter = RingPoint(mid, radius, baseY + 0.32f + pillarH + 0.22f);
                 var archRot = Quaternion.Euler(0f, mid, 0f);
@@ -340,15 +394,15 @@ namespace Gyroslash.Round
                     var angMid = ((k + 0.5f) / archSteps) * Mathf.PI;
                     var localCenter = new Vector3(Mathf.Cos(angMid) * archRadius, Mathf.Sin(angMid) * archRadius, 0f);
                     var segRot = archRot * Quaternion.Euler(0f, 0f, angMid * Mathf.Rad2Deg - 90f);
-                    mb.AddBox(archCenter + archRot * localCenter, new Vector3(0.68f, 0.55f, 0.72f), segRot, new Rect(0f, 0f, 0.6f, 0.6f));
+                    mb.AddBlock(archCenter + archRot * localCenter, new Vector3(0.68f, 0.55f, 0.72f), segRot);
                 }
 
                 var entPos = RingPoint(mid, radius, baseY + 4.82f);
-                mb.AddBox(entPos, new Vector3(4.35f, 0.62f, 1.05f), archRot, new Rect(0f, 0f, 2f, 0.5f));
-                mb.AddBox(entPos + Vector3.up * 0.48f, new Vector3(4.45f, 0.24f, 1.25f), archRot, new Rect(0f, 0f, 2f, 0.3f));
+                mb.AddBlock(entPos, new Vector3(4.35f, 0.62f, 1.05f), archRot);
+                mb.AddBlock(entPos + Vector3.up * 0.48f, new Vector3(4.45f, 0.24f, 1.25f), archRot);
 
                 for (var m = -1; m <= 1; m += 2)
-                    mb.AddBox(entPos + archRot * new Vector3(m * 1.05f, 0.92f, 0f), new Vector3(1.1f, 0.68f, 0.72f), archRot, UnitUv);
+                    mb.AddBlock(entPos + archRot * new Vector3(m * 1.05f, 0.92f, 0f), new Vector3(1.1f, 0.68f, 0.72f), archRot);
             }
 
             return mb.ToMesh("ColonnadeMesh");
@@ -362,10 +416,10 @@ namespace Gyroslash.Round
             var velvet = new MeshBuilder();
 
             var z = 7.65f;
-            stone.AddBox(new Vector3(-2.35f, 2.2f, z), new Vector3(1.65f, 4.4f, 1.6f), Quaternion.identity, UnitUv);
-            stone.AddBox(new Vector3(2.35f, 2.2f, z), new Vector3(1.65f, 4.4f, 1.6f), Quaternion.identity, UnitUv);
-            stone.AddBox(new Vector3(-2.35f, 4.55f, z), new Vector3(1.9f, 0.34f, 1.85f), Quaternion.identity, UnitUv);
-            stone.AddBox(new Vector3(2.35f, 4.55f, z), new Vector3(1.9f, 0.34f, 1.85f), Quaternion.identity, UnitUv);
+            stone.AddBlock(new Vector3(-2.35f, 2.2f, z), new Vector3(1.65f, 4.4f, 1.6f), Quaternion.identity);
+            stone.AddBlock(new Vector3(2.35f, 2.2f, z), new Vector3(1.65f, 4.4f, 1.6f), Quaternion.identity);
+            stone.AddBlock(new Vector3(-2.35f, 4.55f, z), new Vector3(1.9f, 0.34f, 1.85f), Quaternion.identity);
+            stone.AddBlock(new Vector3(2.35f, 4.55f, z), new Vector3(1.9f, 0.34f, 1.85f), Quaternion.identity);
 
             var gateArchCenter = new Vector3(0f, 2.6f, z);
             for (var k = 0; k < 10; k++)
@@ -373,13 +427,13 @@ namespace Gyroslash.Round
                 var ang = ((k + 0.5f) / 10f) * Mathf.PI;
                 var p = gateArchCenter + new Vector3(Mathf.Cos(ang) * 1.65f, Mathf.Sin(ang) * 1.45f, 0f);
                 var r = Quaternion.Euler(0f, 0f, ang * Mathf.Rad2Deg - 90f);
-                stone.AddBox(p, new Vector3(0.62f, 0.72f, 1.45f), r, new Rect(0f, 0f, 0.6f, 0.6f));
+                stone.AddBlock(p, new Vector3(0.62f, 0.72f, 1.45f), r);
             }
-            stone.AddBox(new Vector3(0f, 4.25f, z), new Vector3(4.1f, 0.75f, 1.55f), Quaternion.identity, new Rect(0f, 0f, 2f, 0.5f));
+            stone.AddBlock(new Vector3(0f, 4.25f, z), new Vector3(4.1f, 0.75f, 1.55f), Quaternion.identity);
 
-            stone.AddBox(new Vector3(-1.9f, 2.1f, z + 2.3f), new Vector3(0.7f, 4.2f, 3.8f), Quaternion.identity, UnitUv);
-            stone.AddBox(new Vector3(1.9f, 2.1f, z + 2.3f), new Vector3(0.7f, 4.2f, 3.8f), Quaternion.identity, UnitUv);
-            stone.AddBox(new Vector3(0f, 4.2f, z + 2.3f), new Vector3(4.5f, 0.5f, 3.8f), Quaternion.identity, UnitUv);
+            stone.AddBlock(new Vector3(-1.9f, 2.1f, z + 2.3f), new Vector3(0.7f, 4.2f, 3.8f), Quaternion.identity);
+            stone.AddBlock(new Vector3(1.9f, 2.1f, z + 2.3f), new Vector3(0.7f, 4.2f, 3.8f), Quaternion.identity);
+            stone.AddBlock(new Vector3(0f, 4.2f, z + 2.3f), new Vector3(4.5f, 0.5f, 3.8f), Quaternion.identity);
 
             for (var x = -1.25f; x <= 1.26f; x += 0.36f)
                 iron.AddCylinder(new Vector3(x, 0f, z - 0.15f), 0.04f, 0.04f, 3.85f, 8, UnitUv);
@@ -388,12 +442,31 @@ namespace Gyroslash.Round
             iron.AddBox(new Vector3(0f, 2.0f, z + 4.1f), new Vector3(4.2f, 4.3f, 0.3f), Quaternion.identity, UnitUv);
 
             var tribuneZ = 9.0f;
-            stone.AddBox(new Vector3(0f, 4.7f, tribuneZ - 0.55f), new Vector3(6.8f, 0.55f, 2.8f), Quaternion.identity, new Rect(0f, 0f, 3f, 0.5f));
-            stone.AddBox(new Vector3(0f, 5.25f, tribuneZ - 1.75f), new Vector3(6.8f, 0.62f, 0.34f), Quaternion.identity, new Rect(0f, 0f, 3f, 0.4f));
+            stone.AddBlock(new Vector3(0f, 4.7f, tribuneZ - 0.55f), new Vector3(6.8f, 0.55f, 2.8f), Quaternion.identity);
+            stone.AddBlock(new Vector3(0f, 5.25f, tribuneZ - 1.75f), new Vector3(6.8f, 0.62f, 0.34f), Quaternion.identity);
             gold.AddBox(new Vector3(0f, 5.62f, tribuneZ - 1.75f), new Vector3(6.9f, 0.16f, 0.40f), Quaternion.identity, UnitUv);
 
-            velvet.AddBox(new Vector3(0f, 4.88f, tribuneZ - 1.94f), new Vector3(3.4f, 1.15f, 0.08f), Quaternion.identity, UnitUv);
-            gold.AddBox(new Vector3(0f, 4.32f, tribuneZ - 1.95f), new Vector3(3.5f, 0.12f, 0.10f), Quaternion.identity, UnitUv);
+            // Balkondan sarkan üç kumaş kavis (ortası bol, uçları toplu).
+            for (var s = -1; s <= 1; s++)
+            {
+                const int steps = 10;
+                for (var k = 0; k < steps; k++)
+                {
+                    var x0 = s * 1.7f + Mathf.Lerp(-0.85f, 0.85f, k / (float)steps);
+                    var x1 = s * 1.7f + Mathf.Lerp(-0.85f, 0.85f, (k + 1) / (float)steps);
+                    var d0 = 0.28f + 0.62f * Mathf.Sin(Mathf.PI * k / steps);
+                    var d1 = 0.28f + 0.62f * Mathf.Sin(Mathf.PI * (k + 1) / steps);
+                    var zTop = tribuneZ - 1.96f;
+                    var zLow = tribuneZ - 2.02f - 0.05f * (k % 2);
+                    var zLow1 = tribuneZ - 2.02f - 0.05f * ((k + 1) % 2);
+                    velvet.AddQuad(new Vector3(x0, 5.56f - d0, zLow), new Vector3(x0, 5.56f, zTop), new Vector3(x1, 5.56f, zTop), new Vector3(x1, 5.56f - d1, zLow1),
+                        new Vector2(x0, 0f), new Vector2(x0, 1f), new Vector2(x1, 1f), new Vector2(x1, 0f));
+                    gold.AddQuad(new Vector3(x0, 5.50f - d0, zLow - 0.01f), new Vector3(x0, 5.57f - d0, zLow - 0.01f), new Vector3(x1, 5.57f - d1, zLow1 - 0.01f), new Vector3(x1, 5.50f - d1, zLow1 - 0.01f),
+                        Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+                }
+                gold.AddBox(new Vector3(s * 1.7f - 0.85f, 5.36f, tribuneZ - 1.98f), new Vector3(0.16f, 0.40f, 0.10f), Quaternion.identity, UnitUv);
+            }
+            gold.AddBox(new Vector3(2.55f, 5.36f, tribuneZ - 1.98f), new Vector3(0.16f, 0.40f, 0.10f), Quaternion.identity, UnitUv);
 
             velvet.AddBox(new Vector3(0f, 5.55f, tribuneZ - 0.3f), new Vector3(1.1f, 1.25f, 0.9f), Quaternion.identity, UnitUv);
             gold.AddBox(new Vector3(0f, 6.28f, tribuneZ + 0.1f), new Vector3(1.18f, 0.38f, 0.14f), Quaternion.identity, UnitUv);
@@ -401,10 +474,10 @@ namespace Gyroslash.Round
             for (var c = -1.5f; c <= 1.51f; c += 1.0f)
             {
                 var cx = c * 1.95f;
-                stone.AddCylinder(new Vector3(cx, 4.98f, tribuneZ - 1.55f), 0.20f, 0.17f, 2.75f, 10, UnitUv);
+                AddColumn(stone, new Vector3(cx, 4.98f, tribuneZ - 1.55f), 0.20f, 2.75f);
                 gold.AddBox(new Vector3(cx, 7.82f, tribuneZ - 1.55f), new Vector3(0.56f, 0.18f, 0.56f), Quaternion.identity, UnitUv);
             }
-            stone.AddBox(new Vector3(0f, 8.05f, tribuneZ - 0.55f), new Vector3(7.1f, 0.45f, 3.0f), Quaternion.identity, new Rect(0f, 0f, 3f, 0.4f));
+            stone.AddBlock(new Vector3(0f, 8.05f, tribuneZ - 0.55f), new Vector3(7.1f, 0.45f, 3.0f), Quaternion.identity);
             gold.AddBox(new Vector3(0f, 8.38f, tribuneZ - 1.88f), new Vector3(7.2f, 0.20f, 0.30f), Quaternion.identity, UnitUv);
             gold.AddBox(new Vector3(-3.3f, 8.75f, tribuneZ - 1.85f), new Vector3(0.45f, 0.55f, 0.25f), Quaternion.identity, UnitUv);
             gold.AddBox(new Vector3(3.3f, 8.75f, tribuneZ - 1.85f), new Vector3(0.45f, 0.55f, 0.25f), Quaternion.identity, UnitUv);
@@ -490,120 +563,6 @@ namespace Gyroslash.Round
             }
 
             return mb.ToMesh("HorizonHillsMesh");
-        }
-
-        public static Mesh BuildBakedCrowdGroup(Mesh[] poseMeshes, int groupIndex, int groupCount)
-        {
-            var mb = new MeshBuilder();
-            var segments = 48;
-            var tiers = 7;
-            var spectatorId = 0;
-
-            for (var tier = 0; tier < tiers; tier++)
-            {
-                var r = 8.42f + tier * 1.12f;
-                var y = 2.75f + tier * 0.72f;
-                var countOnTier = 30 + tier * 2;
-
-                for (var j = 0; j < countOnTier; j++)
-                {
-                    var angle = (j + (tier % 2) * 0.5f) * (360f / countOnTier);
-                    if (tier < 3 && Mathf.Abs(Mathf.DeltaAngle(angle, 0f)) < 17f) continue;
-
-                    var sectorFloat = angle / (360f / segments);
-                    var nearestStair = Mathf.Round(sectorFloat / 6f) * 6f;
-                    if (Mathf.Abs(sectorFloat - nearestStair) < 0.42f) continue;
-
-                    if (spectatorId % groupCount == groupIndex)
-                    {
-                        var jitter = ((spectatorId * 73) % 100) * 0.002f - 0.1f;
-                        var pos = RingPoint(angle + jitter * 8f, r + jitter, y);
-                        var rot = Quaternion.Euler(0f, angle + 180f + ((spectatorId * 19) % 16 - 8), 0f);
-                        var pose = poseMeshes[spectatorId % poseMeshes.Length];
-                        var scale = 0.88f + ((spectatorId * 37) % 10) * 0.014f;
-                        mb.AddBakedMesh(pose, pos, rot, scale);
-                    }
-                    spectatorId++;
-                }
-            }
-
-            for (var k = -3; k <= 3; k++)
-            {
-                if (k == 0) continue;
-                if (spectatorId % groupCount == groupIndex)
-                {
-                    var pos = new Vector3(k * 0.82f, 4.98f, 8.2f + (k % 2) * 0.3f);
-                    var pose = poseMeshes[spectatorId % poseMeshes.Length];
-                    mb.AddBakedMesh(pose, pos, Quaternion.Euler(0f, 180f, 0f), 0.94f);
-                }
-                spectatorId++;
-            }
-
-            return mb.ToMesh($"BakedCrowdGroup_{groupIndex}");
-        }
-
-        public static Mesh BuildSculptedCrowdGroup(int groupIndex, int groupCount)
-        {
-            var mb = new MeshBuilder();
-            var segments = 48;
-            var tiers = 7;
-            var spectatorId = 0;
-
-            for (var tier = 0; tier < tiers; tier++)
-            {
-                var r = 8.42f + tier * 1.12f;
-                var y = 2.75f + tier * 0.72f;
-                var countOnTier = 32 + tier * 2;
-
-                for (var j = 0; j < countOnTier; j++)
-                {
-                    var angle = (j + (tier % 2) * 0.5f) * (360f / countOnTier);
-                    if (tier < 3 && Mathf.Abs(Mathf.DeltaAngle(angle, 0f)) < 17f) continue;
-
-                    var sectorFloat = angle / (360f / segments);
-                    var nearestStair = Mathf.Round(sectorFloat / 6f) * 6f;
-                    if (Mathf.Abs(sectorFloat - nearestStair) < 0.42f) continue;
-
-                    if (spectatorId % groupCount == groupIndex)
-                    {
-                        var jitter = ((spectatorId * 73) % 100) * 0.002f - 0.1f;
-                        var pos = RingPoint(angle + jitter * 8f, r + jitter, y);
-                        var rot = Quaternion.Euler(0f, angle + 180f, 0f);
-                        AddSculptedSpectator(mb, pos, rot, spectatorId);
-                    }
-                    spectatorId++;
-                }
-            }
-
-            return mb.ToMesh($"SculptedCrowdGroup_{groupIndex}");
-        }
-
-        private static void AddSculptedSpectator(MeshBuilder mb, Vector3 basePos, Quaternion rot, int seed)
-        {
-            var tunicUv = AtlasCell(seed % 8);
-            var skinUv = AtlasCell(8 + (seed / 3) % 4);
-            var hairUv = AtlasCell(12 + (seed / 5) % 4);
-            var scale = 0.92f + ((seed * 37) % 10) * 0.015f;
-
-            mb.AddCylinder(basePos, 0.25f * scale, 0.18f * scale, 0.72f * scale, 8, tunicUv);
-            mb.AddCylinder(basePos + Vector3.up * (0.72f * scale), 0.11f * scale, 0.12f * scale, 0.24f * scale, 8, skinUv);
-            mb.AddCylinder(basePos + Vector3.up * (0.94f * scale), 0.13f * scale, 0.08f * scale, 0.08f * scale, 8, hairUv);
-
-            var armRotL = rot * Quaternion.Euler((seed % 3) != 0 ? -145f : -40f, 0f, 18f);
-            var armRotR = rot * Quaternion.Euler((seed % 2) == 0 ? -150f : -45f, 0f, -18f);
-            var leftAnchor = basePos + rot * new Vector3(-0.22f * scale, 0.64f * scale, 0f);
-            var rightAnchor = basePos + rot * new Vector3(0.22f * scale, 0.64f * scale, 0f);
-
-            mb.AddBox(leftAnchor + armRotL * new Vector3(0f, -0.20f * scale, 0f), new Vector3(0.10f, 0.40f, 0.10f) * scale, armRotL, tunicUv);
-            mb.AddBox(rightAnchor + armRotR * new Vector3(0f, -0.20f * scale, 0f), new Vector3(0.10f, 0.40f, 0.10f) * scale, armRotR, tunicUv);
-        }
-
-        private static Rect AtlasCell(int index)
-        {
-            var col = index % 4;
-            var row = index / 4;
-            var pad = 0.06f;
-            return new Rect(col * 0.25f + pad, row * 0.25f + pad, 0.25f - pad * 2f, 0.25f - pad * 2f);
         }
     }
 }

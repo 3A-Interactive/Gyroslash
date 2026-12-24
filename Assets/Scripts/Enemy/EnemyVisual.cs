@@ -30,7 +30,7 @@ namespace Gyroslash.Enemy
         public Transform shield;
 
         [Tooltip("Kalkanın ele göre ofseti (düşman yerelinde, metre).")]
-        public Vector3 shieldOffset = new Vector3(0f, 0.05f, 0.12f);
+        public Vector3 shieldOffset = new Vector3(0f, -0.02f, 0.23f);
 
         [Header("Hız")]
         public float raiseSpeed = 30f;
