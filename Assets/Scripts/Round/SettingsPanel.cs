@@ -303,6 +303,8 @@ namespace Gyroslash.Round
 
             var row2 = CreateRow(page, 2, "Kayıtlı Rekorlar",
                 "Kaydedilmiş en yüksek skor, en iyi raunt ve toplam zafer istatistiklerini kalıcı olarak temizler.");
+            _resetRecordsButton = BuildRowButton(row2, "Sıfırla", 220f, OnResetRecordsClicked);
+
             var row3 = CreateRow(page, 3, "Kılıç Modu", SwordModeDescription);
             BuildToggleStepperControl(row3, out _swordModeValue, out _swordModeDot,
                 () =>
@@ -310,8 +312,6 @@ namespace Gyroslash.Round
                     GamePreferences.ToggleSwordMode();
                     ShowDescription("Kılıç Modu", SwordModeDescription());
                 });
-
-            _resetRecordsButton = BuildRowButton(row2, "Sıfırla", 220f, OnResetRecordsClicked);
         }
 
         private void BuildControlsPage(RectTransform page)
