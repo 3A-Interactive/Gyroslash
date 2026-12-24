@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using EnemyDefense.Domain;
+using Gyroslash.Motion;
 using Gyroslash.Phone;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -19,6 +20,7 @@ namespace Gyroslash.Combat
     ///      (Sağa savuruyorsan kılıç soldan gelir.)
     ///   4. Uç hızı startSpeed'i geçince Started, sürerken Active, endSpeed altına düşünce Ended.
     ///      Çok kısa sürenler Cancelled. Bitişten sonra kısa bir cooldown.
+    /// Yön ve savuruş takibi SwingTracker'da; burası onu sahneye ve AttackEvent'e bağlar.
     ///
     /// speed = tepe hız / fullSpeed (0-1).
     /// confidence = hareketin ne kadarı ekran düzleminde ve tutarlı yönde (0-1). İleri-geri dürtme
@@ -44,8 +46,8 @@ namespace Gyroslash.Combat
         /// <summary>Her AttackEvent'te tetiklenir (Started / Active / Ended / Cancelled).</summary>
         public event Action<AttackEvent> AttackEmitted;
 
-        public bool IsAttacking => _attacking;
-        public long CurrentAttackId => _attacking ? _attackId : -1;
+        public bool IsAttacking => _tracker.IsSwinging;
+        public long CurrentAttackId => IsAttacking ? _tracker.SwingId : -1;
         public AttackEvent LastEvent { get; private set; }
 
         /// <summary>Bu karedeki ham uç hızı (rad/s). Debug için.</summary>
@@ -57,19 +59,10 @@ namespace Gyroslash.Combat
         public static long NowMs => Clock.ElapsedMilliseconds;
 
         /// <summary>Sürmekte olan saldırının başladığı an (NowMs cinsinden). Saldırı yoksa -1.</summary>
-        public long CurrentAttackStartedAtMs => _attacking ? _startedAtMs : -1;
+        public long CurrentAttackStartedAtMs => IsAttacking ? _tracker.StartedAtMs : -1;
 
         private AttackDetectorConfig _cfg;
-        private long _nextAttackId = 1;
-
-        private bool _attacking;
-        private long _attackId;
-        private long _startedAtMs;
-        private long _lastActiveAtMs;
-        private long _cooldownUntilMs;
-        private float _peakSpeed;
-        private Vector2 _sumPlanar;      // ekran düzlemindeki uç hızlarının toplamı (ortalama yön için)
-        private float _sumMagnitude;     // 3B uç hızı büyüklüklerinin toplamı (güven için)
+        private readonly SwingTracker _tracker = new SwingTracker();
 
         // Saldırı bittikten sonra kısa süre temas kabul etmek için.
         private long _lastEndedAttackId = -1;
@@ -78,13 +71,13 @@ namespace Gyroslash.Combat
         private void Awake()
         {
             _cfg = config != null ? config : ScriptableObject.CreateInstance<AttackDetectorConfig>();
+            _tracker.Emitted += Emit;
             SceneRef.Require(this, sword, nameof(sword));
         }
 
         private void OnDisable()
         {
-            if (_attacking)
-                Finish(AttackPhase.Cancelled);
+            _tracker.Cancel(NowMs);
         }
 
         private Transform View
@@ -102,72 +95,30 @@ namespace Gyroslash.Combat
             if (sword == null)
                 return;
 
-            var live = sword.HasLiveData;
-            var view = View;
+            // Telefon koptu: yarım kalan saldırıyı iptal et.
+            if (!sword.HasLiveData)
+            {
+                CurrentTipSpeed = 0f;
+                _tracker.Cancel(NowMs);
+                return;
+            }
+
+            // Eşikler her kare okunur ki Play sırasında config'ten ayarlanabilsin.
+            _tracker.Settings = new SwingSettings
+            {
+                startSpeed = _cfg.startSpeed,
+                endSpeed = _cfg.endSpeed,
+                minDurationMs = _cfg.minDurationMs,
+                cooldownMs = _cfg.cooldownMs,
+                activeIntervalMs = _cfg.activeIntervalMs,
+                maxDurationMs = _cfg.maxDurationMs,
+            };
 
             // ω × d : bıçak ucunun hızı (bıçak 1 birim sayılır).
-            var tip = live ? Vector3.Cross(sword.AngularVelocity, sword.BladeDirection) : Vector3.zero;
-            var planar = view != null
-                ? new Vector2(Vector3.Dot(tip, view.right), Vector3.Dot(tip, view.up))
-                : new Vector2(tip.x, tip.y);
-            var speed = tip.magnitude;
-            CurrentTipSpeed = speed;
-
-            var now = NowMs;
-
-            if (!_attacking)
-            {
-                if (live && speed >= _cfg.startSpeed && now >= _cooldownUntilMs)
-                {
-                    _attacking = true;
-                    _attackId = _nextAttackId++;
-                    _startedAtMs = now;
-                    _lastActiveAtMs = now;
-                    _peakSpeed = speed;
-                    _sumPlanar = planar;
-                    _sumMagnitude = speed;
-                    Emit(AttackPhase.Started);
-                }
-                return;
-            }
-
-            // Telefon koptu: yarım kalan saldırıyı iptal et.
-            if (!live)
-            {
-                Finish(AttackPhase.Cancelled);
-                return;
-            }
-
-            _sumPlanar += planar;
-            _sumMagnitude += speed;
-            _peakSpeed = Mathf.Max(_peakSpeed, speed);
-
-            var duration = now - _startedAtMs;
-            if (speed < _cfg.endSpeed)
-            {
-                Finish(duration < _cfg.minDurationMs ? AttackPhase.Cancelled : AttackPhase.Ended);
-            }
-            else if (duration >= _cfg.maxDurationMs)
-            {
-                Finish(AttackPhase.Ended);
-            }
-            else if (now - _lastActiveAtMs >= _cfg.activeIntervalMs)
-            {
-                _lastActiveAtMs = now;
-                Emit(AttackPhase.Active);
-            }
-        }
-
-        private void Finish(AttackPhase phase)
-        {
-            Emit(phase);
-            _attacking = false;
-            _cooldownUntilMs = NowMs + _cfg.cooldownMs;
-            if (phase == AttackPhase.Ended)
-            {
-                _lastEndedAttackId = _attackId;
-                _lastEndedAtMs = NowMs;
-            }
+            var tip = Vector3.Cross(sword.AngularVelocity, sword.BladeDirection);
+            CurrentTipSpeed = tip.magnitude;
+            var view = View;
+            _tracker.Step(NowMs, tip, sword.BladeDirection, view != null ? view.rotation : Quaternion.identity);
         }
 
         /// <summary>
@@ -176,9 +127,9 @@ namespace Gyroslash.Combat
         /// </summary>
         public bool TryGetAttackForContact(out long attackId)
         {
-            if (_attacking)
+            if (IsAttacking)
             {
-                attackId = _attackId;
+                attackId = _tracker.SwingId;
                 return true;
             }
             if (_lastEndedAttackId >= 0 && NowMs - _lastEndedAtMs <= _cfg.contactGraceMs)
@@ -190,28 +141,30 @@ namespace Gyroslash.Combat
             return false;
         }
 
-        private void Emit(AttackPhase phase)
+        private void Emit(SwingPhase swingPhase)
         {
-            // Ortalama yön: tek karenin gürültüsü yerine saldırı boyunca toplanan yön.
-            var swing = Mathf.Atan2(_sumPlanar.y, _sumPlanar.x) * Mathf.Rad2Deg;
-            swing = NormalizeAngle(swing);
-            var incoming = NormalizeAngle(swing + 180f);
-
-            var speed01 = _cfg.fullSpeed > 0f ? Mathf.Clamp01(_peakSpeed / _cfg.fullSpeed) : 1f;
-            var confidence = _sumMagnitude > 1e-5f ? Mathf.Clamp01(_sumPlanar.magnitude / _sumMagnitude) : 0f;
+            var phase = ToAttackPhase(swingPhase);
+            var swing = _tracker.SwingAngle;
+            var incoming = SwingTracker.NormalizeAngle(swing + 180f);
+            var speed01 = _cfg.fullSpeed > 0f ? Mathf.Clamp01(_tracker.PeakSpeed / _cfg.fullSpeed) : 1f;
 
             var e = new AttackEvent(
-                _attackId,
+                _tracker.SwingId,
                 phase,
                 swing,
                 incoming,
                 speed01,
-                confidence,
+                _tracker.Confidence,
                 sword.LastSourceTimestampMs,
                 sword.LastReceivedTimestampMs,
                 sword.LastSequence);
 
             LastEvent = e;
+            if (phase == AttackPhase.Ended)
+            {
+                _lastEndedAttackId = _tracker.SwingId;
+                _lastEndedAtMs = NowMs;
+            }
             if (logEvents)
                 Debug.Log($"[AttackDetector] {e}");
 
@@ -226,11 +179,15 @@ namespace Gyroslash.Combat
             }
         }
 
-        /// <summary>Açıyı [0, 360) aralığına çeker. AttackEvent 360'ı kabul etmez.</summary>
-        public static float NormalizeAngle(float degrees)
+        private static AttackPhase ToAttackPhase(SwingPhase phase)
         {
-            var a = Mathf.Repeat(degrees, 360f);
-            return a >= 360f || float.IsNaN(a) ? 0f : a;
+            switch (phase)
+            {
+                case SwingPhase.Started: return AttackPhase.Started;
+                case SwingPhase.Active: return AttackPhase.Active;
+                case SwingPhase.Ended: return AttackPhase.Ended;
+                default: return AttackPhase.Cancelled;
+            }
         }
     }
 }

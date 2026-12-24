@@ -26,6 +26,9 @@ namespace Gyroslash.Combat
 
         public bool logContacts = true;
 
+        /// <summary>Kapalıyken bıçağın collider'ı temas üretmez; teması animasyon ReportContact ile bildirir (savurma modu).</summary>
+        [System.NonSerialized] public bool physicsContacts = true;
+
         /// <summary>Kılıç bir hedefe değdi: (attackId, hedef).</summary>
         public event Action<long, SwordTarget> Contacted;
 
@@ -55,7 +58,7 @@ namespace Gyroslash.Combat
 
         private void TryContact(Collider other)
         {
-            if (detector == null)
+            if (detector == null || !physicsContacts)
                 return;
 
             // Saldırı sürüyorsa: kılıç bu collider'a saldırı başladıktan SONRA girmiş olmalı.
@@ -67,8 +70,13 @@ namespace Gyroslash.Combat
             if (target == null)
                 return;
 
-            if (!detector.TryGetAttackForContact(out var attackId))
-                return;
+            if (detector.TryGetAttackForContact(out var attackId))
+                ReportContact(attackId, target);
+        }
+
+        /// <summary>Bu saldırı hedefe değdi. Saldırı başına sadece ilk çağrı sayılır.</summary>
+        public void ReportContact(long attackId, SwordTarget target)
+        {
             if (attackId == LastContactAttackId)
                 return;
 

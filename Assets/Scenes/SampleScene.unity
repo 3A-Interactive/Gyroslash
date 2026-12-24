@@ -153,7 +153,7 @@ MonoBehaviour:
   defense: {fileID: 1029185389}
   animator: {fileID: 968176916}
   shield: {fileID: 1451194412}
-  shieldOffset: {x: 0, y: 0.05, z: 0.12}
+  shieldOffset: {x: 0, y: -0.02, z: 0.23}
   raiseSpeed: 30
   lowerSpeed: 8
 --- !u!114 &117122320

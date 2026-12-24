@@ -62,6 +62,13 @@ namespace Gyroslash.Combat
         public AttackEventResult LastAttackEventResult { get; private set; }
         public bool DefensePaused { get; set; }
 
+        /// <summary>Saldırı olayları savunmaya kaç ms geç iletilsin? Savurma modunda kılıç düşmana daha geç vardığı için kullanılır.</summary>
+        [NonSerialized] public int attackDelayMs;
+        /// <summary>Aynısı, saldırının bitiş/iptal olayları için.</summary>
+        [NonSerialized] public int closeDelayMs;
+
+        private readonly Queue<KeyValuePair<long, AttackEvent>> _delayedAttacks = new Queue<KeyValuePair<long, AttackEvent>>();
+
         private static readonly DefenseMapping BalancedMapping = new DefenseMapping(
             new Dictionary<AttackDirectionSector, DefenseAction>
             {
@@ -162,10 +169,23 @@ namespace Gyroslash.Combat
 
         private void Update()
         {
+            while (_delayedAttacks.Count > 0 && _delayedAttacks.Peek().Key <= _clock.NowMs)
+                Deliver(_delayedAttacks.Dequeue().Value);
             Coordinator.Tick();
         }
 
         private void OnAttack(AttackEvent e)
+        {
+            var closing = e.Phase == AttackPhase.Ended || e.Phase == AttackPhase.Cancelled;
+            var delay = closing ? closeDelayMs : attackDelayMs;
+            // Sırayı bozma: bekleyen olay varken yenisi önüne geçmesin.
+            if (delay <= 0 && _delayedAttacks.Count == 0)
+                Deliver(e);
+            else
+                _delayedAttacks.Enqueue(new KeyValuePair<long, AttackEvent>(_clock.NowMs + delay, e));
+        }
+
+        private void Deliver(AttackEvent e)
         {
             if (DefensePaused) return;
             LastAttackEventResult = Coordinator.OnAttackEvent(e);

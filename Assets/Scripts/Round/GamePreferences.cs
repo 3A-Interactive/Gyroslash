@@ -12,6 +12,13 @@ namespace Gyroslash.Round
         Champion = 2
     }
 
+    /// <summary>Direct: kılıç telefonu hep birebir takip eder. Swing: saldırı algılanınca o yönde hazır savurma oynar.</summary>
+    public enum SwordMode
+    {
+        Direct = 0,
+        Swing = 1
+    }
+
     public static class GamePreferences
     {
         private const string BestScoreKey = "Gyroslash.BestScore";
@@ -24,6 +31,8 @@ namespace Gyroslash.Round
         private const string FullscreenKey = "Gyroslash.Fullscreen";
         private const string VSyncKey = "Gyroslash.VSync";
         private const string TargetFpsKey = "Gyroslash.TargetFps";
+        private const string SwordModeKey = "Gyroslash.SwordMode";
+        private const string ImpactShakeKey = "Gyroslash.ImpactShake";
 
         private static readonly int[] DurationChoices = { 45, 60, 90 };
         private static readonly int[] TargetFpsChoices = { 0, 60, 120, 144 };
@@ -37,6 +46,9 @@ namespace Gyroslash.Round
         public static bool Fullscreen { get; private set; } = true;
         public static bool VSyncEnabled { get; private set; } = true;
         public static int TargetFrameRate { get; private set; }
+        public static SwordMode SwordMode { get; private set; } = SwordMode.Direct;
+        /// <summary>Vuruş duraklaması ve kamera itmesi.</summary>
+        public static bool ImpactShakeEnabled { get; private set; } = true;
         public static int BestScore { get; private set; }
         public static int BestRound { get; private set; }
         public static int TotalDefeats { get; private set; }
@@ -63,6 +75,8 @@ namespace Gyroslash.Round
             VSyncEnabled = PlayerPrefs.GetInt(VSyncKey, 1) != 0;
             var fps = PlayerPrefs.GetInt(TargetFpsKey, 0);
             TargetFrameRate = System.Array.IndexOf(TargetFpsChoices, fps) >= 0 ? fps : 0;
+            SwordMode = PlayerPrefs.GetInt(SwordModeKey, 0) == (int)SwordMode.Swing ? SwordMode.Swing : SwordMode.Direct;
+            ImpactShakeEnabled = PlayerPrefs.GetInt(ImpactShakeKey, 1) != 0;
             BestScore = Mathf.Max(0, PlayerPrefs.GetInt(BestScoreKey, 0));
             BestRound = Mathf.Max(0, PlayerPrefs.GetInt(BestRoundKey, 0));
             TotalDefeats = Mathf.Max(0, PlayerPrefs.GetInt(TotalDefeatsKey, 0));
@@ -122,6 +136,30 @@ namespace Gyroslash.Round
             PlayerPrefs.SetFloat(MouseSensitivityFloatKey, MouseSensitivity);
             PlayerPrefs.Save();
             ApplyMouseSensitivity();
+            Changed?.Invoke();
+        }
+
+        public static void ToggleSwordMode()
+        {
+            EnsureLoaded();
+            SwordMode = SwordMode == SwordMode.Direct ? SwordMode.Swing : SwordMode.Direct;
+            PlayerPrefs.SetInt(SwordModeKey, (int)SwordMode);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
+        public static string SwordModeLabel()
+        {
+            EnsureLoaded();
+            return SwordMode == SwordMode.Swing ? "Savurma" : "Birebir";
+        }
+
+        public static void ToggleImpactShake()
+        {
+            EnsureLoaded();
+            ImpactShakeEnabled = !ImpactShakeEnabled;
+            PlayerPrefs.SetInt(ImpactShakeKey, ImpactShakeEnabled ? 1 : 0);
+            PlayerPrefs.Save();
             Changed?.Invoke();
         }
 
@@ -193,6 +231,10 @@ namespace Gyroslash.Round
             MouseSensitivity = 0.30f;
             VSyncEnabled = true;
             TargetFrameRate = 0;
+            SwordMode = SwordMode.Direct;
+            ImpactShakeEnabled = true;
+            PlayerPrefs.SetInt(SwordModeKey, (int)SwordMode);
+            PlayerPrefs.SetInt(ImpactShakeKey, 1);
             PlayerPrefs.SetInt(DurationKey, RoundDurationSeconds);
             PlayerPrefs.SetInt(DifficultyKey, (int)Difficulty);
             PlayerPrefs.SetInt(MouseSensitivityKey, MouseSensitivityLevel);

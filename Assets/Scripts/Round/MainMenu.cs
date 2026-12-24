@@ -142,6 +142,12 @@ namespace Gyroslash.Round
             CombatInputGate.Release("main_menu");
         }
 
+        private void Calibrate()
+        {
+            CombatInputGate.RecenterSword();
+            RefreshConnection();
+        }
+
         private void OpenSettings()
         {
             SetHowToVisible(false);
@@ -185,6 +191,11 @@ namespace Gyroslash.Round
                 _connectionText.text = $"Telefon bağlı ({_receiver.DeviceName})";
                 _connectionDot.color = new Color32(56, 146, 72, 255);
             }
+            else if (_receiver != null && _receiver.IsPairing)
+            {
+                _connectionText.text = "Telefon aranıyor… Telefonda da Kalibrasyon'a bas";
+                _connectionDot.color = new Color32(196, 134, 34, 255);
+            }
             else if (hasFakePhone)
             {
                 _connectionText.text = "Fare modu hazır (F2)";
@@ -192,7 +203,7 @@ namespace Gyroslash.Round
             }
             else
             {
-                _connectionText.text = "Telefon bekleniyor (UDP 9000 · F2: fare)";
+                _connectionText.text = "Telefon için Kalibrasyon'a bas (F2: fare)";
                 _connectionDot.color = new Color32(174, 62, 46, 255);
             }
         }
@@ -255,9 +266,10 @@ namespace Gyroslash.Round
             }
 
             AddLeftButton(canvasRect, "PlayButton", -372f, 310f, "Düelloya Başla", 30, Play);
-            AddLeftButton(canvasRect, "HowToButton", -482f, 275f, "Nasıl Oynanır", 26, () => SetHowToVisible(!_howToPanel.activeSelf));
-            AddLeftButton(canvasRect, "SettingsButton", -586f, 275f, "Ayarlar", 26, OpenSettings);
-            AddLeftButton(canvasRect, "QuitButton", -690f, 275f, "Çıkış", 26, Quit);
+            AddLeftButton(canvasRect, "CalibrateButton", -482f, 275f, "Kalibrasyon", 26, Calibrate);
+            AddLeftButton(canvasRect, "HowToButton", -586f, 275f, "Nasıl Oynanır", 26, () => SetHowToVisible(!_howToPanel.activeSelf));
+            AddLeftButton(canvasRect, "SettingsButton", -690f, 275f, "Ayarlar", 26, OpenSettings);
+            AddLeftButton(canvasRect, "QuitButton", -794f, 275f, "Çıkış", 26, Quit);
 
             var sealPanel = HudStyle.MakeImage(canvasRect, "StatusScroll", HudStyle.SlicedPanel, Color.white);
             sealPanel.type = Image.Type.Sliced;
@@ -291,7 +303,7 @@ namespace Gyroslash.Round
             body.lineSpacing = 1.28f;
             HudStyle.Area(body.rectTransform, 0.10f, 0.22f, 0.90f, 0.82f);
             body.text =
-                "• Gerçek telefon: aynı ağdan UDP 9000 ile bağlanır; kılıcı geniş açıyla savur.\n"
+                "• Gerçek telefon: aynı Wi-Fi'da hem burada hem telefonda Kalibrasyon'a bas; kılıcı geniş açıyla savur.\n"
                 + "• Fare ile oynanış: sağ tık basılı tutarak yön ver, sol tıkla savur (Ayarlar veya F2 açar).\n"
                 + "• Güçlü Kesik & Gard Kırma: geniş ve sert vuruş +50 puan; 3 farklı yönden vuruş Gard Kırar (+250).\n"
                 + "• Karşı Saldırı & Savuşturma: beliren ok yönünde kesersen +300 puan ve düşman sersemler.\n"

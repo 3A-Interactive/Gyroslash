@@ -43,6 +43,15 @@ namespace Gyroslash.Phone
             return new Vector3(-gx, -gz, -gy);
         }
 
+        /// <summary>
+        /// Android ivmesi (telefon koordinatları) → Unity telefon-yerel ivme. İvme düz bir yön olduğu
+        /// için sadece Y↔Z yer değiştirir, jiroskoptaki gibi işaret değişmez.
+        /// </summary>
+        public static Vector3 AccelerationToUnityLocal(float ax, float ay, float az)
+        {
+            return new Vector3(ax, az, ay);
+        }
+
         /// <summary>Unity telefon-yerel açısal hız → Android jiroskop. FakePhone bunu kullanır.</summary>
         public static Vector3 GyroToAndroid(Vector3 unityLocal)
         {

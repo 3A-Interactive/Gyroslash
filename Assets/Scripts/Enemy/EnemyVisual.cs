@@ -13,7 +13,8 @@ namespace Gyroslash.Enemy
     ///   - Observing / Recovering : kalkan aşağıda, gövdenin önünde
     ///   - Reacting / Guarding    : kalkan kalkar; GuardLeft / GuardRight / GuardUp'a göre sola, sağa ya da yukarı
     ///   - Dodging                : geri ve yana kayar
-    ///   - Hit sonucu             : gövde kısa bir an geriye sarsılır
+    ///   - Hit sonucu             : gövde kısa bir an geriye ve darbenin gittiği yöne sarsılır, hızlı darbede daha çok
+    ///   - Blocked sonucu         : kalkan darbenin gittiği yöne itilir
     /// Mixamo vb. gerçek animasyon gelince bu script Animator'a devredilir; FSM tarafı değişmez.
     ///
     /// Yönler düşmanın KENDİ gövdesine göre (Atakan'ın DefenseMapping'i öyle): düşmanın solu, oyuncunun ekranında sağdır.
@@ -29,7 +30,7 @@ namespace Gyroslash.Enemy
         public Transform shield;
 
         [Tooltip("Kalkanın ele göre ofseti (düşman yerelinde, metre).")]
-        public Vector3 shieldOffset = new Vector3(0f, 0.05f, 0.12f);
+        public Vector3 shieldOffset = new Vector3(0f, -0.02f, 0.23f);
 
         [Header("Hız")]
         public float raiseSpeed = 30f;
@@ -44,6 +45,9 @@ namespace Gyroslash.Enemy
         private float _dodge;
         private Vector3 _dodgeDir;
         private float _flinchUntil;
+        private float _blockUntil;
+        private Vector3 _impactPush;   // darbenin gittiği yön, dünya (oyuncunun sağı = düşmanın solu)
+        private float _impactPower;
         private Vector3 _rootStart;
 
         private void Start()
@@ -87,8 +91,17 @@ namespace Gyroslash.Enemy
 
         private void OnResult(CombatResult r)
         {
+            var attack = defense.detector != null ? defense.detector.LastEvent : null;
+            var radians = attack != null ? attack.SwingAngle * Mathf.Deg2Rad : 0f;
+            _impactPower = attack != null ? attack.Speed : 0f;
+            _impactPush = attack != null
+                ? -transform.right * Mathf.Cos(radians) + Vector3.up * Mathf.Sin(radians)
+                : Vector3.zero;
+
             if (r.Outcome == CombatOutcome.Hit)
                 _flinchUntil = Time.time + 0.25f;
+            else if (r.Outcome == CombatOutcome.Blocked)
+                _blockUntil = Time.time + 0.2f;
         }
 
         private void LateUpdate()
@@ -119,7 +132,9 @@ namespace Gyroslash.Enemy
             if (Time.time < _flinchUntil)
             {
                 var k = (_flinchUntil - Time.time) / 0.25f;
-                _spine.rotation = Quaternion.AngleAxis(-18f * k, transform.right) * _spine.rotation;
+                var lean = Vector3.ProjectOnPlane(_impactPush, Vector3.up) * 1.2f - transform.forward;
+                var degrees = Mathf.Lerp(14f, 28f, _impactPower);
+                _spine.rotation = Quaternion.AngleAxis(degrees * k, Vector3.Cross(Vector3.up, lean)) * _spine.rotation;
             }
 
             var g = Smooth(_guard);
@@ -151,6 +166,12 @@ namespace Gyroslash.Enemy
                     }
                 }
                 shield.rotation = transform.rotation * Quaternion.Euler(tiltEuler);
+
+                if (Time.time < _blockUntil)
+                {
+                    var k = (_blockUntil - Time.time) / 0.2f;
+                    shield.position += (_impactPush * 0.10f - transform.forward * 0.08f) * (k * Mathf.Lerp(0.6f, 1f, _impactPower));
+                }
             }
         }
 

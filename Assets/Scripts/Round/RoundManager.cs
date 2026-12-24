@@ -49,7 +49,9 @@ namespace Gyroslash.Round
             if (FindAnyObjectByType<RoundAudio>() == null) gameObject.AddComponent<RoundAudio>();
             if (FindAnyObjectByType<ArenaEnvironment>() == null) gameObject.AddComponent<ArenaEnvironment>();
             _swingJudge = SwingJudge.Ensure(gameObject);
+            SwordSwingAnimator.Ensure(gameObject);
             SwordSlashFx.Ensure(gameObject);
+            CombatImpactFx.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
 
             GamePreferences.ApplyTo(settings);

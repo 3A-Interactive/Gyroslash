@@ -75,6 +75,10 @@ namespace Gyroslash.Round
         private Text _vsyncValue;
         private Image _vsyncDot;
         private Text _fpsValue;
+        private Text _swordModeValue;
+        private Image _swordModeDot;
+        private Text _impactShakeValue;
+        private Image _impactShakeDot;
         private readonly List<Image> _fpsPips = new List<Image>();
 
         private Image _railConnDot;
@@ -300,6 +304,14 @@ namespace Gyroslash.Round
             var row2 = CreateRow(page, 2, "Kayıtlı Rekorlar",
                 "Kaydedilmiş en yüksek skor, en iyi raunt ve toplam zafer istatistiklerini kalıcı olarak temizler.");
             _resetRecordsButton = BuildRowButton(row2, "Sıfırla", 220f, OnResetRecordsClicked);
+
+            var row3 = CreateRow(page, 3, "Kılıç Modu", SwordModeDescription);
+            BuildToggleStepperControl(row3, out _swordModeValue, out _swordModeDot,
+                () =>
+                {
+                    GamePreferences.ToggleSwordMode();
+                    ShowDescription("Kılıç Modu", SwordModeDescription());
+                });
         }
 
         private void BuildControlsPage(RectTransform page)
@@ -314,11 +326,11 @@ namespace Gyroslash.Round
                 val => GamePreferences.SetMouseSensitivity(val));
 
             var row2 = CreateRow(page, 2, "Kılıç Hizalama",
-                "Kılıcın başlangıç açısını merkeze sıfırlar. Oyun sırasında R tuşuyla da anında yapılabilir.");
+                "Kılıcın açısını merkeze sıfırlar (oyunda R). Telefon bağlı değilse aynı Wi-Fi'daki telefonu arar.");
             _recenterButton = BuildRowButton(row2, "Kılıcı Ortala", 230f, OnRecenterClicked);
 
             var row3 = CreateRow(page, 3, "Telefon Bağlantısı",
-                "Aynı Wi-Fi ağındaki telefon uygulaması UDP 9000 portundan jiroskop verisi gönderdiğinde otomatik bağlanır.");
+                "Aynı Wi-Fi'da hem burada Kılıcı Ortala'ya hem telefonda Kalibrasyon'a bas, IP yazmadan bağlanır.");
             BuildStatusReadout(row3, out _controlsConnDot, out _controlsConnValue);
         }
 
@@ -360,6 +372,10 @@ namespace Gyroslash.Round
             BuildStepperControl(row2, out _fpsValue, _fpsPips, 4,
                 () => GamePreferences.StepTargetFrameRate(-1),
                 () => GamePreferences.StepTargetFrameRate(1));
+
+            var row3 = CreateRow(page, 3, "Vuruş Sarsıntısı",
+                "İsabet, blok ve savuşturma anındaki kısa duraklamayı ve kamera itmesini açar veya kapatır.");
+            BuildToggleStepperControl(row3, out _impactShakeValue, out _impactShakeDot, GamePreferences.ToggleImpactShake);
         }
 
         private void BuildDescriptionBox(RectTransform frame)
@@ -475,6 +491,13 @@ namespace Gyroslash.Round
             var hover = row.gameObject.AddComponent<WitcherRowHover>();
             hover.Init(hoverBg, label, labelText, descriptionProvider, ShowDescription);
             return row;
+        }
+
+        private static string SwordModeDescription()
+        {
+            return GamePreferences.SwordMode == SwordMode.Swing
+                ? "Savurma: Saldırın algılanınca kılıç o yönde hazır bir savurma yapar, sonra telefonu takibe döner (kısayol: F4)."
+                : "Birebir: Kılıç telefonun hareketini her an aynen takip eder, vuruş kılıç değince sayılır (kısayol: F4).";
         }
 
         private static string DifficultyDescription()
@@ -688,6 +711,7 @@ namespace Gyroslash.Round
         {
             CombatInputGate.RecenterSword();
             _recenterFeedbackUntil = Time.unscaledTime + 1.5f;
+            RefreshConnection();
             UpdateTimedButtonStates(Time.unscaledTime);
         }
 
@@ -719,7 +743,8 @@ namespace Gyroslash.Round
             }
 
             if (_recenterButton != null)
-                _recenterButton.SetText(_recenterFeedbackUntil > now ? "Hizalandı ✓" : "Kılıcı Ortala");
+                _recenterButton.SetText(_receiver != null && _receiver.IsPairing ? "Aranıyor…"
+                    : _recenterFeedbackUntil > now ? "Hizalandı ✓" : "Kılıcı Ortala");
 
             if (_defaultsButton != null)
             {
@@ -753,6 +778,12 @@ namespace Gyroslash.Round
             var fakeActive = CombatInputGate.IsFakePhoneActiveOrRestorable;
             if (_fakePhoneValue != null) _fakePhoneValue.text = fakeActive ? "Açık" : "Kapalı";
             if (_fakePhoneDot != null) _fakePhoneDot.color = fakeActive ? new Color32(82, 186, 102, 255) : new Color32(142, 62, 54, 255);
+
+            var swingMode = GamePreferences.SwordMode == SwordMode.Swing;
+            if (_swordModeValue != null) _swordModeValue.text = GamePreferences.SwordModeLabel();
+            if (_swordModeDot != null) _swordModeDot.color = swingMode ? new Color32(196, 146, 52, 255) : new Color32(82, 186, 102, 255);
+            if (_impactShakeValue != null) _impactShakeValue.text = GamePreferences.ImpactShakeEnabled ? "Açık" : "Kapalı";
+            if (_impactShakeDot != null) _impactShakeDot.color = GamePreferences.ImpactShakeEnabled ? new Color32(82, 186, 102, 255) : new Color32(142, 62, 54, 255);
 
             if (_sensitivitySlider != null) _sensitivitySlider.SetValueWithoutNotify(GamePreferences.MouseSensitivity);
             if (_sensitivityValue != null) _sensitivityValue.text = GamePreferences.MouseSensitivity.ToString("0.00", Culture);
@@ -816,6 +847,11 @@ namespace Gyroslash.Round
                 text = $"Telefon bağlı ({_receiver.DeviceName})";
                 dotColor = new Color32(82, 186, 102, 255);
             }
+            else if (_receiver != null && _receiver.IsPairing)
+            {
+                text = "Telefon aranıyor…";
+                dotColor = new Color32(217, 162, 52, 255);
+            }
             else if (hasFakePhone)
             {
                 text = "Fare modu hazır (F2)";
@@ -823,7 +859,7 @@ namespace Gyroslash.Round
             }
             else
             {
-                text = "Bekleniyor (UDP 9000 · F2)";
+                text = "Bağlı değil (F2: fare)";
                 dotColor = new Color32(186, 72, 56, 255);
             }
 

@@ -73,7 +73,7 @@ namespace Gyroslash.Phone
                 var e = sword.SwordRotation.eulerAngles;
                 var w = sword.AngularVelocity.magnitude;
                 text += $"Kılıç: pitch {Wrap(e.x):0}°  yaw {Wrap(e.y):0}°  roll {Wrap(e.z):0}°\n" +
-                        $"Açısal hız: {w:0.0} rad/s\n";
+                        $"Açısal hız: {w:0.0} rad/s   Konum: {sword.PositionOffset.magnitude * 100f:0} cm\n";
             }
             if (detector != null)
             {
@@ -98,7 +98,7 @@ namespace Gyroslash.Phone
 
             var fakeOn = fakePhone != null && fakePhone.enabled;
             text += $"FakePhone (fare): {(fakeOn ? "AÇIK" : "kapalı")}\n";
-            text += "R: ortala   Sol tık: savur   F1: gizle   F2: FakePhone aç/kapa";
+            text += "R: ortala   Sol tık: savur   F1: gizle   F2: FakePhone aç/kapa   F4: kılıç modu";
 
             var lines = text.Split('\n').Length;
             GUI.Box(new Rect(10, 10, 540, 18 * lines + 20), text, _style);
