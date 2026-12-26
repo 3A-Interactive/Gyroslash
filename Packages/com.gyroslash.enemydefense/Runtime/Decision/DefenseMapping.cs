@@ -43,6 +43,34 @@ namespace EnemyDefense.Decision
                 { AttackDirectionSector.SouthEast, DefenseAction.Dodge }
             });
 
+        /// <summary>Alt çaprazları da kalkanla karşılar; yalnızca tam alttan gelene kaçar.</summary>
+        public static DefenseMapping NoLowDodge { get; } = new DefenseMapping(
+            new Dictionary<AttackDirectionSector, DefenseAction>
+            {
+                { AttackDirectionSector.East, DefenseAction.GuardLeft },
+                { AttackDirectionSector.NorthEast, DefenseAction.GuardUp },
+                { AttackDirectionSector.North, DefenseAction.GuardUp },
+                { AttackDirectionSector.NorthWest, DefenseAction.GuardUp },
+                { AttackDirectionSector.West, DefenseAction.GuardRight },
+                { AttackDirectionSector.SouthWest, DefenseAction.GuardRight },
+                { AttackDirectionSector.South, DefenseAction.Dodge },
+                { AttackDirectionSector.SouthEast, DefenseAction.GuardLeft }
+            });
+
+        /// <summary>Hiç kaçmaz: her yönü kalkanla karşılar.</summary>
+        public static DefenseMapping GuardOnly { get; } = new DefenseMapping(
+            new Dictionary<AttackDirectionSector, DefenseAction>
+            {
+                { AttackDirectionSector.East, DefenseAction.GuardLeft },
+                { AttackDirectionSector.NorthEast, DefenseAction.GuardUp },
+                { AttackDirectionSector.North, DefenseAction.GuardUp },
+                { AttackDirectionSector.NorthWest, DefenseAction.GuardUp },
+                { AttackDirectionSector.West, DefenseAction.GuardRight },
+                { AttackDirectionSector.SouthWest, DefenseAction.GuardRight },
+                { AttackDirectionSector.South, DefenseAction.GuardUp },
+                { AttackDirectionSector.SouthEast, DefenseAction.GuardLeft }
+            });
+
         public DefenseAction ActionFor(AttackDirectionSector sector)
         {
             ContractGuard.Defined(sector, nameof(sector));

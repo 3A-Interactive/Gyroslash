@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EnemyDefense.Combatants;
 using EnemyDefense.Configuration;
 using EnemyDefense.Decision;
 using EnemyDefense.Domain;
@@ -62,6 +63,10 @@ namespace Gyroslash.Combat
         public AttackEventResult LastAttackEventResult { get; private set; }
         public bool DefensePaused { get; set; }
 
+        /// <summary>Karşıdaki düşmanın tipi. Verilmemişse Inspector'daki ayarlar geçerlidir.</summary>
+        public EnemyProfile Profile { get; private set; }
+        private int _wave;
+
         /// <summary>Saldırı olayları savunmaya kaç ms geç iletilsin? Savurma modunda kılıç düşmana daha geç vardığı için kullanılır.</summary>
         [NonSerialized] public int attackDelayMs;
         /// <summary>Aynısı, saldırının bitiş/iptal olayları için.</summary>
@@ -112,38 +117,64 @@ namespace Gyroslash.Combat
             BuildCoordinator();
         }
 
+        /// <summary>
+        /// Yeni düşman geldi: tipinin savunması, seçili zorluğun üstüne uygulanır. Oyuncu hakkında öğrenilen
+        /// tur içinde kalır. wave: kaçıncı düşman (0'dan başlar), ilerledikçe tepki hızlanır.
+        /// </summary>
+        public void ApplyProfile(EnemyProfile profile, int wave)
+        {
+            Profile = profile;
+            _wave = wave;
+            AdaptiveStrategy?.Retune(CurrentMapping, BuildDecision(), BuildAdaptation());
+        }
+
+        private DefenseMapping CurrentMapping => Profile != null ? Profile.Mapping : BalancedMapping;
+
+        private DecisionConfig BuildDecision()
+        {
+            var scale = Profile != null ? Profile.ReactionScale * EnemyProfile.WaveReactionScale(_wave) : 1f;
+            return new DecisionConfig(minConfidence, Mathf.RoundToInt(reactionDelayMs * scale), activeDurationMs);
+        }
+
+        private AdaptationConfig BuildAdaptation()
+        {
+            var def = AdaptationConfig.Default;
+            var preparedScale = Profile != null
+                ? Profile.PreparedReactionScale * EnemyProfile.WaveReactionScale(_wave)
+                : 1f;
+            return new AdaptationConfig(
+                windowSize: def.WindowSize,
+                minSamples: def.MinSamples,
+                minPredictionShare: def.MinPredictionShare,
+                preparedReactionDelayMs: Mathf.RoundToInt(preparedReactionDelayMs * preparedScale),
+                maxPreparedRatio: Profile != null ? Profile.PreparedRatioFor(maxPreparedRatio) : maxPreparedRatio,
+                frequencyWeight: def.FrequencyWeight,
+                sequenceWeight: def.SequenceWeight,
+                rampDurationMs: def.RampDurationMs,
+                rampStartFraction: def.RampStartFraction,
+                decayFactor: def.DecayFactor,
+                hitWeight: def.HitWeight,
+                maxConsecutivePrepared: def.MaxConsecutivePrepared,
+                rhythmBreakMultiplier: def.RhythmBreakMultiplier,
+                lockdownWindowCount: Profile != null ? Profile.LockdownWindowCount : lockdownWindowCount,
+                lockdownStreak: Profile != null ? Profile.LockdownStreak : lockdownStreak,
+                dodgeSpeedThreshold: Profile != null ? Profile.DodgeSpeedThreshold : dodgeSpeedThreshold);
+        }
+
         private void BuildCoordinator()
         {
-            var decision = new DecisionConfig(minConfidence, reactionDelayMs, activeDurationMs);
+            var decision = BuildDecision();
 
             IDefenseStrategy strategy;
             if (useAdaptiveStrategy)
             {
-                var def = AdaptationConfig.Default;
-                var adaptation = new AdaptationConfig(
-                    windowSize: def.WindowSize,
-                    minSamples: def.MinSamples,
-                    minPredictionShare: def.MinPredictionShare,
-                    preparedReactionDelayMs: preparedReactionDelayMs,
-                    maxPreparedRatio: maxPreparedRatio,
-                    frequencyWeight: def.FrequencyWeight,
-                    sequenceWeight: def.SequenceWeight,
-                    rampDurationMs: def.RampDurationMs,
-                    rampStartFraction: def.RampStartFraction,
-                    decayFactor: def.DecayFactor,
-                    hitWeight: def.HitWeight,
-                    maxConsecutivePrepared: def.MaxConsecutivePrepared,
-                    rhythmBreakMultiplier: def.RhythmBreakMultiplier,
-                    lockdownWindowCount: lockdownWindowCount,
-                    lockdownStreak: lockdownStreak,
-                    dodgeSpeedThreshold: dodgeSpeedThreshold);
-                AdaptiveStrategy = new AdaptiveDefenseStrategy(BalancedMapping, decision, adaptation, _clock);
+                AdaptiveStrategy = new AdaptiveDefenseStrategy(CurrentMapping, decision, BuildAdaptation(), _clock);
                 strategy = AdaptiveStrategy;
             }
             else
             {
                 AdaptiveStrategy = null;
-                strategy = new DirectDefenseStrategy(BalancedMapping, decision);
+                strategy = new DirectDefenseStrategy(CurrentMapping, decision);
             }
 
             Coordinator = new DefenseCoordinator(Fsm, strategy, decision);
