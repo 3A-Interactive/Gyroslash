@@ -40,6 +40,7 @@ Paketler yoksa oyun yine derlenir ve çalışır, sadece sahnede düşman/kılı
 - Arena görünümü: `Assets/Scripts/Round` içinde `ArenaEnvironment`, `ColosseumBuilder`, `ArenaProps`, `ArenaCrowd`. Doku ve materyaller `Assets/Resources/Arena` altında; hepsi `ArenaAssetBaker` ile koddan üretildi (dış asset yok). Renk/parlaklık için materyali elle değiştir; **Gyroslash → Arena Doku ve Materyallerini Üret** menüsü elle yapılan ayarların üstüne yazar.
 - Düşman savunma AI'ı: `Packages/com.gyroslash.enemydefense` (Atakan). Ayrıntılar aşağıda.
 - Koşu kuralları (can, raunt hedefi, zorluk eğrisi, yükseltmeler, rütbe, görev, kayıt): `Assets/Scripts/Run`. Birim testleri `Assets/Tests/Editor`. Sahneye bağlayan `RoundManager`; ödül ekranı `RewardScreen`, can/hedef göstergesi `RunStatusHud`.
+- Arayüz: `Assets/Scripts/Round` içinde `MainMenu`, `PauseMenu`, `SettingsPanel`, `RoundHud`. Telefon bağlama ve hizalama `PhoneSetupScreen`, menüde kılıçla seçim `SwordPointer`, ilk oyun eğitimi `TutorialScreen`. Ortak parçalar `UiKit`, arayüz ayarları `UiPreferences`. Sahnesiz kurallar `Assets/Scripts/UiLogic`, testleri `Assets/Tests/Ui`.
 - Telefon uygulaması ayrı repoda: `3A-Interactive/mobile-v2`. Protokol: `docs/plan/02-PROTOKOL.md` (UDP 9000, JSON).
 
 ---

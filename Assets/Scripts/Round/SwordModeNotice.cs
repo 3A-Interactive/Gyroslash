@@ -70,11 +70,11 @@ namespace Gyroslash.Round
             var top = new Vector2(0.5f, 1f);
             var panel = HudStyle.MakeImage(root.transform, "Panel", HudStyle.WitcherPanel, Color.white);
             panel.type = Image.Type.Sliced;
-            HudStyle.Place(panel.rectTransform, top, top, new Vector2(0f, -190f), new Vector2(640f, 108f));
-            _title = HudStyle.MakeText(panel.rectTransform, "Title", 32, HudStyle.WitcherBrightGold, TextAnchor.MiddleCenter);
-            HudStyle.Place(_title.rectTransform, top, top, new Vector2(0f, -14f), new Vector2(600f, 42f));
-            _body = HudStyle.MakeText(panel.rectTransform, "Body", 21, HudStyle.WitcherBone, TextAnchor.MiddleCenter);
-            HudStyle.Place(_body.rectTransform, top, top, new Vector2(0f, -60f), new Vector2(600f, 32f));
+            HudStyle.Place(panel.rectTransform, top, top, new Vector2(0f, -190f), new Vector2(900f, 150f));
+            _title = HudStyle.MakeText(panel.rectTransform, "Title", 46, HudStyle.WitcherBrightGold, TextAnchor.MiddleCenter);
+            HudStyle.Place(_title.rectTransform, top, top, new Vector2(0f, -18f), new Vector2(860f, 58f));
+            _body = HudStyle.MakeText(panel.rectTransform, "Body", 32, HudStyle.WitcherBone, TextAnchor.MiddleCenter);
+            HudStyle.Place(_body.rectTransform, top, top, new Vector2(0f, -86f), new Vector2(860f, 44f));
         }
     }
 }

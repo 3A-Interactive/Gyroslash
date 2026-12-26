@@ -70,6 +70,12 @@ namespace Gyroslash.Phone
             get { lock (_lock) return _running && NowMs < _pairingUntilMs; }
         }
 
+        /// <summary>Telefonu aramak için kalan süre, sn. Arama yoksa 0.</summary>
+        public float PairingSecondsLeft
+        {
+            get { lock (_lock) return _running ? Mathf.Max(0f, (float)(_pairingUntilMs - NowMs) / 1000f) : 0f; }
+        }
+
         private List<PhoneSample> _newSamples = new List<PhoneSample>(MaxPendingSamples);
 
         // ---- thread'ler arası paylaşılan veriler (hepsi _lock ile korunur) ----

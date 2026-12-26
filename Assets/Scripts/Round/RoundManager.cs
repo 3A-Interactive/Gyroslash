@@ -160,8 +160,6 @@ namespace Gyroslash.Round
 
         public void StartNewGame()
         {
-            var sword = FindAnyObjectByType<SwordController>();
-            if (sword != null) sword.ResetCalibration();
             Restart();
         }
 
