@@ -232,7 +232,7 @@ namespace Gyroslash.Round
             var scaler = canvasObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvasObject.AddComponent<GraphicRaycaster>();
             _scaler = scaler;
             ApplyScale();
@@ -503,20 +503,17 @@ namespace Gyroslash.Round
             var ribbonText = Label(_endRibbon.rectTransform, "RibbonText", 44, HudStyle.Ink, 0.12f, 0.20f, 0.88f, 0.85f);
             ribbonText.text = "Yeni rekor!";
 
-            AddEndButton(group, "NextRound", -200f, -290f, "Tekrar Oyna", NextRoundClicked);
-            AddEndButton(group, "MainMenu", 200f, -290f, "Ana Menü", MainMenuClicked);
+            AddEndButton(group, "NextRound", -153f, -265f, "Tekrar Oyna", NextRoundClicked);
+            AddEndButton(group, "MainMenu", 153f, -265f, "Ana Menü", MainMenuClicked);
 
             _endHint = HudStyle.MakeText(group, "Hint", 34, HudStyle.Cream, TextAnchor.MiddleCenter);
-            HudStyle.Place(_endHint.rectTransform, Center, Center, new Vector2(0f, -400f), new Vector2(1300f, 56f));
+            HudStyle.Place(_endHint.rectTransform, Center, Center, new Vector2(0f, -350f), new Vector2(1300f, 56f));
             HudStyle.AddOutline(_endHint, TagOutline, 2f);
-            _endHint.text = SwordPointer.IsUsable
-                ? "Kılıcı düğmeye tut ya da tıkla"
-                : $"{round.restartKey} ya da yukarı savur: tekrar oyna · Esc: ana menü";
         }
 
         private static void AddEndButton(Transform parent, string name, float x, float y, string label, System.Action clicked)
         {
-            var button = MenuButton.Create(parent, name, 370f, label, 38, clicked);
+            var button = MenuButton.Create(parent, name, 290f, label, 34, clicked);
             HudStyle.Place(button.GetComponent<RectTransform>(), Center, Center, new Vector2(x, y), button.GetComponent<RectTransform>().sizeDelta);
         }
 
@@ -555,6 +552,9 @@ namespace Gyroslash.Round
             var run = round.LastRun;
             if (model.Outcome != RoundOutcome.Defeated || run == null) return;
 
+            _endHint.text = SwordPointer.IsUsable
+                ? "Kılıcını düğmede tut ya da tıkla"
+                : $"{round.restartKey} ya da yukarı savur: tekrar oyna · Esc: ana menü";
             var totals = run.Totals;
             var attempts = totals.Hits + totals.Blocks + totals.Misses;
             var accuracy = attempts > 0 ? $" · Doğruluk %{100f * totals.Hits / attempts:0}" : string.Empty;

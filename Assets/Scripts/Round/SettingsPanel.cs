@@ -33,7 +33,7 @@ namespace Gyroslash.Round
         };
 
         // Ekranı doldursun: telefonla uzaktan da okunup seçilebiliyor.
-        private const float FrameScale = 1.24f;
+        private const float FrameScale = 1.15f;
 
         private CanvasGroup _canvasGroup;
         private RectTransform _frameRect;
@@ -580,14 +580,14 @@ namespace Gyroslash.Round
         private static RectTransform CreateArrowButton(RectTransform parent, string name, float rightOffsetX, float scaleX, Action onClicked)
         {
             var btnRect = HudStyle.MakeRect(parent, name);
-            HudStyle.Place(btnRect, new Vector2(1f, 0.5f), Center, new Vector2(rightOffsetX, 0f), new Vector2(42f, 42f));
+            HudStyle.Place(btnRect, new Vector2(1f, 0.5f), Center, new Vector2(rightOffsetX, 0f), new Vector2(64f, 60f));
 
             var hit = btnRect.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
             hit.raycastTarget = true;
 
             var icon = HudStyle.MakeImage(btnRect, "Chevron", HudStyle.WitcherChevron, HudStyle.WitcherMuted);
-            HudStyle.Place(icon.rectTransform, Center, Center, Vector2.zero, new Vector2(16f, 16f));
+            HudStyle.Place(icon.rectTransform, Center, Center, Vector2.zero, new Vector2(20f, 20f));
             icon.rectTransform.localScale = new Vector3(scaleX, 1f, 1f);
 
             var arrow = btnRect.gameObject.AddComponent<WitcherArrowItem>();

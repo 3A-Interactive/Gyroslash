@@ -21,6 +21,7 @@ namespace Gyroslash.Round
         // Menü açıldığında oyuncu hâlâ savuruyor olabilir; hemen düğmeye basılmasın.
         private const float ArmSeconds = 0.8f;
         private const float StickyPixels = 36f;
+        private const float EdgePixels = 18f;
 
         private readonly DwellTimer _dwell = new DwellTimer(HoldSeconds);
         private readonly HashSet<string> _hidden = new HashSet<string>();
@@ -147,19 +148,23 @@ namespace Gyroslash.Round
             EventSystem.current.RaycastAll(_event, _hits);
             var hit = _hits.Count > 0 ? _hits[0].gameObject : null;
             var handler = hit != null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) : null;
+            // İki düğmenin sınırında titreyen el hedefi sürekli değiştirmesin.
+            if (handler != null && handler != _target && _target != null && _target.activeInHierarchy
+                && handler.transform.parent == _target.transform.parent && IsNear(_target, screen, EdgePixels))
+                return _target;
             if (handler != null) return handler;
             // El titreyince düğmenin kenarından taşma seçimi bozmasın.
-            return _target != null && _target.activeInHierarchy && IsNear(_target, screen) ? _target : null;
+            return _target != null && _target.activeInHierarchy && IsNear(_target, screen, StickyPixels) ? _target : null;
         }
 
-        private static bool IsNear(GameObject target, Vector2 screen)
+        private static bool IsNear(GameObject target, Vector2 screen, float margin)
         {
             var rect = target.transform as RectTransform;
             if (rect == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screen, null, out var local))
                 return false;
             var area = rect.rect;
-            return local.x > area.xMin - StickyPixels && local.x < area.xMax + StickyPixels
-                && local.y > area.yMin - StickyPixels && local.y < area.yMax + StickyPixels;
+            return local.x > area.xMin - margin && local.x < area.xMax + margin
+                && local.y > area.yMin - margin && local.y < area.yMax + margin;
         }
 
         private void SetTarget(GameObject target, Vector2 screen)

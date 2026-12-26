@@ -282,11 +282,11 @@ namespace Gyroslash.Round
             HudStyle.Place(logo.rectTransform, topLeft, UiKit.Center, new Vector2(ColumnX, -165f), Vector2.zero);
             HudStyle.FitWidth(logo.rectTransform, logo.sprite, 380f);
 
-            AddButton(column, "PlayButton", -405f, 440f, "Düelloya Başla", 44, Play);
-            AddButton(column, "CalibrateButton", -533f, 350f, "Kalibrasyon", 34, () => OpenPhoneSetup(null));
-            AddButton(column, "TutorialButton", -640f, 350f, "Eğitim", 34, PlayTutorial);
-            AddButton(column, "SettingsButton", -747f, 350f, "Ayarlar", 34, OpenSettings);
-            _quitButton = AddButton(column, "QuitButton", -854f, 350f, "Çıkış", 34, QuitClicked);
+            AddButton(column, "PlayButton", -385f, 330f, "Düelloya Başla", 38, Play);
+            AddButton(column, "CalibrateButton", -476f, 270f, "Kalibrasyon", 32, () => OpenPhoneSetup(null));
+            AddButton(column, "TutorialButton", -559f, 270f, "Eğitim", 32, PlayTutorial);
+            AddButton(column, "SettingsButton", -642f, 270f, "Ayarlar", 32, OpenSettings);
+            _quitButton = AddButton(column, "QuitButton", -725f, 270f, "Çıkış", 32, QuitClicked);
 
             var status = HudStyle.MakeRect(column, "Status");
             HudStyle.Place(status, Vector2.zero, UiKit.Center, new Vector2(ColumnX, 88f), new Vector2(560f, 90f));
