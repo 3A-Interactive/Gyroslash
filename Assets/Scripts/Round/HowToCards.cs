@@ -20,7 +20,7 @@ namespace Gyroslash.Round
             AddCard(root, 2, "Oku görünce kes", "Düşman saldırırken ok çıkar. Süre bitmeden ok yönünde kes, düşman sersemlesin.", 145f, HudStyle.Gold);
             AddCard(root, 3, "Hedefe yetiş", "Süre bitmeden hedef kadar düşman düşür, yükseltmeni seç. Her 3. raunt boss. Canın biterse koşu biter.", 270f, HudStyle.Ruby);
 
-            UiKit.Button(root, "Back", UiKit.Center, new Vector2(0f, -400f), 320f, "Geri", 34, back);
+            UiKit.Button(root, "Back", UiKit.Center, new Vector2(0f, -400f), 240f, "Geri", 32, back);
             return root;
         }
 

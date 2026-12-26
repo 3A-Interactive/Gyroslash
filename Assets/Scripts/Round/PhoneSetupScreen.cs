@@ -289,12 +289,18 @@ namespace Gyroslash.Round
             _hint = UiKit.Label(_canvas, "Hint", string.Empty, 46, HudStyle.Gold, bottom, new Vector2(0f, 232f), new Vector2(1300f, 64f));
 
             var buttons = HudStyle.MakeRect(_canvas, "Buttons");
-            HudStyle.Stretch(buttons);
+            HudStyle.Place(buttons, bottom, UiKit.Center, new Vector2(0f, 110f), new Vector2(1400f, 80f));
             _buttons = buttons.gameObject;
-            _handButton = UiKit.Button(buttons, "Hand", bottom, new Vector2(-500f, 110f), 320f, string.Empty, 32, ToggleHand);
-            _retryButton = UiKit.Button(buttons, "Retry", bottom, new Vector2(-166f, 110f), 320f, "Tekrar Ara", 32, StartSearch);
-            _mouseButton = UiKit.Button(buttons, "Mouse", bottom, new Vector2(168f, 110f), 320f, "Fareyle Oyna", 32, () => Close(PhoneSetupResult.UseMouse));
-            UiKit.Button(buttons, "Back", bottom, new Vector2(502f, 110f), 320f, "Geri", 32, () => Close(PhoneSetupResult.Cancelled));
+            // Gizlenen düğmenin yeri boş kalmasın, kalanlar ortalansın.
+            var row = _buttons.AddComponent<HorizontalLayoutGroup>();
+            row.spacing = MenuButton.Gap;
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.childControlWidth = row.childControlHeight = false;
+            row.childForceExpandWidth = row.childForceExpandHeight = false;
+            _handButton = UiKit.Button(buttons, "Hand", UiKit.Center, Vector2.zero, 270f, string.Empty, 32, ToggleHand);
+            _retryButton = UiKit.Button(buttons, "Retry", UiKit.Center, Vector2.zero, 270f, "Tekrar Ara", 32, StartSearch);
+            _mouseButton = UiKit.Button(buttons, "Mouse", UiKit.Center, Vector2.zero, 270f, "Fareyle Oyna", 32, () => Close(PhoneSetupResult.UseMouse));
+            UiKit.Button(buttons, "Back", UiKit.Center, Vector2.zero, 270f, "Geri", 32, () => Close(PhoneSetupResult.Cancelled));
             _canvas.gameObject.SetActive(false);
         }
     }

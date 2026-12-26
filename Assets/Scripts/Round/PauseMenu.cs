@@ -235,14 +235,15 @@ namespace Gyroslash.Round
 
             var panel = HudStyle.MakeRect(canvas, "Panel");
             HudStyle.Stretch(panel);
+            panel.anchoredPosition = new Vector2(0f, -110f);
             _panel = panel.gameObject;
             UiKit.Label(panel, "Title", "Duraklatıldı", 84, HudStyle.WitcherBrightGold, UiKit.Center, new Vector2(0f, 370f), new Vector2(900f, 110f));
             _statusText = UiKit.Label(panel, "Status", string.Empty, 40, HudStyle.WitcherBone, UiKit.Center, new Vector2(0f, 290f), new Vector2(1100f, 56f));
 
-            UiKit.Button(panel, "Devam", UiKit.Center, new Vector2(0f, 175f), 460f, "Devam Et", 44, Resume);
-            AddPair(panel, 35f, "Kalibrasyon", OpenPhoneSetup, "Ayarlar", OpenSettings);
-            _swordModeButton = AddPair(panel, -90f, "Nasıl Oynanır", ShowHowTo, string.Empty, GamePreferences.ToggleSwordMode);
-            AddPair(panel, -215f, "Baştan Başla", Restart, "Ana Menü", ReturnToMenu);
+            UiKit.Button(panel, "Devam", UiKit.Center, new Vector2(0f, 170f), 330f, "Devam Et", 38, Resume);
+            AddPair(panel, 79f, "Kalibrasyon", OpenPhoneSetup, "Ayarlar", OpenSettings);
+            _swordModeButton = AddPair(panel, -4f, "Nasıl Oynanır", ShowHowTo, string.Empty, GamePreferences.ToggleSwordMode);
+            AddPair(panel, -87f, "Baştan Başla", Restart, "Ana Menü", ReturnToMenu);
             RefreshSwordMode();
 
             _howTo = HowToCards.Create(canvas, ShowPanel).gameObject;
@@ -257,8 +258,8 @@ namespace Gyroslash.Round
         /// <returns>Sağdaki düğme.</returns>
         private static MenuButton AddPair(RectTransform parent, float y, string left, System.Action onLeft, string right, System.Action onRight)
         {
-            UiKit.Button(parent, left, UiKit.Center, new Vector2(-200f, y), 370f, left, 34, onLeft);
-            return UiKit.Button(parent, "Right", UiKit.Center, new Vector2(200f, y), 370f, right, 34, onRight);
+            UiKit.Button(parent, left, UiKit.Center, new Vector2(-148f, y), 280f, left, 32, onLeft);
+            return UiKit.Button(parent, "Right", UiKit.Center, new Vector2(148f, y), 280f, right, 32, onRight);
         }
     }
 }
