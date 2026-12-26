@@ -121,7 +121,7 @@ namespace Gyroslash.Enemy
             var dodging = state == DefenseState.Dodging;
             if (dodging && _dodge < 0.01f)
                 _dodgeDir = new Vector3(Random.value < 0.5f ? -0.35f : 0.35f, 0f, -0.35f);
-            _dodge = Mathf.MoveTowards(_dodge, dodging ? 1f : 0f, (dodging ? 12f : 4f) * dt);
+            _dodge = Mathf.MoveTowards(_dodge, dodging ? 1f : 0f, (dodging ? 12f : 9f) * dt); // hızlı dön: kaçınma bitince vurulabilir, gövde de orada olsun
 
             // --- Uygula ---
             for (var i = 0; i < _bones.Length; i++)

@@ -5,6 +5,7 @@ using EnemyDefense.Domain;
 using EnemyDefense.FSM;
 using Gyroslash.Combat;
 using Gyroslash.Enemy;
+using Gyroslash.Motion;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -88,6 +89,8 @@ namespace Gyroslash.Round
         private Color _shieldTint = Color.white;
         private float _shownGuard = -1f;
         private const float BossScale = 1.12f;
+        private const float ChampionStepIn = 0.05f;
+        private const float BossStepIn = 0.08f;
         private Vector3 _bodyBaseScale = Vector3.one;
         private int _lastStartCount = -1;
         private int _armorTier = 1;
@@ -318,6 +321,10 @@ namespace Gyroslash.Round
                 _koBlend = 0f;
             else
                 _koBlend = Mathf.MoveTowards(_koBlend, knockedOut ? 1f : 0f, (knockedOut ? 2.8f : 3.2f) * dt);
+
+            // Büyük zırhlı düşman ayaktayken de birebir kılıcın ucunun dışında kalıyordu; bir adım önde dursun.
+            if (enemyVisual != null && enemyVisual.animator != null)
+                enemyVisual.animator.transform.localPosition += Vector3.forward * (BossRound ? BossStepIn : _armorTier == 3 ? ChampionStepIn : 0f);
 
             UpdateGuardPreview(alive && !knockedOut, dt);
             UpdateCounterPose(alive && !knockedOut);
@@ -717,13 +724,13 @@ namespace Gyroslash.Round
                 case CounterPhase.Stagger:
                 {
                     StopGlint();
-                    // Uzun açıkta düşman önce yığılı kalır, son 0.9 saniyede toparlanır.
-                    var progress = Mathf.Clamp01((_phaseTimer - (_staggerDuration - StaggerDuration)) / StaggerDuration);
-                    var recoil = 1f - Smooth(progress);
+                    var stagger = StaggerPose.Evaluate(_phaseTimer, _staggerDuration);
+                    var recoil = stagger.Open;
                     if (enemyVisual != null && enemyVisual.animator != null)
-                        enemyVisual.animator.transform.localPosition += new Vector3(0f, 0f, -0.34f * recoil);
+                        enemyVisual.animator.transform.localPosition += new Vector3(0f, 0f, stagger.Forward);
                     if (_spine != null && enemyVisual != null)
-                        _spine.rotation = Quaternion.AngleAxis(-32f * recoil, enemyVisual.transform.right) * _spine.rotation;
+                        _spine.rotation = Quaternion.AngleAxis(stagger.Sway, enemyVisual.transform.forward) *
+                                          Quaternion.AngleAxis(stagger.Lean, enemyVisual.transform.right) * _spine.rotation;
                     if (_lUpper != null && enemyVisual != null)
                         _lUpper.rotation = Quaternion.AngleAxis(35f * recoil, enemyVisual.transform.forward) * _lUpper.rotation;
                     if (_lHand != null && enemyVisual != null && enemyVisual.shield != null)
