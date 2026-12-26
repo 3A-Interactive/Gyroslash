@@ -8,10 +8,10 @@ namespace Gyroslash.Round
     /// <summary>Koşu göstergeleri: canlar, raunt hedefi, görev, alınan yükseltmeler ve can/uzatma bildirimi.</summary>
     public sealed class RunStatusHud : MonoBehaviour
     {
-        private const float HeartSize = 34f;
+        private const float HeartSize = 44f;
         private const float NoticeSeconds = 1.8f;
 
-        private static readonly Color HeartLost = new Color(0.12f, 0.08f, 0.06f, 0.65f);
+        private static readonly Color HeartLost = new Color(0.45f, 0.38f, 0.32f, 0.45f);
         private static readonly Color Outline = new Color(0.16f, 0.06f, 0.05f, 0.9f);
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
 
@@ -126,12 +126,15 @@ namespace Gyroslash.Round
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            _heartRow = HudStyle.MakeRect(_root.transform, "Lives");
-            HudStyle.Place(_heartRow, TopLeft, new Vector2(0f, 0.5f), new Vector2(30f, -385f), new Vector2(400f, HeartSize));
+            var back = HudStyle.MakeImage(_root.transform, "Back", null, new Color(0.08f, 0.05f, 0.03f, 0.55f));
+            HudStyle.Place(back.rectTransform, TopLeft, TopLeft, new Vector2(20f, -352f), new Vector2(460f, 144f));
 
-            _target = Line("Target", 30, HudStyle.Cream, -425f);
-            _mission = Line("Mission", 22, HudStyle.Gold, -465f);
-            _perks = Line("Perks", 20, HudStyle.Cream, -500f);
+            _heartRow = HudStyle.MakeRect(_root.transform, "Lives");
+            HudStyle.Place(_heartRow, TopLeft, new Vector2(0f, 0.5f), new Vector2(30f, -382f), new Vector2(400f, HeartSize));
+
+            _target = Line("Target", 30, HudStyle.Cream, -412f);
+            _mission = Line("Mission", 22, HudStyle.Gold, -458f);
+            _perks = Line("Perks", 20, HudStyle.Cream, -508f);
 
             _notice = HudStyle.MakeText(_root.transform, "Notice", 46, HudStyle.Ruby, TextAnchor.MiddleCenter);
             HudStyle.Place(_notice.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(1000f, 60f));
@@ -142,7 +145,7 @@ namespace Gyroslash.Round
         private Text Line(string name, int size, Color color, float y)
         {
             var text = HudStyle.MakeText(_root.transform, name, size, color, TextAnchor.UpperLeft);
-            HudStyle.Place(text.rectTransform, TopLeft, TopLeft, new Vector2(32f, y), new Vector2(520f, 36f));
+            HudStyle.Place(text.rectTransform, TopLeft, TopLeft, new Vector2(32f, y), new Vector2(440f, 36f));
             HudStyle.AddOutline(text, Outline, 2f);
             return text;
         }

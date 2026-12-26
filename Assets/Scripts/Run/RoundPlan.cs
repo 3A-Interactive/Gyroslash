@@ -29,7 +29,7 @@ namespace Gyroslash.Round
     public static class RunDirector
     {
         public const int BossEvery = 3;
-        private const float BossHealthMultiplier = 2f;
+        private const float BossHealthMultiplier = 1.75f;
         private const float BossPressure = 0.15f;
         private const float PressurePerRound = 0.09f;
         /// <summary>Hedefler bu süreye göre yazıldı; ayardan süre değişirse hedef de ölçeklenir.</summary>

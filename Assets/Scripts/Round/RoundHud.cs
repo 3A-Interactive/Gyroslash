@@ -729,7 +729,7 @@ namespace Gyroslash.Round
             var target = model.EnemyMaxHealth > 0 ? (float)model.EnemyHealth / model.EnemyMaxHealth : 0f;
             if (_telegraph != null && _nameText != null)
             {
-                var title = _telegraph.CurrentEnemyTitle;
+                var title = round.EnemyTitle;
                 if (_nameText.text != title) _nameText.text = title;
             }
             _healthShown = Mathf.Lerp(_healthShown, target, 1f - Mathf.Exp(-14f * dt));

@@ -49,7 +49,7 @@ namespace Gyroslash.Round
         public IReadOnlyList<PerkDefinition> Offer => _offer;
         public string EnemyTitle => Plan.IsBoss
             ? RunDirector.BossName(Model.RoundNumber)
-            : EnemyCombatTelegraph.TitleForRound(Mathf.Max(1, Model.RoundNumber));
+            : _telegraph != null ? _telegraph.CurrentEnemyTitle : string.Empty;
 
         public event Action<CombatResult, int, bool> ResultApplied;
         /// <summary>Raunt kapandı; hedef tuttu ya da koşu bitti. Ayrıntı için RoundCleared / RunEnded.</summary>
@@ -278,6 +278,7 @@ namespace Gyroslash.Round
             ClearPlayerStun();
             _offer = Array.Empty<PerkDefinition>();
             _clearDelay = clearDelaySeconds;
+            if (_telegraph != null) _telegraph.BossRound = Plan.IsBoss;
             _recentHitSectors.Clear();
             _suppressedAttackId = -1;
             if (_swingJudge != null) _swingJudge.ResetHistory();

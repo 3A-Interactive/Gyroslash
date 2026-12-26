@@ -347,7 +347,10 @@ namespace Gyroslash.Round
                 fakePhone.mouseSensitivity = MouseSensitivityValue;
         }
 
-        /// <summary>Düşmanın tepkisini ayarlar. pressure 0 = koşunun başı, 1 = en zor hali.</summary>
+        /// <summary>
+        /// Düşmanın temel tepkisini ayarlar. pressure 0 = koşunun başı, 1 = en zor hali. EnemyProfile bunun
+        /// üstüne tip ve dalga çarpanı koyduğu için aralık bilerek dar.
+        /// </summary>
         public static void ApplyDifficultyToDefense(EnemyDefenseLink defense, float pressure)
         {
             if (defense == null) return;
@@ -355,13 +358,13 @@ namespace Gyroslash.Round
             switch (Difficulty)
             {
                 case DifficultyPreset.Apprentice:
-                    Configure(120, 90, 65, 40, 0.55f, 0.70f);
+                    Configure(120, 105, 65, 50, 0.55f, 0.65f);
                     break;
                 case DifficultyPreset.Champion:
-                    Configure(75, 55, 25, 10, 0.80f, 0.90f);
+                    Configure(75, 65, 25, 15, 0.80f, 0.85f);
                     break;
                 default:
-                    Configure(95, 70, 45, 20, 0.70f, 0.85f);
+                    Configure(95, 80, 45, 30, 0.70f, 0.80f);
                     break;
             }
 
