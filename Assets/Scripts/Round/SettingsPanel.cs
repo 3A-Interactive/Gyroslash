@@ -866,7 +866,7 @@ namespace Gyroslash.Round
             Color32 dotColor;
             if (hasRealPhone)
             {
-                text = $"Telefon bağlı ({_receiver.DeviceName})";
+                text = _receiver.DeviceName == "-" ? "Telefon bağlı" : $"Telefon bağlı ({_receiver.DeviceName})";
                 dotColor = new Color32(82, 186, 102, 255);
             }
             else if (_receiver != null && _receiver.IsPairing)

@@ -43,8 +43,8 @@ namespace Gyroslash.Round
         public static SwordPointer Instance { get; private set; }
 
         /// <summary>İmleç şu an ekranda mı?</summary>
-        /// <summary>Ayar açık ve telefon veri yolluyor: menüde kılıçla seçilebilir.</summary>
-        public static bool IsUsable => UiPreferences.SwordPointer && Instance != null && Instance._sword != null && Instance._sword.HasLiveData;
+        /// <summary>Ayar açık ve gerçek telefon bağlı: menüde kılıçla seçilebilir.</summary>
+        public static bool IsUsable => UiPreferences.SwordPointer && Instance != null && Instance._receiver != null && Instance._receiver.HasRealPhone;
 
         public bool IsActive => _activeSince >= 0f;
 

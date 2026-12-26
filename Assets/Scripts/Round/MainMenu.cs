@@ -218,7 +218,10 @@ namespace Gyroslash.Round
             if (_connectionText == null || _connectionDot == null) return;
             if (HasPhone)
             {
-                _connectionText.text = $"{_receiver.DeviceName} bağlı\nSeçmek için kılıcını düğmede tut";
+                // Telefon oyundan önce yayına başladıysa adını bilmeyiz.
+                var phone = _receiver.DeviceName == "-" ? "Telefon" : _receiver.DeviceName;
+                var hint = UiPreferences.SwordPointer ? "Seçmek için kılıcını düğmede tut" : "Seçmek için fareyi kullan";
+                _connectionText.text = $"{phone} bağlı\n{hint}";
                 _connectionDot.color = UiKit.Good;
             }
             else if (CombatInputGate.IsFakePhoneActiveOrRestorable)
