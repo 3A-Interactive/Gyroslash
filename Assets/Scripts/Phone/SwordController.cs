@@ -13,7 +13,11 @@ namespace Gyroslash.Phone
     ///   telefonUnity : Android quaternion'unun Unity'ye çevrilmiş hali
     ///   yawFix       : kalibrasyonda bulunan "ileri neresi" düzeltmesi (sadece Y ekseninde)
     ///   mountOffset  : telefonun eksenleri ile kılıç modelinin eksenleri arasındaki sabit fark
+    ///
+    /// telefonUnity son örneğin kendisi değil, SwordMotionSmoother'ın onu şu ana taşımış halidir.
+    /// Sıra: PhoneReceiver'dan (0) sonra, yoksa örnekler bir kare geç görünür; AttackDetector'dan (100) önce.
     /// </summary>
+    [DefaultExecutionOrder(50)]
     public class SwordController : MonoBehaviour
     {
         [Header("Bağlantılar")]
@@ -29,6 +33,9 @@ namespace Gyroslash.Phone
         [Tooltip("0 = yumuşatma yok (en düşük gecikme). Titreme olursa 0.2-0.5 dene; her yumuşatma gecikme ekler.")]
         [Range(0f, 0.95f)]
         public float smoothing = 0f;
+
+        [Tooltip("Paketler arasında kılıcı jiroskop hızıyla yürüt. Kapalıysa son örnek olduğu gibi gösterilir (Wi-Fi takılınca sıçrar).")]
+        public bool predictBetweenSamples = true;
 
         [Tooltip("PC'de yeniden ortalama tuşu.")]
         public Key recenterKey = Key.R;
@@ -71,6 +78,7 @@ namespace Gyroslash.Phone
         private bool _calibrated;
         private Quaternion _lastPhoneUnity = Quaternion.identity;
         private readonly HandPositionEstimator _position = new HandPositionEstimator();
+        private readonly SwordMotionSmoother _motion = new SwordMotionSmoother();
         private Vector3 _restLocalPosition;
         private long _lastPositionSampleMs = -1;
 
@@ -110,8 +118,11 @@ namespace Gyroslash.Phone
             if (!_calibrated && autoRecenterOnFirstSample)
                 Recenter();
 
+            // Açısal hız GyroToUnityLocal'den ham gelir: saldırı algılama tahmine değil ölçüme bakar.
             var phoneWorld = _yawFix * phoneUnity;              // telefonun düzeltilmiş yönelimi
-            var target = phoneWorld * Quaternion.Euler(mountOffsetEuler);
+            ReadSamples(s, phoneUnity);
+            var shown = predictBetweenSamples ? _motion.Rotation : phoneUnity;
+            var target = _yawFix * shown * Quaternion.Euler(mountOffsetEuler);
 
             // Açısal hız: telefon-yerel → dünya. (mountOffset açısal hızı değiştirmez, aynı cisim.)
             var omegaLocal = PhoneOrientation.GyroToUnityLocal(s.Gx, s.Gy, s.Gz);
@@ -135,34 +146,43 @@ namespace Gyroslash.Phone
             UpdatePosition();
         }
 
+        /// <summary>Bu karede gelen örnekleri konum tahminine ve ara doldurucuya ver.</summary>
+        private void ReadSamples(PhoneSample latest, Quaternion phoneUnity)
+        {
+            var now = Time.unscaledTimeAsDouble;
+            var track = trackPosition && receiver.IsConnected;
+            if (!track) ResetPosition();
+
+            foreach (var s in receiver.NewSamples)
+            {
+                _motion.ObserveClock(now, s.PhoneTimeMs);
+                if (!track || !s.HasAcceleration)
+                    continue;
+                var dt = _lastPositionSampleMs < 0 ? 0f : (s.PhoneTimeMs - _lastPositionSampleMs) / 1000f;
+                _lastPositionSampleMs = s.PhoneTimeMs;
+
+                _position.Step(dt,
+                    PhoneOrientation.AccelerationToUnityLocal(s.Ax, s.Ay, s.Az),
+                    _yawFix * PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw),
+                    PhoneOrientation.GyroToUnityLocal(s.Gx, s.Gy, s.Gz),
+                    positionSettings);
+            }
+
+            if (receiver.NewSamples.Count > 0 || !_motion.HasSample)
+                _motion.SetSample(now, latest.PhoneTimeMs, phoneUnity,
+                    PhoneOrientation.GyroToUnityLocal(latest.Gx, latest.Gy, latest.Gz),
+                    _position.Offset, _position.Velocity * positionSettings.gain);
+            else
+                _motion.Advance(now);
+        }
+
         private void UpdatePosition()
         {
-            if (!trackPosition || !receiver.IsConnected)
-            {
-                ResetPosition();
-            }
-            else
-            {
-                foreach (var s in receiver.NewSamples)
-                {
-                    if (!s.HasAcceleration)
-                        continue;
-                    var dt = _lastPositionSampleMs < 0 ? 0f : (s.PhoneTimeMs - _lastPositionSampleMs) / 1000f;
-                    _lastPositionSampleMs = s.PhoneTimeMs;
-
-                    _position.Step(dt,
-                        PhoneOrientation.AccelerationToUnityLocal(s.Ax, s.Ay, s.Az),
-                        _yawFix * PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw),
-                        PhoneOrientation.GyroToUnityLocal(s.Gx, s.Gy, s.Gz),
-                        positionSettings);
-                }
-            }
-
             var view = reference != null ? reference.rotation : Quaternion.identity;
             var arm = trackPosition
                 ? HandPositionEstimator.ArmOffset(Quaternion.Inverse(view) * BladeDirection, positionSettings.forearmLength)
                 : Vector3.zero;
-            PositionOffset = view * (arm + _position.Offset);
+            PositionOffset = view * (arm + (predictBetweenSamples ? _motion.Hand : _position.Offset));
             HandSlideVelocity = view * _position.Velocity;
             transform.position = RestPosition() + PositionOffset;
         }
@@ -178,6 +198,7 @@ namespace Gyroslash.Phone
         private void ResetPosition()
         {
             _position.Reset();
+            _motion.ResetHand();
             _lastPositionSampleMs = -1;
         }
 
