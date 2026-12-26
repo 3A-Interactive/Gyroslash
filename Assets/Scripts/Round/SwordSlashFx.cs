@@ -99,7 +99,8 @@ namespace Gyroslash.Round
                 if (_recoilEuler.sqrMagnitude < 0.004f) _recoilEuler = Vector3.zero;
             }
 
-            var idleBob = stunned
+            // Canlı takipte kılıç kendi kendine oynamasın, elden kopuk duruyor.
+            var idleBob = stunned || (_sword != null && _sword.HasLiveData)
                 ? Vector3.zero
                 : new Vector3(0f, Mathf.Sin(Time.time * 1.8f) * 0.006f, 0f);
             _swordModel.localPosition = _modelRestPos + idleBob + _recoilOffset + _stunOffset;
@@ -114,7 +115,7 @@ namespace Gyroslash.Round
             var swingMode = _swing != null && _swing.IsModeActive;
             var cutting = swingMode
                 ? _swing.IsCutting
-                : _detector.IsAttacking && _detector.CurrentTipSpeed >= 5.0f;
+                : _detector.IsAttacking && _detector.CurrentTipSpeed >= 3.6f;
 
             if (_detector.IsAttacking) _peakSpeed = Mathf.Max(_peakSpeed, _detector.CurrentTipSpeed);
             else if (!cutting) _peakSpeed = 0f;

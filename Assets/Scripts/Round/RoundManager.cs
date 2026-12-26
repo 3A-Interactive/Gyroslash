@@ -50,6 +50,7 @@ namespace Gyroslash.Round
             if (FindAnyObjectByType<ArenaEnvironment>() == null) gameObject.AddComponent<ArenaEnvironment>();
             _swingJudge = SwingJudge.Ensure(gameObject);
             SwordSwingAnimator.Ensure(gameObject);
+            SwordModeNotice.Ensure(gameObject);
             SwordSlashFx.Ensure(gameObject);
             CombatImpactFx.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
@@ -57,6 +58,7 @@ namespace Gyroslash.Round
             GamePreferences.ApplyTo(settings);
             GamePreferences.ApplyDifficultyToDefense(defense);
             GamePreferences.ApplyMouseSensitivity();
+            GamePreferences.ApplySwordHand();
             Model = new RoundModel(settings);
         }
 
@@ -202,6 +204,7 @@ namespace Gyroslash.Round
             if (_swingJudge != null) _swingJudge.ResetHistory();
             GamePreferences.ApplyDifficultyToDefense(defense);
             GamePreferences.ApplyMouseSensitivity();
+            GamePreferences.ApplySwordHand();
             Model.Start(roundNumber);
             defense.Coordinator.StartRound();
             Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} başladı: {settings.durationSeconds:0} sn, düşman canı={Model.EnemyMaxHealth}");

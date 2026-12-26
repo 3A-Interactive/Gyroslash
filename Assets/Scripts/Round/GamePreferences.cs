@@ -32,6 +32,7 @@ namespace Gyroslash.Round
         private const string VSyncKey = "Gyroslash.VSync";
         private const string TargetFpsKey = "Gyroslash.TargetFps";
         private const string SwordModeKey = "Gyroslash.SwordMode";
+        private const string LeftHandedKey = "Gyroslash.LeftHanded";
         private const string ImpactShakeKey = "Gyroslash.ImpactShake";
 
         private static readonly int[] DurationChoices = { 45, 60, 90 };
@@ -47,6 +48,8 @@ namespace Gyroslash.Round
         public static bool VSyncEnabled { get; private set; } = true;
         public static int TargetFrameRate { get; private set; }
         public static SwordMode SwordMode { get; private set; } = SwordMode.Direct;
+        /// <summary>Solak: kılıç sol elde durur.</summary>
+        public static bool LeftHanded { get; private set; }
         /// <summary>Vuruş duraklaması ve kamera itmesi.</summary>
         public static bool ImpactShakeEnabled { get; private set; } = true;
         public static int BestScore { get; private set; }
@@ -76,6 +79,7 @@ namespace Gyroslash.Round
             var fps = PlayerPrefs.GetInt(TargetFpsKey, 0);
             TargetFrameRate = System.Array.IndexOf(TargetFpsChoices, fps) >= 0 ? fps : 0;
             SwordMode = PlayerPrefs.GetInt(SwordModeKey, 0) == (int)SwordMode.Swing ? SwordMode.Swing : SwordMode.Direct;
+            LeftHanded = PlayerPrefs.GetInt(LeftHandedKey, 0) != 0;
             ImpactShakeEnabled = PlayerPrefs.GetInt(ImpactShakeKey, 1) != 0;
             BestScore = Mathf.Max(0, PlayerPrefs.GetInt(BestScoreKey, 0));
             BestRound = Mathf.Max(0, PlayerPrefs.GetInt(BestRoundKey, 0));
@@ -152,6 +156,23 @@ namespace Gyroslash.Round
         {
             EnsureLoaded();
             return SwordMode == SwordMode.Swing ? "Savurma" : "Birebir";
+        }
+
+        public static void ToggleSwordHand()
+        {
+            EnsureLoaded();
+            LeftHanded = !LeftHanded;
+            PlayerPrefs.SetInt(LeftHandedKey, LeftHanded ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplySwordHand();
+            Changed?.Invoke();
+        }
+
+        public static void ApplySwordHand()
+        {
+            EnsureLoaded();
+            var sword = UnityEngine.Object.FindAnyObjectByType<SwordController>();
+            if (sword != null) sword.leftHanded = LeftHanded;
         }
 
         public static void ToggleImpactShake()
@@ -232,7 +253,9 @@ namespace Gyroslash.Round
             VSyncEnabled = true;
             TargetFrameRate = 0;
             SwordMode = SwordMode.Direct;
+            LeftHanded = false;
             ImpactShakeEnabled = true;
+            PlayerPrefs.SetInt(LeftHandedKey, 0);
             PlayerPrefs.SetInt(SwordModeKey, (int)SwordMode);
             PlayerPrefs.SetInt(ImpactShakeKey, 1);
             PlayerPrefs.SetInt(DurationKey, RoundDurationSeconds);
@@ -243,6 +266,7 @@ namespace Gyroslash.Round
             PlayerPrefs.SetInt(TargetFpsKey, 0);
             PlayerPrefs.Save();
             ApplyMouseSensitivity();
+            ApplySwordHand();
             ApplyDisplaySettings();
             AudioPreferences.ResetDefaults();
             Changed?.Invoke();

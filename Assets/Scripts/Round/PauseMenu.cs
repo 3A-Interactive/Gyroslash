@@ -20,6 +20,7 @@ namespace Gyroslash.Round
         private RectTransform _panelRect;
         private Text _statusText;
         private MenuButton _quitButton;
+        private MenuButton _swordModeButton;
         private MainMenu _mainMenu;
         private float _quitConfirmUntil;
 
@@ -62,8 +63,16 @@ namespace Gyroslash.Round
             }
         }
 
+        private void OnEnable() => GamePreferences.Changed += RefreshSwordMode;
+
+        private void RefreshSwordMode()
+        {
+            if (_swordModeButton != null) _swordModeButton.SetLabel($"Kılıç: {GamePreferences.SwordModeLabel()}");
+        }
+
         private void OnDisable()
         {
+            GamePreferences.Changed -= RefreshSwordMode;
             if (IsPaused) Resume();
         }
 
@@ -196,7 +205,9 @@ namespace Gyroslash.Round
             AddButton(mainRect, "Devam", 0f, -165f, 280f, "Devam Et", Resume);
             AddButton(mainRect, "Yeniden", 0f, -250f, 280f, "Yeniden Başla", Restart);
             AddButton(mainRect, "NasilOynanir", 0f, -335f, 280f, "Nasıl Oynanır", () => SetHowToVisible(true));
-            AddButton(mainRect, "AnaMenu", 0f, -420f, 280f, "Ana Menü", ReturnToMenu);
+            AddButton(mainRect, "AnaMenu", -150f, -420f, 280f, "Ana Menü", ReturnToMenu);
+            _swordModeButton = AddButton(mainRect, "KilicModu", 150f, -420f, 280f, "", GamePreferences.ToggleSwordMode);
+            RefreshSwordMode();
             AddButton(mainRect, "Ortala", -130f, -505f, 240f, "Kılıcı Ortala", CombatInputGate.RecenterSword);
             _quitButton = AddButton(mainRect, "Cikis", 130f, -505f, 240f, "Çıkış", QuitClicked);
 
@@ -216,6 +227,7 @@ namespace Gyroslash.Round
             howToText.text =
                 "• Gerçek telefon: burada Kılıcı Ortala'ya, telefonda Kalibrasyon'a bas; geniş açıyla kes.\n"
                 + "• Fare kontrolü: sağ tık basılı tutarak döndür, sol tıkla savur (F2 aç/kapa, R ortalar).\n"
+                + "• Kılıç modu: M tuşu Birebir ve Savurma arasında geçirir.\n"
                 + "• Güçlü Kesik & Gard Kırma: hızlı geniş vuruş +50; 3 farklı yönden vuruş Gard Kırar (+250).\n"
                 + "• Savuşturma: beliren ok yönünde kesersen +300 puan ve düşman sersemler.\n"
                 + "• Sersemlik: kesemezsen 2,2 sn kılıç kilitlenir ve kombo sıfırlanır.";

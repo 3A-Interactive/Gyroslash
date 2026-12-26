@@ -41,6 +41,9 @@ namespace Gyroslash.Phone
         public bool trackPosition = true;
         public HandPositionSettings positionSettings = new HandPositionSettings();
 
+        /// <summary>Solak: kılıç ekranın solunda durur. Dönüş ve saldırı yönü değişmez, sadece duruş yeri aynalanır.</summary>
+        [System.NonSerialized] public bool leftHanded;
+
         /// <summary>Kılıcın dünyadaki yönelimi (pivot'un rotation'ı).</summary>
         public Quaternion SwordRotation { get; private set; } = Quaternion.identity;
 
@@ -49,6 +52,9 @@ namespace Gyroslash.Phone
 
         /// <summary>Kılıcın açısal hızı, dünya koordinatlarında, rad/s. AttackDetector kullanacak.</summary>
         public Vector3 AngularVelocity { get; private set; }
+
+        /// <summary>Elin dönüşten bağımsız hızı (kolu yana itmek gibi), dünya koordinatlarında, m/s.</summary>
+        public Vector3 HandSlideVelocity { get; private set; }
 
         /// <summary>Kılıcın merkezine göre kayması, dünya koordinatlarında, metre.</summary>
         public Vector3 PositionOffset { get; private set; }
@@ -92,7 +98,10 @@ namespace Gyroslash.Phone
                 Recenter();
 
             if (receiver == null || !receiver.HasSample)
+            {
+                transform.position = RestPosition();
                 return;
+            }
 
             var s = receiver.LatestSample;
             var phoneUnity = PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw);
@@ -144,15 +153,26 @@ namespace Gyroslash.Phone
                     _position.Step(dt,
                         PhoneOrientation.AccelerationToUnityLocal(s.Ax, s.Ay, s.Az),
                         _yawFix * PhoneOrientation.ToUnity(s.Qx, s.Qy, s.Qz, s.Qw),
-                        new Vector3(s.Gx, s.Gy, s.Gz).magnitude,
+                        PhoneOrientation.GyroToUnityLocal(s.Gx, s.Gy, s.Gz),
                         positionSettings);
                 }
             }
 
-            PositionOffset = reference != null ? reference.rotation * _position.Offset : _position.Offset;
-            var parent = transform.parent;
-            var rest = parent != null ? parent.TransformPoint(_restLocalPosition) : _restLocalPosition;
-            transform.position = rest + PositionOffset;
+            var view = reference != null ? reference.rotation : Quaternion.identity;
+            var arm = trackPosition
+                ? HandPositionEstimator.ArmOffset(Quaternion.Inverse(view) * BladeDirection, positionSettings.forearmLength)
+                : Vector3.zero;
+            PositionOffset = view * (arm + _position.Offset);
+            HandSlideVelocity = view * _position.Velocity;
+            transform.position = RestPosition() + PositionOffset;
+        }
+
+        /// <summary>Elin kaymasız duruş yeri, dünya koordinatlarında.</summary>
+        public Vector3 RestPosition()
+        {
+            var local = _restLocalPosition;
+            if (leftHanded) local.x = -local.x;
+            return transform.parent != null ? transform.parent.TransformPoint(local) : local;
         }
 
         private void ResetPosition()

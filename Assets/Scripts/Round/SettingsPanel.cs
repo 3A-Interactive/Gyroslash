@@ -77,6 +77,8 @@ namespace Gyroslash.Round
         private Text _fpsValue;
         private Text _swordModeValue;
         private Image _swordModeDot;
+        private Text _swordHandValue;
+        private Image _swordHandDot;
         private Text _impactShakeValue;
         private Image _impactShakeDot;
         private readonly List<Image> _fpsPips = new List<Image>();
@@ -332,6 +334,10 @@ namespace Gyroslash.Round
             var row3 = CreateRow(page, 3, "Telefon Bağlantısı",
                 "Aynı Wi-Fi'da hem burada Kılıcı Ortala'ya hem telefonda Kalibrasyon'a bas, IP yazmadan bağlanır.");
             BuildStatusReadout(row3, out _controlsConnDot, out _controlsConnValue);
+
+            var row4 = CreateRow(page, 4, "Kılıç Eli",
+                "Solaksan Sol yap: kılıç ekranın soluna geçer. Saldırı yönleri değişmez, nereye savurursan oraya vurur.");
+            BuildToggleStepperControl(row4, out _swordHandValue, out _swordHandDot, GamePreferences.ToggleSwordHand);
         }
 
         private void BuildAudioPage(RectTransform page)
@@ -496,8 +502,8 @@ namespace Gyroslash.Round
         private static string SwordModeDescription()
         {
             return GamePreferences.SwordMode == SwordMode.Swing
-                ? "Savurma: Saldırın algılanınca kılıç o yönde hazır bir savurma yapar, sonra telefonu takibe döner (kısayol: F4)."
-                : "Birebir: Kılıç telefonun hareketini her an aynen takip eder, vuruş kılıç değince sayılır (kısayol: F4).";
+                ? "Savurma: Saldırın algılanınca kılıç o yönde hazır bir savurma yapar, sonra telefonu takibe döner (kısayol: M ya da F4)."
+                : "Birebir: Kılıç telefonun hareketini her an aynen takip eder, vuruş kılıç değince sayılır (kısayol: M ya da F4).";
         }
 
         private static string DifficultyDescription()
@@ -782,6 +788,8 @@ namespace Gyroslash.Round
             var swingMode = GamePreferences.SwordMode == SwordMode.Swing;
             if (_swordModeValue != null) _swordModeValue.text = GamePreferences.SwordModeLabel();
             if (_swordModeDot != null) _swordModeDot.color = swingMode ? new Color32(196, 146, 52, 255) : new Color32(82, 186, 102, 255);
+            if (_swordHandValue != null) _swordHandValue.text = GamePreferences.LeftHanded ? "Sol" : "Sağ";
+            if (_swordHandDot != null) _swordHandDot.color = GamePreferences.LeftHanded ? new Color32(196, 146, 52, 255) : new Color32(82, 186, 102, 255);
             if (_impactShakeValue != null) _impactShakeValue.text = GamePreferences.ImpactShakeEnabled ? "Açık" : "Kapalı";
             if (_impactShakeDot != null) _impactShakeDot.color = GamePreferences.ImpactShakeEnabled ? new Color32(82, 186, 102, 255) : new Color32(142, 62, 54, 255);
 

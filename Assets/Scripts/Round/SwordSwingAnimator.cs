@@ -51,7 +51,8 @@ namespace Gyroslash.Round
         private const float QuickFlickSpeed = 7f;      // rad/s
         private const float MaxCatchUpSeconds = 0.04f;
 
-        private const Key ToggleKey = Key.F4;
+        private const Key ToggleKey = Key.M;
+        private const Key AlternateToggleKey = Key.F4;
 
         private enum Step { None, Strike, Follow, Bounce, Recover }
 
@@ -69,7 +70,7 @@ namespace Gyroslash.Round
         private float _angleGoal;
         private float _rollSign = 1f;
         private Quaternion _from;
-        private Vector3 _fromOffset;
+        private Vector3 _fromHand;
         private bool _blocked;
 
         // Süren ya da son saldırının ham bilgileri; geri çekmeyi ayırt etmek için.
@@ -79,9 +80,8 @@ namespace Gyroslash.Round
         private AttackEvent _pendingReturn;
         private float _pendingSince;
 
-        // Pivot'un konumunu başka bir script de sürebilir; sadece kendi eklediğimiz kaymayı geri alırız.
-        private Vector3 _offset;
-        private Vector3 _writtenPosition;
+        // Son yazdığımız poz; el, kılıcın kaymasız duruş yerine göredir.
+        private Vector3 _lastHand;
 
         /// <summary>Bıçak şu an kesiyor mu? (iz efekti için)</summary>
         public bool IsCutting => _step == Step.Follow || (_step == Step.Strike && _time >= GatherSeconds);
@@ -125,7 +125,8 @@ namespace Gyroslash.Round
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current[ToggleKey].wasPressedThisFrame)
+            var keyboard = Keyboard.current;
+            if (keyboard != null && (keyboard[ToggleKey].wasPressedThisFrame || keyboard[AlternateToggleKey].wasPressedThisFrame))
                 GamePreferences.ToggleSwordMode();
 
             GamePreferences.EnsureLoaded();
@@ -247,7 +248,7 @@ namespace Gyroslash.Round
                 case Step.Recover:
                 {
                     var u = Smooth(Mathf.Clamp01(_time / RecoverSeconds));
-                    Write(Quaternion.Slerp(_from, _sword.SwordRotation, u), Vector3.Lerp(_fromOffset, Vector3.zero, u));
+                    Write(Quaternion.Slerp(_from, _sword.SwordRotation, u), Vector3.Lerp(_fromHand, _sword.PositionOffset, u));
                     if (u >= 1f) Finish();
                     return;
                 }
@@ -258,7 +259,7 @@ namespace Gyroslash.Round
         {
             // Birebir takip bu karede pivot'u çoktan yazdı; süren bir animasyon varsa son pozumuzdan devam et.
             _from = _step == Step.None ? _sword.SwordRotation : _lastRotation;
-            _fromOffset = _offset;
+            _fromHand = _step == Step.None ? _sword.PositionOffset : _lastHand;
             _step = step;
             _time = 0f;
         }
@@ -266,7 +267,7 @@ namespace Gyroslash.Round
         private void Finish()
         {
             _step = Step.None;
-            Write(_sword.SwordRotation, Vector3.zero);
+            Write(_sword.SwordRotation, _sword.PositionOffset);
         }
 
         private Quaternion _lastRotation = Quaternion.identity;
@@ -280,7 +281,7 @@ namespace Gyroslash.Round
             var offset = view != null ? view.rotation * (side + lunge) : side + lunge;
             Write(
                 Quaternion.Slerp(_from, SwingRotation(progress), blend),
-                Vector3.Lerp(_fromOffset, offset, blend));
+                Vector3.Lerp(_fromHand, offset, blend));
         }
 
         /// <summary>progress: -1 savurmanın başı, 0 düşmanın üstü, +1 sonu. Bıçağın ağzı hep gidiş yönüne bakar.</summary>
@@ -290,7 +291,7 @@ namespace Gyroslash.Round
             var right = view != null ? view.right : Vector3.right;
             var up = view != null ? view.up : Vector3.up;
 
-            var aim = (_target.transform.position + Vector3.up * 1.15f - _sword.transform.position + _offset).normalized;
+            var aim = (_target.transform.position + Vector3.up * 1.15f - _sword.RestPosition()).normalized;
             var radians = _angle * Mathf.Deg2Rad;
             var travel = Vector3.ProjectOnPlane(right * Mathf.Cos(radians) + up * Mathf.Sin(radians), aim).normalized;
 
@@ -300,14 +301,10 @@ namespace Gyroslash.Round
             return Quaternion.LookRotation(blade, Vector3.Cross(blade, tangent) * _rollSign);
         }
 
-        private void Write(Quaternion rotation, Vector3 worldOffset)
+        private void Write(Quaternion rotation, Vector3 hand)
         {
-            var pivot = _sword.transform;
-            var basePosition = pivot.position;
-            if (pivot.localPosition == _writtenPosition) basePosition -= _offset;
-            pivot.SetPositionAndRotation(basePosition + worldOffset, rotation);
-            _offset = worldOffset;
-            _writtenPosition = pivot.localPosition;
+            _sword.transform.SetPositionAndRotation(_sword.RestPosition() + hand, rotation);
+            _lastHand = hand;
             _lastRotation = rotation;
         }
 
