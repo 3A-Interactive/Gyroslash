@@ -82,6 +82,8 @@ namespace Gyroslash.Round
         private Text _fpsValue;
         private Text _swordModeValue;
         private Image _swordModeDot;
+        private Text _vibrationValue;
+        private Image _vibrationDot;
         private Text _swordHandValue;
         private Image _swordHandDot;
         private Text _impactShakeValue;
@@ -344,6 +346,10 @@ namespace Gyroslash.Round
             var row4 = CreateRow(page, 4, "Kılıç Eli",
                 "Solaksan Sol yap: kılıç ekranın soluna geçer. Saldırı yönleri değişmez, nereye savurursan oraya vurur.");
             BuildToggleStepperControl(row4, out _swordHandValue, out _swordHandDot, GamePreferences.ToggleSwordHand);
+
+            var row5 = CreateRow(page, 5, "Telefon Titreşimi",
+                "Vuruşta ve savuşturmada telefon elinde titrer. Kapatırsan pil daha az gider.");
+            BuildToggleStepperControl(row5, out _vibrationValue, out _vibrationDot, GamePreferences.TogglePhoneVibration);
         }
 
         private void BuildAudioPage(RectTransform page)
@@ -792,6 +798,8 @@ namespace Gyroslash.Round
             var swingMode = GamePreferences.SwordMode == SwordMode.Swing;
             if (_swordModeValue != null) _swordModeValue.text = GamePreferences.SwordModeLabel();
             if (_swordModeDot != null) _swordModeDot.color = swingMode ? new Color32(196, 146, 52, 255) : new Color32(82, 186, 102, 255);
+            if (_vibrationValue != null) _vibrationValue.text = GamePreferences.PhoneVibrationEnabled ? "Açık" : "Kapalı";
+            if (_vibrationDot != null) _vibrationDot.color = GamePreferences.PhoneVibrationEnabled ? new Color32(82, 186, 102, 255) : new Color32(142, 62, 54, 255);
             if (_swordHandValue != null) _swordHandValue.text = GamePreferences.LeftHanded ? "Sol" : "Sağ";
             if (_swordHandDot != null) _swordHandDot.color = GamePreferences.LeftHanded ? new Color32(196, 146, 52, 255) : new Color32(82, 186, 102, 255);
             if (_impactShakeValue != null) _impactShakeValue.text = GamePreferences.ImpactShakeEnabled ? "Açık" : "Kapalı";
