@@ -89,6 +89,7 @@ namespace Gyroslash.Phone
         private bool _sharedFromLocalhost = true;
         private double _pairingUntilMs;      // bu ana kadar yeni bir telefonun hello'su kabul edilir
         private IPAddress _pairedAddress;    // son eşleşen telefon
+        private IPEndPoint _phone;           // son örneği yollayan telefon; ona cevap buradan gider
 
         private readonly ConcurrentQueue<string> _commands = new ConcurrentQueue<string>();
 
@@ -245,7 +246,7 @@ namespace Gyroslash.Phone
             switch (packet.type)
             {
                 case PhonePacket.TypeSample:
-                    HandleSample(packet, IPAddress.IsLoopback(sender.Address));
+                    HandleSample(packet, sender);
                     break;
 
                 case PhonePacket.TypeHello:
@@ -258,7 +259,7 @@ namespace Gyroslash.Phone
             }
         }
 
-        private void HandleSample(PhonePacket p, bool fromLocalhost)
+        private void HandleSample(PhonePacket p, IPEndPoint sender)
         {
             if (p.q == null || p.q.Length < 4)
                 return;
@@ -293,16 +294,31 @@ namespace Gyroslash.Phone
                 if (_sharedSamples.Count >= MaxPendingSamples)
                     _sharedSamples.RemoveAt(0);
                 _sharedSamples.Add(sample);
-                _sharedFromLocalhost = fromLocalhost;
+                _sharedFromLocalhost = IPAddress.IsLoopback(sender.Address);
+                _phone = sender;
                 _sharedCountThisSecond++;
             }
         }
 
-        private void SendAck(IPEndPoint to)
+        private void SendAck(IPEndPoint to) => Send("{\"type\":\"ack\"}", to);
+
+        /// <summary>
+        /// Bağlı gerçek telefona mesaj yollar (titreşim gibi). Cevap ya da tekrar yok: kaybolursa kaybolur.
+        /// Telefon mesajı kabul etsin diye hello'yu dinleyen soketten, yani 9000'den çıkar.
+        /// </summary>
+        public void SendToPhone(string json)
+        {
+            if (!HasRealPhone) return;
+            IPEndPoint to;
+            lock (_lock) to = _phone;
+            if (to != null) Send(json, to);
+        }
+
+        private void Send(string json, IPEndPoint to)
         {
             try
             {
-                var bytes = Encoding.UTF8.GetBytes("{\"type\":\"ack\"}");
+                var bytes = Encoding.UTF8.GetBytes(json);
                 _client?.Send(bytes, bytes.Length, to);
             }
             catch (Exception) { /* telefon gitmiş olabilir */ }
