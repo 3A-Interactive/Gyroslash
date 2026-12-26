@@ -17,3 +17,4 @@ Her karar 1-3 satır. Yeni karar en alta eklenir.
 | K12 | 2026-12-16 | Repolar ikiye indi: `Gyroslash` (oyun + AI paketi + `docs/plan`) ve `mobile`. `plan-v2` ve `enemy-state-machine` arşivlendi. | Aynı kod/belge iki yerde durunca hangisinin güncel olduğu karışıyordu. |
 | K13 | 2026-12-16 | Düşmanın karşı saldırısı ve parry oyunda kalıyor (K3'teki "düello yok" kuralına istisna). | Latif ekledi; oyunun monotonluğunu kırdı. |
 | K14 | 2026-12-24 | Kılıç kısa el hamlelerini de takip eder (ivmenin çift integrali, merkeze dönen ve menzili sınırlı). K6'daki "konum yok" bununla değişti; saldırı yorumu hâlâ açı + hız, saplama yok. | Yiğit VR kolu hissi istedi. Çift integral kaydığı için kalıcı 1:1 konum vermez. |
+| K15 | 2026-12-26 | Tek 60 sn maç yerine **koşu**: can, raunt hedefi, her 3. rauntta boss, raunt arası yükseltme, kalıcı rütbe ve görev. | Kaybetme riski ve biriken bir şey yoktu; tekrar oynatacak sebep gerekiyordu. |

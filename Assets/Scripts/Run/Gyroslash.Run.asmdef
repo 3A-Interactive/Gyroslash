@@ -1,0 +1,6 @@
+{
+    "name": "Gyroslash.Run",
+    "rootNamespace": "Gyroslash.Round",
+    "references": ["EnemyDefense.Runtime"],
+    "autoReferenced": true
+}

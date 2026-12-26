@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EnemyDefense.Combatants;
 using EnemyDefense.Domain;
 using EnemyDefense.FSM;
 using Gyroslash.Combat;
@@ -17,11 +18,22 @@ namespace Gyroslash.Round
             Idle,
             Telegraph,
             Strike,
-            Stagger
+            Stagger,
+            ChainPause
         }
 
         private const float StrikeDuration = 0.28f;
         private const float StaggerDuration = 0.90f;
+        private const float PerfectStaggerDuration = 1.50f;
+        private const float ChainPauseDuration = 0.30f;
+        /// <summary>Zincirin ikinci vuruşu bu kadar kısa sürer.</summary>
+        private const float ChainWindowScale = 0.80f;
+        /// <summary>Aldatmada sahte yön, sürenin bu kadarında gösterilir; sonra süre baştan işler.</summary>
+        private const float FeintPortion = 0.40f;
+        /// <summary>Vuruşa bu kadar kala savuşturmak "kusursuz"dur. Parıltının ve HUD'un kızardığı an ile aynı.</summary>
+        public const float PerfectParryProgress = 0.68f;
+        private const float RiposteDelay = 0.35f;
+        private const int GuardBreakPoints = 250;
         private const float InitialCooldown = 2.8f;
         private const float MinParryDelay = 0.16f;
         private const float MaxAngleErrorDeg = 34f;
@@ -67,6 +79,16 @@ namespace Gyroslash.Round
         private CounterPhase _phase = CounterPhase.Idle;
         private int _counterDirIndex = -1;
         private int _blocksSinceCounter;
+        private CounterPlanner _planner;
+        private CounterMove _move;
+        private bool _showingFeint;
+        private bool _chainFollowUp;
+        private bool _riposteReady;
+        private float _staggerDuration = StaggerDuration;
+        private Color _shieldTint = Color.white;
+        private float _shownGuard = -1f;
+        private const float BossScale = 1.12f;
+        private Vector3 _bodyBaseScale = Vector3.one;
         private int _lastStartCount = -1;
         private int _armorTier = 1;
         private float _cooldown = InitialCooldown;
@@ -86,14 +108,30 @@ namespace Gyroslash.Round
         public float TargetSwingAngle { get; private set; }
         public string CounterDirectionLabel { get; private set; } = string.Empty;
 
-        public string CurrentEnemyTitle => TitleForRound(_armorTier);
+        public string CurrentEnemyTitle => Profile.Title;
 
         public static string TitleForRound(int roundNumber)
         {
             return roundNumber >= 3 ? "Arena Şampiyonu" : roundNumber == 2 ? "Zırhlı Gladyatör" : "Savaşçı";
         }
 
+        /// <summary>Şu anki düşmanın tipi.</summary>
+        public EnemyProfile Profile { get; private set; } = EnemyProfile.Warrior;
+        /// <summary>Patron rauntu mu? Raunt başlamadan önce verilir; o rauntun düşmanı patron gibi görünür ve dövüşür.</summary>
+        public bool BossRound { get; set; }
+        /// <summary>Gard dayanıklılığı. Gösterge için Guard.Fraction (0-1) ve Guard.IsBroken yeter.</summary>
+        public GuardStamina Guard { get; } = new GuardStamina(EnemyProfile.Warrior.GuardMax, EnemyProfile.Warrior.GuardBreakSeconds);
+        public bool IsGuardBroken => Guard.IsBroken;
+
         public event Action<string> CounterStarted;
+        /// <summary>Düşman aldattı: yön değişti, yeni yönün yazısı.</summary>
+        public event Action<string> CounterRedirected;
+        /// <summary>Son anda yapılan savuşturma. RoundManager.ParryResolved'dan hemen önce gelir.</summary>
+        public event Action PerfectParried;
+        /// <summary>Gard kırıldı; düşman bu kadar saniye açıkta.</summary>
+        public event Action<float> GuardBroken;
+        /// <summary>Yeni tipte düşman geldi.</summary>
+        public event Action<EnemyProfile> EnemyChanged;
 
         public static EnemyCombatTelegraph Ensure(GameObject host)
         {
@@ -107,6 +145,7 @@ namespace Gyroslash.Round
             if (round == null) round = FindAnyObjectByType<RoundManager>();
             if (defense == null) defense = FindAnyObjectByType<EnemyDefenseLink>();
             if (enemyVisual == null) enemyVisual = FindAnyObjectByType<EnemyVisual>();
+            _planner = new CounterPlanner(CutAngles.Length, () => UnityEngine.Random.Range(0f, 0.9999f));
             _detector = FindAnyObjectByType<AttackDetector>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
 
@@ -114,6 +153,7 @@ namespace Gyroslash.Round
             {
                 var anim = enemyVisual.animator;
                 _animRestRot = anim.transform.localRotation;
+                _bodyBaseScale = anim.transform.localScale;
                 _hasAnimRestRot = true;
                 _lUpper = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
                 _lHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -137,7 +177,7 @@ namespace Gyroslash.Round
                 }
             }
 
-            ApplyArmorTier(1, 0);
+            ApplyWave(0);
 
             CreateGlintParticles();
 
@@ -168,8 +208,8 @@ namespace Gyroslash.Round
             {
                 _lastStartCount = round.Model.StartCount;
                 ResetRoundState();
-                var rNum = Mathf.Max(1, round.Model.RoundNumber);
-                ApplyArmorTier(ComputeWaveTier(rNum, round.Model.Defeats), rNum + round.Model.Defeats);
+                if (round.Model.RoundNumber <= 1) _planner.Reset();
+                ApplyWave(CurrentWave());
             }
 
             if (round.Model.State != RoundState.Running)
@@ -189,8 +229,7 @@ namespace Gyroslash.Round
             if (_wasKnockedOut)
             {
                 _wasKnockedOut = false;
-                var rNum = Mathf.Max(1, round.Model.RoundNumber);
-                ApplyArmorTier(ComputeWaveTier(rNum, round.Model.Defeats), rNum + round.Model.Defeats);
+                ApplyWave(CurrentWave());
             }
 
             if (_pauseMenu != null && _pauseMenu.IsPaused)
@@ -198,6 +237,7 @@ namespace Gyroslash.Round
 
             var dt = Time.deltaTime;
             var roundNum = Mathf.Max(1, round.Model.RoundNumber);
+            Guard.Tick(dt);
 
             switch (_phase)
             {
@@ -208,7 +248,8 @@ namespace Gyroslash.Round
                     _timeSinceCounter += dt;
                     if (_cooldown <= 0f &&
                         IsObserving() &&
-                        (_blocksSinceCounter >= 2 || _timeSinceCounter >= GamePreferences.ParryPeriodicSeconds(roundNum)))
+                        (_riposteReady || _blocksSinceCounter >= 2 ||
+                         _timeSinceCounter >= GamePreferences.ParryPeriodicSeconds(roundNum) * Profile.CounterCooldownScale))
                     {
                         BeginCounter(roundNum);
                     }
@@ -216,13 +257,24 @@ namespace Gyroslash.Round
 
                 case CounterPhase.Telegraph:
                     _phaseTimer += dt;
-                    if (_phaseTimer >= _activeTelegraphDuration)
+                    if (_showingFeint)
+                    {
+                        if (_phaseTimer >= _activeTelegraphDuration * FeintPortion)
+                        {
+                            _showingFeint = false;
+                            _phaseTimer = 0f;
+                            ShowDirection(_move.Direction);
+                            CounterRedirected?.Invoke(CounterDirectionLabel);
+                        }
+                    }
+                    else if (_phaseTimer >= _activeTelegraphDuration)
                     {
                         _phase = CounterPhase.Strike;
                         _phaseTimer = 0f;
-                        _cooldown = GamePreferences.ParryCooldownSeconds(roundNum);
+                        _cooldown = CounterCooldown(roundNum);
                         StopGlint();
-                        round.ApplyParryFailure();
+                        _planner.Record(_move.Direction, false);
+                        round.ApplyParryFailure(Profile.StunSeconds);
                     }
                     break;
 
@@ -234,13 +286,23 @@ namespace Gyroslash.Round
 
                 case CounterPhase.Stagger:
                     _phaseTimer += dt;
-                    if (_phaseTimer >= StaggerDuration)
+                    if (_phaseTimer >= _staggerDuration)
                         _phase = CounterPhase.Idle;
+                    break;
+
+                case CounterPhase.ChainPause:
+                    _phaseTimer += dt;
+                    if (_phaseTimer >= ChainPauseDuration)
+                    {
+                        _chainFollowUp = true;
+                        BeginMove(_planner.PlanFollowUp(), GamePreferences.ParryWindowSeconds(roundNum) * ChainWindowScale);
+                    }
                     break;
             }
 
             if (defense != null)
-                defense.DefensePaused = _phase == CounterPhase.Telegraph || _phase == CounterPhase.Stagger;
+                defense.DefensePaused = _phase == CounterPhase.Telegraph || _phase == CounterPhase.Stagger ||
+                                         _phase == CounterPhase.ChainPause;
         }
 
         private void LateUpdate()
@@ -261,6 +323,7 @@ namespace Gyroslash.Round
             UpdateCounterPose(alive && !knockedOut);
             UpdateIdleBreathing(alive && !knockedOut);
             UpdateKnockedOutPose();
+            UpdateShieldWear();
         }
 
         private void OnResultApplied(CombatResult result, int points, bool defeated)
@@ -279,6 +342,14 @@ namespace Gyroslash.Round
 
             if (result.Outcome == CombatOutcome.Blocked && _phase == CounterPhase.Idle)
                 _blocksSinceCounter++;
+
+            // Boşa savurttu: hemen cezalandırabilir. Art arda olmasın diye son karşı saldırıdan 3 sn geçmeli.
+            if (result.Outcome == CombatOutcome.Missed && _phase == CounterPhase.Idle &&
+                _timeSinceCounter >= 3f && UnityEngine.Random.value < Profile.RiposteChance)
+            {
+                _riposteReady = true;
+                _cooldown = Mathf.Min(_cooldown, RiposteDelay);
+            }
         }
 
         private void OnAttackEmitted(AttackEvent e)
@@ -287,6 +358,8 @@ namespace Gyroslash.Round
             if (_pauseMenu != null && _pauseMenu.IsPaused) return;
             if (round == null || round.Model == null || round.Model.State != RoundState.Running || round.Model.EnemyHealth <= 0)
                 return;
+            // Aldatmaya erken atlayan ceza yemez, ama savuşturmuş da sayılmaz.
+            if (_showingFeint) return;
             if (_phaseTimer < MinParryDelay || e.Phase == AttackPhase.Cancelled) return;
 
             var angleDiff = Mathf.Abs(Mathf.DeltaAngle(e.SwingAngle, TargetSwingAngle));
@@ -294,13 +367,68 @@ namespace Gyroslash.Round
 
             if (e.Speed >= MinParrySpeed && e.Confidence >= requiredConfidence && angleDiff <= MaxAngleErrorDeg)
             {
-                _phase = CounterPhase.Stagger;
-                _phaseTimer = 0f;
-                _cooldown = GamePreferences.ParryCooldownSeconds(Mathf.Max(1, round.Model.RoundNumber));
-                TriggerParryGlintBurst();
-                round.ApplyParrySuccess(20, 300, e.AttackId);
+                ResolveParry(e.AttackId, CounterProgress >= PerfectParryProgress);
             }
         }
+
+        private void ResolveParry(long attackId, bool perfect)
+        {
+            _planner.Record(_move.Direction, true);
+            TriggerParryGlintBurst();
+            _phaseTimer = 0f;
+            _cooldown = CounterCooldown(Mathf.Max(1, round.Model.RoundNumber));
+
+            var broke = Guard.Drain(perfect ? GuardStamina.PerfectParryCost : GuardStamina.ParryCost);
+            var chained = _move.Chained && !broke;
+            _phase = chained ? CounterPhase.ChainPause : CounterPhase.Stagger;
+            // Zincirin sonunu getiren de kusursuz kadar uzun açık kazanır.
+            _staggerDuration = perfect || _chainFollowUp ? PerfectStaggerDuration : StaggerDuration;
+            _chainFollowUp = false;
+
+            var damage = (chained ? 10 : 20) + (perfect ? 10 : 0);
+            var points = (chained ? 150 : 300) + (perfect ? 200 : 0) + (broke ? GuardBreakPoints : 0);
+            if (perfect) PerfectParried?.Invoke();
+            round.ApplyParrySuccess(damage, points, attackId);
+            if (broke && round.Model.EnemyHealth > 0)
+            {
+                OpenGuard();
+                round.AnnounceGuardBreak();
+            }
+        }
+
+        /// <summary>Bloklanan darbe gardı yıpratır. Gardı kırdıysa true: darbe geçer.</summary>
+        public bool AbsorbBlock(AttackDirectionSector? sector, float speed01)
+        {
+            if (!Guard.Block(sector, speed01)) return false;
+            OpenGuard();
+            return true;
+        }
+
+        /// <summary>Üç ayrı yönden art arda isabet gardı ayrıca yıpratır. Kırdıysa true.</summary>
+        public bool PressureGuard()
+        {
+            if (!Guard.Drain(GuardStamina.VarietyCost)) return false;
+            OpenGuard();
+            return true;
+        }
+
+        private void OpenGuard()
+        {
+            _phase = CounterPhase.Stagger;
+            _phaseTimer = 0f;
+            _staggerDuration = Guard.BreakRemaining;
+            _showingFeint = false;
+            _chainFollowUp = false;
+            _riposteReady = false;
+            _blocksSinceCounter = 0;
+            _cooldown = Mathf.Max(_cooldown, 1f);
+            // Aynı karede gelen ikinci temas da açık garda insin.
+            if (defense != null) defense.DefensePaused = true;
+            GuardBroken?.Invoke(Guard.BreakRemaining);
+        }
+
+        private float CounterCooldown(int roundNumber) =>
+            GamePreferences.ParryCooldownSeconds(roundNumber) * Profile.CounterCooldownScale;
 
         private bool IsObserving()
         {
@@ -311,14 +439,24 @@ namespace Gyroslash.Round
 
         private void BeginCounter(int roundNumber)
         {
-            var next = UnityEngine.Random.Range(0, CutAngles.Length);
-            if (next == _counterDirIndex)
-                next = (next + 1 + UnityEngine.Random.Range(0, CutAngles.Length - 1)) % CutAngles.Length;
-            _counterDirIndex = next;
+            _chainFollowUp = false;
+            BeginMove(_planner.Plan(Profile), GamePreferences.ParryWindowSeconds(roundNumber) * Profile.CounterWindowScale);
+        }
 
-            TargetSwingAngle = CutAngles[_counterDirIndex];
-            CounterDirectionLabel = CutLabels[_counterDirIndex];
-            _activeTelegraphDuration = GamePreferences.ParryWindowSeconds(roundNumber);
+        private void ShowDirection(int index)
+        {
+            _counterDirIndex = index;
+            TargetSwingAngle = CutAngles[index];
+            CounterDirectionLabel = CutLabels[index];
+        }
+
+        private void BeginMove(CounterMove move, float duration)
+        {
+            _move = move;
+            _showingFeint = move.IsFeint;
+            ShowDirection(move.IsFeint ? move.FeintDirection : move.Direction);
+            _activeTelegraphDuration = duration;
+            _riposteReady = false;
 
             _phase = CounterPhase.Telegraph;
             _phaseTimer = 0f;
@@ -334,6 +472,7 @@ namespace Gyroslash.Round
             _blocksSinceCounter = 0;
             _timeSinceCounter = 0f;
             _cooldown = InitialCooldown;
+            _riposteReady = false;
             _telegraphBlend = 0f;
             _koBlend = 0f;
             _wasKnockedOut = false;
@@ -347,15 +486,29 @@ namespace Gyroslash.Round
             _phaseTimer = 0f;
             _blocksSinceCounter = 0;
             _timeSinceCounter = 0f;
+            _riposteReady = false;
+            _showingFeint = false;
+            _chainFollowUp = false;
+            Guard.Refill();
             _telegraphBlend = 0f;
             if (defense != null) defense.DefensePaused = false;
             StopGlint();
         }
 
-        private static int ComputeWaveTier(int roundNumber, int defeats)
+        /// <summary>Kaçıncı düşman, 0'dan başlar.</summary>
+        private int CurrentWave() => Mathf.Max(0, round.Model.RoundNumber - 1) + Mathf.Max(0, round.Model.Defeats);
+
+        /// <summary>Yeni düşman: görünüm, dövüş tipi ve gard birlikte değişir.</summary>
+        private void ApplyWave(int wave)
         {
-            var wave = Mathf.Max(0, roundNumber - 1) + Mathf.Max(0, defeats);
-            return (wave % 3) + 1;
+            var tier = BossRound ? 3 : wave % 3 + 1;
+            Profile = BossRound ? EnemyProfile.Boss : EnemyProfile.ForTier(tier);
+            Guard.Configure(Profile.GuardMax, Profile.GuardBreakSeconds);
+            if (defense != null) defense.ApplyProfile(Profile, wave);
+            ApplyArmorTier(tier, wave);
+            if (enemyVisual != null && enemyVisual.animator != null)
+                enemyVisual.animator.transform.localScale = _bodyBaseScale * (BossRound ? BossScale : 1f);
+            EnemyChanged?.Invoke(Profile);
         }
 
         private void ApplyArmorTier(int tier, int shieldIndex)
@@ -439,15 +592,33 @@ namespace Gyroslash.Round
                 ? Color.white
                 : _armorTier == 2
                     ? new Color(0.60f, 0.65f, 0.74f)
-                    : new Color(0.92f, 0.45f, 0.34f);
+                    : BossRound
+                        ? new Color(0.95f, 0.76f, 0.28f)
+                        : new Color(0.92f, 0.45f, 0.34f);
             var metallic = _armorTier == 1 ? 0.1f : _armorTier == 2 ? 0.55f : 0.65f;
             for (var i = 0; i < _shieldMaterials.Count; i++)
             {
                 var mat = _shieldMaterials[i];
                 if (mat == null) continue;
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
-                if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
                 if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            }
+            _shieldTint = tint;
+            _shownGuard = -1f;
+        }
+
+        /// <summary>Gard yarının altına inince kalkan kızarmaya başlar: göstergeye bakmadan da anlaşılsın.</summary>
+        private void UpdateShieldWear()
+        {
+            var guard = Guard.IsBroken ? 0f : Guard.Fraction;
+            if (Mathf.Abs(guard - _shownGuard) < 0.01f) return;
+            _shownGuard = guard;
+            var color = Color.Lerp(_shieldTint, new Color(1f, 0.22f, 0.10f), Mathf.Clamp01(1f - guard * 2f) * 0.85f);
+            for (var i = 0; i < _shieldMaterials.Count; i++)
+            {
+                var mat = _shieldMaterials[i];
+                if (mat == null) continue;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
             }
         }
 
@@ -511,7 +682,7 @@ namespace Gyroslash.Round
 
         private void UpdateCounterPose(bool activeRound)
         {
-            if (!activeRound || _phase == CounterPhase.Idle || _rUpper == null || _rLower == null || _rHand == null || _lUpper == null)
+            if (!activeRound || _phase == CounterPhase.Idle || _phase == CounterPhase.ChainPause || _rUpper == null || _rLower == null || _rHand == null || _lUpper == null)
             {
                 StopGlint();
                 return;
@@ -546,7 +717,8 @@ namespace Gyroslash.Round
                 case CounterPhase.Stagger:
                 {
                     StopGlint();
-                    var progress = Mathf.Clamp01(_phaseTimer / StaggerDuration);
+                    // Uzun açıkta düşman önce yığılı kalır, son 0.9 saniyede toparlanır.
+                    var progress = Mathf.Clamp01((_phaseTimer - (_staggerDuration - StaggerDuration)) / StaggerDuration);
                     var recoil = 1f - Smooth(progress);
                     if (enemyVisual != null && enemyVisual.animator != null)
                         enemyVisual.animator.transform.localPosition += new Vector3(0f, 0f, -0.34f * recoil);
@@ -686,7 +858,7 @@ namespace Gyroslash.Round
         {
             if (_glintFx == null || _rHand == null || enemyVisual == null) return;
             _glintFx.transform.position = _rHand.position + enemyVisual.transform.rotation * new Vector3(0f, 0.32f, 0.14f);
-            var urgent = progress >= 0.68f;
+            var urgent = !_showingFeint && progress >= PerfectParryProgress;
             _glintMain.startColor = urgent
                 ? new Color(2.8f, 0.72f, 0.28f, 1f)
                 : new Color(2.4f, 1.85f, 0.55f, 1f);

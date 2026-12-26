@@ -1,7 +1,7 @@
 {
     "name": "Gyroslash.Tests.Editor",
     "rootNamespace": "Gyroslash.Tests",
-    "references": ["Gyroslash.Motion"],
+    "references": ["Gyroslash.Motion", "Gyroslash.Run", "EnemyDefense.Runtime"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],
