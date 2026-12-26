@@ -29,9 +29,9 @@ namespace Gyroslash.Round
 
         private Transform _arenaRoot;
         private Transform _enemy;
-        private ParticleSystem _hitSparks;
-        private ParticleSystem _blockSparks;
         private ParticleSystem _victoryEmbers;
+        private ParticleSystem _petals;
+        private readonly List<ParticleSystem> _flameParticles = new List<ParticleSystem>();
 
         private VolumeProfile _look;
 
@@ -39,6 +39,25 @@ namespace Gyroslash.Round
         private float _crowdPhase;
         private float _bannerPhase;
         private float _flamePhase;
+        private float _flare;             // meşalelerin anlık harlaması
+        private float _waveTime = -1f;    // seyirci dalgası; eksi = yok
+
+        // Arenanın saati
+        private const float TimeOfDaySeconds = 2.5f;
+        private Light _sun;
+        private Light _rim;
+        private Bloom _bloom;
+        private Material _sky;
+        private ReflectionProbe _reflections;
+        private ArenaTimeOfDay _dayNow = ArenaTimeOfDay.Noon;
+        private ArenaTimeOfDay _dayFrom = ArenaTimeOfDay.Noon;
+        private ArenaTimeOfDay _dayTo = ArenaTimeOfDay.Noon;
+        private float _dayBlend = 1f;
+        private int _dayRound;
+        private int _startCount;
+
+        /// <summary>Tribünün coşkusu: 0 sakin, 1 ve üstü ayakta. Seyirci sesi de bunu izler.</summary>
+        public float CrowdExcitement => _crowdExcitement;
 
         private void Start()
         {
@@ -65,12 +84,17 @@ namespace Gyroslash.Round
             foreach (var mesh in _createdMeshes)
                 if (mesh != null) Destroy(mesh);
             if (_look != null) Destroy(_look);
+            if (_sky != null) Destroy(_sky);
+            if (_petalMaterial != null) Destroy(_petalMaterial);
         }
 
         private void Update()
         {
             var dt = Time.deltaTime;
             if (dt <= 0f) return;
+
+            FollowRound(dt);
+            _flare = Mathf.MoveTowards(_flare, 0f, 1.4f * dt);
 
             _crowdExcitement = Mathf.MoveTowards(_crowdExcitement, 0f, 0.50f * dt);
             _crowdPhase += dt * (2.2f + _crowdExcitement * 2.4f);
@@ -90,36 +114,118 @@ namespace Gyroslash.Round
                 if (f.light == null) continue;
                 var n1 = Mathf.Sin(_flamePhase + f.phase);
                 var n2 = Mathf.Cos(_flamePhase * 1.57f + f.phase * 1.6f);
-                f.light.intensity = f.intensity * (1f + 0.20f * n1 + 0.10f * n2);
+                f.light.intensity = f.intensity * _dayNow.fire * (1f + 0.20f * n1 + 0.10f * n2 + 0.7f * _flare);
+            }
+
+            if (_waveTime >= 0f)
+            {
+                _waveTime += dt;
+                if (_waveTime > WaveSeconds) _waveTime = -1f;
             }
 
             var waveHeight = 0.048f + _crowdExcitement * 0.11f;
             for (var i = 0; i < _crowdGroups.Count; i++)
             {
-                var speedScale = 0.78f + i * 0.11f;
+                var speedScale = 0.78f + (i * 5 % 7) * 0.09f;
                 var ampScale = 0.82f + (i % 3) * 0.14f;
                 var phase = _crowdPhase * speedScale + i * 1.37f;
                 var bounce = Mathf.Abs(Mathf.Sin(phase)) * waveHeight * ampScale;
                 var sway = Mathf.Sin(phase * 0.5f) * (0.025f + _crowdExcitement * 0.03f);
-                _crowdGroups[i].localPosition = new Vector3(sway, bounce, 0f);
+                _crowdGroups[i].localPosition = new Vector3(sway, bounce + WaveLift(ArenaCrowd.GroupAngle(i)), 0f);
             }
         }
 
+        private const float WaveSeconds = 2.4f;
+        private const float WaveWidth = 32f;
+
+        /// <summary>Meksika dalgası: oyuncunun arkasından başlar, soldan sağa tribünü dolaşır.</summary>
+        private float WaveLift(float angle)
+        {
+            if (_waveTime < 0f) return 0f;
+            var front = Mathf.Lerp(-180f - WaveWidth * 2f, 180f + WaveWidth * 2f, _waveTime / WaveSeconds);
+            var distance = (Mathf.DeltaAngle(0f, angle) - front) / WaveWidth;
+            return 0.42f * Mathf.Exp(-distance * distance);
+        }
+
+        private void StartWave()
+        {
+            if (_waveTime < 0f) _waveTime = 0f;
+        }
+
+        private void FollowRound(float dt)
+        {
+            var model = round != null ? round.Model : null;
+            if (model == null) return;
+            if (model.StartCount != _startCount)
+            {
+                _startCount = model.StartCount;
+                _crowdExcitement = 1.1f;
+                Flare(1f);
+                StartWave();
+            }
+            // Raunt bitince saat sonuç ekranında değişmesin; menüye dönünce öğleye sarar.
+            if (model.State != RoundState.Finished && model.RoundNumber != _dayRound)
+            {
+                _dayRound = model.RoundNumber;
+                _dayFrom = _dayNow;
+                _dayTo = ArenaTimeOfDay.ForRound(_dayRound, model.Plan.IsBoss);
+                _dayBlend = 0f;
+            }
+            if (_dayBlend >= 1f) return;
+            _dayBlend = Mathf.Min(1f, _dayBlend + dt / TimeOfDaySeconds);
+            ApplyTimeOfDay(ArenaTimeOfDay.Lerp(_dayFrom, _dayTo, Mathf.SmoothStep(0f, 1f, _dayBlend)));
+            if (_dayBlend >= 1f && _reflections != null) _reflections.RenderProbe();
+        }
+
+        private void ApplyTimeOfDay(in ArenaTimeOfDay day)
+        {
+            _dayNow = day;
+            if (_sun != null)
+            {
+                _sun.color = day.sun;
+                _sun.intensity = day.sunIntensity;
+                _sun.transform.rotation = Quaternion.Euler(day.sunAngles);
+            }
+            if (_rim != null)
+            {
+                _rim.color = day.rim;
+                _rim.intensity = day.rimIntensity;
+            }
+            RenderSettings.ambientSkyColor = day.ambientSky;
+            RenderSettings.ambientEquatorColor = day.ambientEquator;
+            RenderSettings.ambientGroundColor = day.ambientGround;
+            RenderSettings.fogColor = day.fog;
+            RenderSettings.fogDensity = day.fogDensity;
+            if (_sky != null) _sky.SetColor("_BaseColor", day.skyTint);
+            if (_bloom != null) _bloom.intensity.Override(day.bloom);
+        }
+
+        /// <summary>Mangallar ve meşaleler bir an harlanır.</summary>
+        private void Flare(float amount)
+        {
+            _flare = Mathf.Max(_flare, amount);
+            var count = Mathf.RoundToInt(7f * amount);
+            foreach (var ps in _flameParticles)
+                if (ps != null) ps.Emit(count);
+        }
+
+        private void Celebrate(Vector3 center)
+        {
+            _crowdExcitement = Mathf.Min(1.6f, _crowdExcitement + 1.3f);
+            StartWave();
+            Flare(1f);
+            if (_petals != null) _petals.Emit(110);
+            if (_victoryEmbers == null) return;
+            _victoryEmbers.transform.position = center + Vector3.up * 0.6f;
+            _victoryEmbers.Emit(55);
+        }
+
+        // Kıvılcım ve kesik izi CombatImpactFx'te; burası sadece arenanın tepkisi.
         private void OnCombatResult(CombatResult result, int points, bool defeated)
         {
-            var center = _enemy != null
-                ? _enemy.position + Vector3.up * 1.15f
-                : _arenaRoot.TransformPoint(new Vector3(0f, 1.15f, 0.2f));
-
             if (defeated)
             {
-                _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 1.3f);
-                EmitBurst(_hitSparks, center, 28, new Color(1.8f, 1.4f, 0.45f));
-                if (_victoryEmbers != null)
-                {
-                    _victoryEmbers.transform.position = center + Vector3.up * 0.6f;
-                    _victoryEmbers.Emit(55);
-                }
+                Celebrate(EnemyCenter());
                 return;
             }
 
@@ -127,41 +233,38 @@ namespace Gyroslash.Round
             {
                 case CombatOutcome.Hit:
                     _crowdExcitement = Mathf.Min(1.1f, _crowdExcitement + 0.50f);
-                    EmitBurst(_hitSparks, center, 16, new Color(1.8f, 0.72f, 0.28f));
+                    var combo = round.Model.Combo;
+                    if (combo >= 5 && combo % 5 == 0)
+                    {
+                        StartWave();
+                        Flare(0.7f);
+                    }
                     break;
                 case CombatOutcome.Blocked:
                     _crowdExcitement = Mathf.Min(0.8f, _crowdExcitement + 0.22f);
-                    EmitBurst(_blockSparks, center + (_arenaRoot.forward * -0.25f), 20, new Color(1.2f, 1.6f, 2.0f));
                     break;
             }
         }
 
         private void OnParryResolved(bool success, int points, bool defeated)
         {
-            if (!success) return;
-
-            var center = _enemy != null
-                ? _enemy.position + Vector3.up * 1.15f
-                : _arenaRoot.TransformPoint(new Vector3(0f, 1.15f, 0.2f));
-            _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 1.35f);
-            EmitBurst(_hitSparks, center, 35, new Color(2.2f, 1.8f, 0.55f));
-            EmitBurst(_blockSparks, center + (_arenaRoot.forward * -0.25f), 25, new Color(2.4f, 2.2f, 1.4f));
-
-            if (defeated && _victoryEmbers != null)
+            if (!success)
             {
-                _victoryEmbers.transform.position = center + Vector3.up * 0.6f;
-                _victoryEmbers.Emit(55);
+                _crowdExcitement *= 0.3f;
+                return;
             }
+            if (defeated)
+            {
+                Celebrate(EnemyCenter());
+                return;
+            }
+            _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 1.35f);
+            Flare(0.8f);
         }
 
-        private static void EmitBurst(ParticleSystem ps, Vector3 worldPos, int count, Color color)
-        {
-            if (ps == null) return;
-            ps.transform.position = worldPos;
-            var main = ps.main;
-            main.startColor = color;
-            ps.Emit(count);
-        }
+        private Vector3 EnemyCenter() => _enemy != null
+            ? _enemy.position + Vector3.up * 1.15f
+            : _arenaRoot.TransformPoint(new Vector3(0f, 1.15f, 0.2f));
 
         private void BuildArena()
         {
@@ -213,12 +316,10 @@ namespace Gyroslash.Round
             var sun = FindAnyObjectByType<Light>();
             if (sun != null && sun.type == LightType.Directional)
             {
+                _sun = sun;
                 sun.useColorTemperature = false;
-                sun.color = new Color(1f, 0.91f, 0.79f);
-                sun.intensity = 1.55f;
                 sun.shadows = LightShadows.Soft;
                 sun.shadowStrength = 0.88f;
-                sun.transform.rotation = Quaternion.Euler(56f, -40f, 0f); // velaryumun ortasından düşmanın üstüne düşer
             }
 
             var rimGo = new GameObject("EnemyRimLight");
@@ -226,21 +327,19 @@ namespace Gyroslash.Round
             rimGo.transform.localPosition = new Vector3(0f, 3.4f, 4.2f);
             var rim = rimGo.AddComponent<Light>();
             rim.type = LightType.Point;
-            rim.color = new Color(0.55f, 0.72f, 1.0f);
+            _rim = rim;
             rim.range = 10f;
-            rim.intensity = 3.2f;
             rim.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.44f, 0.52f, 0.62f);
-            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.38f, 0.30f);
-            RenderSettings.ambientGroundColor = new Color(0.36f, 0.27f, 0.18f); // kumdan seken ışık
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.80f, 0.68f, 0.54f);
-            RenderSettings.fogDensity = 0.0075f;
+
+            var skyAsset = Mat("Sky");
+            if (skyAsset != null) _materials["Sky"] = _sky = new Material(skyAsset);
 
             BuildLook();
+            ApplyTimeOfDay(ArenaTimeOfDay.Noon);
             foreach (var c in FindObjectsByType<Camera>(FindObjectsInactive.Include))
                 SmoothEdges(c);
         }
@@ -266,7 +365,7 @@ namespace Gyroslash.Round
             tones.highlights.Override(new Vector4(1.02f, 1.00f, 0.97f, 0f));
             var bloom = _look.Add<Bloom>();
             bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.35f);
+            _bloom = bloom;
             bloom.scatter.Override(0.62f);
 
             var go = new GameObject("ArenaLook");
@@ -291,6 +390,7 @@ namespace Gyroslash.Round
             probe.size = new Vector3(40f, 30f, 40f);
             probe.nearClipPlane = 2.2f; // düşman ve kılıç yansımaya girmesin
             probe.RenderProbe();
+            _reflections = probe;
         }
 
         /// <summary>
@@ -463,18 +563,16 @@ namespace Gyroslash.Round
         private void BuildCrowd()
         {
             var root = CreateGroup("Crowd");
-            const int groupCount = 6;
-            for (var i = 0; i < groupCount; i++)
-                _crowdGroups.Add(AddMesh(root, $"CrowdGroup_{i}", ArenaCrowd.BuildGroup(i, groupCount), Mat("Crowd"), true, true).transform);
+            for (var i = 0; i < ArenaCrowd.GroupCount; i++)
+                _crowdGroups.Add(AddMesh(root, $"CrowdGroup_{i}", ArenaCrowd.BuildGroup(i), Mat("Crowd"), true, true).transform);
         }
 
         private void BuildParticles()
         {
             var root = CreateGroup("Particles");
             CreateDustParticles(root, new Vector3(0f, 2.3f, 1.5f));
-            _hitSparks = CreateSparkSystem(root, "HitSparks", 4.2f);
-            _blockSparks = CreateSparkSystem(root, "BlockSparks", 5.0f);
             _victoryEmbers = CreateVictoryEmbersSystem(root);
+            _petals = CreatePetals(root);
         }
 
         private void CreateFlameParticles(Transform parent, Vector3 localPos, float scale)
@@ -529,6 +627,7 @@ namespace Gyroslash.Round
             var psr = ps.GetComponent<ParticleSystemRenderer>();
             psr.sharedMaterial = Mat("Flame");
             ps.Play();
+            _flameParticles.Add(ps);
         }
 
         private void CreateEmberParticles(Transform parent, Vector3 localPos)
@@ -604,36 +703,72 @@ namespace Gyroslash.Round
             ps.Play();
         }
 
-        private ParticleSystem CreateSparkSystem(Transform parent, string name, float speed)
+        private Material _petalMaterial;
+
+        /// <summary>Düşman düşünce tribünden atılan gül yaprakları.</summary>
+        private ParticleSystem CreatePetals(Transform parent)
         {
-            var go = new GameObject(name);
+            var go = new GameObject("RosePetals");
             go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 3.1f, 1.4f);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             var main = ps.main;
             main.loop = false;
             main.playOnAwake = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.24f, 0.46f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.55f, speed);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.095f);
-            main.gravityModifier = 1.4f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 5.5f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.14f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.85f, 0.05f, 0.10f), new Color(1f, 0.45f, 0.48f));
+            main.startRotation3D = true;
+            main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0.18f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 60;
+            main.maxParticles = 260;
 
             var emission = ps.emission;
             emission.enabled = false;
 
             var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.14f;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(6f, 1.8f, 4f);
 
-            var sizeLife = ps.sizeOverLifetime;
-            sizeLife.enabled = true;
-            sizeLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.5f;
+            noise.frequency = 0.45f;
+
+            var drag = ps.limitVelocityOverLifetime;
+            drag.enabled = true;
+            drag.limit = 1.1f;
+            drag.dampen = 0.25f;
+
+            var spin = ps.rotationOverLifetime;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = spin.y = spin.z = new ParticleSystem.MinMaxCurve(-3.5f, 3.5f);
+
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.06f, 1f), new Keyframe(0.9f, 1f), new Keyframe(1f, 0f)));
+
+            var mesh = new Mesh { name = "Petal" };
+            mesh.SetVertices(new List<Vector3> { new Vector3(0f, -0.5f, 0f), new Vector3(-0.38f, 0.05f, 0.10f), new Vector3(0f, 0.5f, 0f), new Vector3(0.38f, 0.05f, 0.10f) });
+            // Parçacık sistemi köşe rengini 8 bit bekler; Color (float) verince renkler karışıyor.
+            mesh.SetColors(new List<Color32> { Color.white, Color.white, Color.white, Color.white });
+            mesh.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.RecalculateNormals();
+            _createdMeshes.Add(mesh);
 
             var psr = ps.GetComponent<ParticleSystemRenderer>();
-            psr.sharedMaterial = Mat("Ember");
+            psr.renderMode = ParticleSystemRenderMode.Mesh;
+            psr.mesh = mesh;
+            psr.enableGPUInstancing = false;   // bu shader instancing bilmiyor, renk kayboluyor
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            var shader = Shader.Find("Sprites/Default");   // iki yüzü de çizer
+            if (shader != null) psr.sharedMaterial = _petalMaterial = new Material(shader);
             return ps;
         }
 
@@ -649,9 +784,9 @@ namespace Gyroslash.Round
             main.playOnAwake = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.015f, 0.04f);
             main.gravityModifier = 0.25f;
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(2.4f, 1.8f, 0.45f), new Color(1.9f, 0.85f, 0.22f));
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(2.2f, 1.0f, 0.24f), new Color(1.7f, 0.5f, 0.10f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 90;
 

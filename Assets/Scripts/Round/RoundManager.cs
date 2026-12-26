@@ -78,6 +78,7 @@ namespace Gyroslash.Round
             if (GetComponent<RewardScreen>() == null) gameObject.AddComponent<RewardScreen>();
             ArenaCameraDirector.Ensure(gameObject);
             if (FindAnyObjectByType<RoundAudio>() == null) gameObject.AddComponent<RoundAudio>();
+            ArenaMusic.Ensure(gameObject);
             if (FindAnyObjectByType<ArenaEnvironment>() == null) gameObject.AddComponent<ArenaEnvironment>();
             _swingJudge = SwingJudge.Ensure(gameObject);
             SwordSwingAnimator.Ensure(gameObject);

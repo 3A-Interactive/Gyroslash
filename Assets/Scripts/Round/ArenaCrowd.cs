@@ -13,7 +13,21 @@ namespace Gyroslash.Round
         private const int SkinCount = 4;
         private const int DarkHair = 14;
 
-        public static Mesh BuildGroup(int groupIndex, int groupCount)
+        /// <summary>Tribün bu kadar dilime bölünür; dalga dilim dilim yürür.</summary>
+        public const int Sectors = 16;
+        /// <summary>Her dilimde iki grup: yan yana oturanlar aynı anda zıplamasın.</summary>
+        public const int GroupCount = Sectors * 2;
+
+        /// <summary>Grubun tribündeki açısı: 0 = kapı (oyuncunun karşısı), saat yönünde artar.</summary>
+        public static float GroupAngle(int groupIndex) => groupIndex / 2 * (360f / Sectors);
+
+        private static bool InGroup(int id, float angle, int groupIndex)
+        {
+            var sector = Mathf.RoundToInt(Mathf.Repeat(angle, 360f) / (360f / Sectors)) % Sectors;
+            return sector * 2 + id % 2 == groupIndex;
+        }
+
+        public static Mesh BuildGroup(int groupIndex)
         {
             var mb = new ColosseumBuilder.MeshBuilder();
             var id = 0;
@@ -31,7 +45,7 @@ namespace Gyroslash.Round
                     if (OnStairs(angle, r)) continue;
                     if (InMenuCameraPath(angle, r)) continue;
                     if (Rand(id, 2) < 0.16f) continue;                                             // boş yerler
-                    if (id % groupCount != groupIndex) continue;
+                    if (!InGroup(id, angle, groupIndex)) continue;
 
                     // Oturan sıranın kenarına oturur ki bacakları aşağı sarksın. Menü kamerasının önündekiler hep oturur.
                     var seated = Rand(id, 4) < 0.62f || (tier < 3 && angle > 170f && angle < 260f);
@@ -45,7 +59,7 @@ namespace Gyroslash.Round
             {
                 if (k == 0) continue;
                 id++;
-                if (id % groupCount != groupIndex) continue;
+                if (!InGroup(id, Mathf.Atan2(k * 0.82f, 8.35f) * Mathf.Rad2Deg, groupIndex)) continue;
                 AddSpectator(mb, new Vector3(k * 0.82f, 4.98f, 8.35f), Quaternion.Euler(0f, 180f - k * 5f, 0f), id, seated: false);
             }
 
