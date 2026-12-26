@@ -467,13 +467,13 @@ namespace Gyroslash.Round
             var ribbonText = Label(_endRibbon.rectTransform, "RibbonText", 44, HudStyle.Ink, 0.12f, 0.20f, 0.88f, 0.85f);
             ribbonText.text = "Yeni rekor!";
 
-            AddEndButton(group, "NextRound", -165f, -220f, "Sonraki Raunt", NextRoundClicked);
+            AddEndButton(group, "NextRound", -165f, -220f, "Tekrar Oyna", NextRoundClicked);
             AddEndButton(group, "MainMenu", 165f, -220f, "Ana Menü", MainMenuClicked);
 
             _endHint = HudStyle.MakeText(group, "Hint", 26, HudStyle.Cream, TextAnchor.MiddleCenter);
             HudStyle.Place(_endHint.rectTransform, Center, Center, new Vector2(0f, -300f), new Vector2(900f, 44f));
             HudStyle.AddOutline(_endHint, TagOutline, 2f);
-            _endHint.text = $"{round.restartKey} ile sonraki raunt · Esc ile ana menü";
+            _endHint.text = $"{round.restartKey} ya da yukarı savur: tekrar oyna · Esc: ana menü";
         }
 
         private static void AddEndButton(Transform parent, string name, float x, float y, string label, System.Action clicked)
@@ -499,39 +499,33 @@ namespace Gyroslash.Round
         private void BeginDisplay(RoundModel model)
         {
             CombatInputGate.Release("round_end");
-            _scoreShown = 0f;
+            if (model.RoundNumber <= 1) _scoreShown = 0f;
             _healthShown = 1f;
             _trailShown = 1f;
             _lastCombo = 0;
             _comboShown = 0;
             _comboAlpha = 0f;
-            _nameText.text = EnemyCombatTelegraph.TitleForRound(Mathf.Max(1, model.RoundNumber));
+            _nameText.text = round.EnemyTitle;
             _roundBadgeText.text = $"Raunt {Mathf.Max(1, model.RoundNumber)}";
-            ShowBanner(model.RoundNumber > 1 ? $"Raunt {model.RoundNumber}!" : "Başla!", 1.1f);
+            ShowBanner(model.Plan.IsBoss ? "Boss!" : model.RoundNumber > 1 ? $"Raunt {model.RoundNumber}!" : "Başla!", 1.1f);
         }
 
         private void ShowEndSummary(RoundModel model)
         {
             CombatInputGate.Suspend("round_end");
-            var newRecord = GamePreferences.RecordRoundResult(model.Score, model.RoundNumber, model.Defeats);
-            var attempts = model.Hits + model.Blocks + model.Misses;
-            var ratio = attempts > 0 ? (float)(model.Hits + model.Parries) / attempts : 0f;
-            var rank = ComputeRank(model.Score, model.Defeats, ratio);
-            _endTitle.text = $"Raunt {Mathf.Max(1, model.RoundNumber)} · {rank}";
-            var parrySuffix = model.Parries > 0 ? $" · Savuşturma {model.Parries}" : string.Empty;
-            var accuracyText = attempts > 0 ? $" · Doğruluk %{(ratio * 100f):0}" : string.Empty;
-            _endDetail.text = $"{model.Defeats} düşman düştü · en yüksek kombo x{model.BestCombo}{accuracyText}\nİsabet {model.Hits} · Engel {model.Blocks} · Iska {model.Misses}{parrySuffix}";
-            _endRibbon.gameObject.SetActive(newRecord);
-            _endRecord.text = newRecord ? string.Empty : $"Rekor: {GamePreferences.BestScore.ToString("N0", Culture)}";
-            _endHint.text = $"{round.restartKey} ile sonraki raunt · Esc ile ana menü";
-        }
+            // Raunt geçildiyse ekran RewardScreen'in; burada yalnızca koşu sonu gösterilir.
+            var run = round.LastRun;
+            if (model.Outcome != RoundOutcome.Defeated || run == null) return;
 
-        private static string ComputeRank(int score, int defeats, float ratio)
-        {
-            if (score >= 12000 || (defeats >= 4 && ratio >= 0.72f)) return "S · Efsane";
-            if (score >= 7000 || (defeats >= 2 && ratio >= 0.60f)) return "A · Usta";
-            if (score >= 3000 || defeats >= 1) return "B · Gladyatör";
-            return "C · Çırak";
+            var totals = run.Totals;
+            var attempts = totals.Hits + totals.Blocks + totals.Misses;
+            var accuracy = attempts > 0 ? $" · Doğruluk %{100f * totals.Hits / attempts:0}" : string.Empty;
+            _endTitle.text = $"Koşu bitti · Raunt {run.RoundReached}";
+            var rank = run.RankedUp ? $"Terfi: {Career.RankNameOf(run.RankAfter)}!" : Career.RankNameOf(run.RankAfter);
+            var mission = run.CompletedMission != null ? " · Görev tamam!" : string.Empty;
+            _endDetail.text = $"{totals.Defeats} düşman · {totals.BossKills} boss · en yüksek kombo x{run.BestCombo}\nSavuşturma {totals.Parries}{accuracy}\n+{run.GloryGained} şan · {rank}{mission}";
+            _endRibbon.gameObject.SetActive(run.NewRecord);
+            _endRecord.text = run.NewRecord ? string.Empty : $"Rekor: {GamePreferences.BestScore.ToString("N0", Culture)}";
         }
 
         private void ClearEffects()
@@ -988,7 +982,7 @@ namespace Gyroslash.Round
 
         private void AnimateEndPanel(RoundModel model, float dt)
         {
-            var finished = model.State == RoundState.Finished;
+            var finished = model.State == RoundState.Finished && model.Outcome == RoundOutcome.Defeated;
             _endGroup.alpha = Mathf.MoveTowards(_endGroup.alpha, finished ? 1f : 0f, 3f * dt);
             _endGroup.blocksRaycasts = finished;
             _endGroup.interactable = finished;
