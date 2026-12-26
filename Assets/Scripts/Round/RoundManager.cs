@@ -85,6 +85,7 @@ namespace Gyroslash.Round
             SwordModeNotice.Ensure(gameObject);
             SwordSlashFx.Ensure(gameObject);
             CombatImpactFx.Ensure(gameObject);
+            PhoneHaptics.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
 
             GamePreferences.ApplyTo(settings);
