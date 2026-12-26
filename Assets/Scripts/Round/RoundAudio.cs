@@ -42,7 +42,8 @@ namespace Gyroslash.Round
         private AudioSource _impactSource;
         private AudioSource _crowdSource;
         private int _startCount;
-        private bool _powerHit;
+        private int _powerFrame = -1;
+        private int _perfectFrame = -1;
         private float _crowdLevel = 0.5f;
         private EnemyCombatTelegraph _telegraph;
         private int _lastCountdownSecond;
@@ -100,13 +101,20 @@ namespace Gyroslash.Round
             _arena = FindAnyObjectByType<ArenaEnvironment>();
             _telegraph = FindAnyObjectByType<EnemyCombatTelegraph>();
             if (_telegraph != null)
+            {
                 _telegraph.CounterStarted += OnCounterStarted;
+                _telegraph.CounterRedirected += OnRedirect;
+                _telegraph.PerfectParried += OnPerfectParry;
+            }
             if (round == null) return;
             round.ResultApplied += OnResult;
             round.RoundFinished += OnRoundFinished;
             round.ParryResolved += OnParryResolved;
             round.SpecialHitTriggered += OnSpecialHit;
             round.WeakSwingRejected += OnWeakSwing;
+            round.LivesChanged += OnLives;
+            round.OvertimeStarted += OnOvertime;
+            round.PerkChosen += OnPerk;
         }
 
         private void Update()
@@ -116,7 +124,9 @@ namespace Gyroslash.Round
             {
                 _startCount = round.Model.StartCount;
                 Play(_eventSource, _roundHorn, 0.75f);
-                Crowd(_crowdRoar, 0.45f);
+                var boss = round.Model.Plan.IsBoss;
+                if (boss) Play(_impactSource, _koBoom, 0.9f);
+                Crowd(_crowdRoar, boss ? 0.8f : 0.45f, boss ? 0.88f : 1f);
             }
 
             if (round == null || round.Model == null || round.Model.State != RoundState.Running)
@@ -154,13 +164,20 @@ namespace Gyroslash.Round
             AudioPreferences.Changed -= ApplyAudioVolumes;
             if (_instance == this) _instance = null;
             if (_telegraph != null)
+            {
                 _telegraph.CounterStarted -= OnCounterStarted;
+                _telegraph.CounterRedirected -= OnRedirect;
+                _telegraph.PerfectParried -= OnPerfectParry;
+            }
             if (round == null) return;
             round.ResultApplied -= OnResult;
             round.RoundFinished -= OnRoundFinished;
             round.ParryResolved -= OnParryResolved;
             round.SpecialHitTriggered -= OnSpecialHit;
             round.WeakSwingRejected -= OnWeakSwing;
+            round.LivesChanged -= OnLives;
+            round.OvertimeStarted -= OnOvertime;
+            round.PerkChosen -= OnPerk;
         }
 
         /// <summary>Tribün uğultusu coşkuyla kabarır; ağır çekimde ve sersemken geri çekilir.</summary>
@@ -220,8 +237,7 @@ namespace Gyroslash.Round
 
         private void OnResult(CombatResult result, int points, bool defeated)
         {
-            var power = _powerHit;
-            _powerHit = false;
+            var power = _powerFrame == Time.frameCount;
             if (defeated)
             {
                 KnockOut();
@@ -259,16 +275,47 @@ namespace Gyroslash.Round
 
         private void OnRoundFinished()
         {
+            var won = round.Model.Outcome == RoundOutcome.Cleared;
+            _impactSource.pitch = won ? 1f : 0.8f;
             Play(_impactSource, _gong, 0.9f);
-            Play(_eventSource, _roundEnd, 1f);
-            Crowd(_crowdRoar, 0.55f);
+            Play(_eventSource, _roundEnd, won ? 1f : 0.6f);
+            Crowd(won ? _crowdRoar : _crowdGasp, won ? 0.6f : 0.9f, won ? 1f : 0.9f);
         }
 
         private void OnSpecialHit(bool isPower, bool isGuardBreak)
         {
-            _powerHit = isPower || isGuardBreak;
+            _powerFrame = Time.frameCount;
             if (isGuardBreak && _guardBreak != null)
                 _eventSource.PlayOneShot(_guardBreak, volume);
+        }
+
+        private void OnLives(int lives, int change)
+        {
+            if (change > 0)
+            {
+                _comboSource.pitch = 1.35f;
+                Play(_comboSource, _combo, 0.9f);
+                return;
+            }
+            Thump(_impactHeavy, 0.8f);
+        }
+
+        private void OnOvertime()
+        {
+            _impactSource.pitch = 1.1f;
+            Play(_impactSource, _gong, 0.8f);
+            Crowd(_crowdGasp, 0.7f);
+        }
+
+        private void OnPerk(PerkDefinition _) => PlayBladeFlame(true);
+
+        // ParryResolved'dan hemen önce gelir.
+        private void OnPerfectParry() => _perfectFrame = Time.frameCount;
+
+        private void OnRedirect(string _)
+        {
+            _comboSource.pitch = 1.3f;     // ilk uyarıdan ayrılsın
+            Play(_comboSource, _parryWarn, 1f);
         }
 
         private void OnWeakSwing()
@@ -294,7 +341,9 @@ namespace Gyroslash.Round
                     return;
                 }
                 Thump(_impactHeavy, 0.7f);
-                Crowd(_crowdOle, 0.8f, 0.95f);
+                var perfect = _perfectFrame == Time.frameCount;
+                if (perfect) Play(_eventSource, _gong, 0.55f);
+                Crowd(perfect ? _crowdRoar : _crowdOle, 0.8f, perfect ? 1.05f : 0.95f);
                 return;
             }
             Play(_eventSource, _parryFail, 0.95f);

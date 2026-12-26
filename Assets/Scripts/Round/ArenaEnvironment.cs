@@ -114,7 +114,7 @@ namespace Gyroslash.Round
                 if (f.light == null) continue;
                 var n1 = Mathf.Sin(_flamePhase + f.phase);
                 var n2 = Mathf.Cos(_flamePhase * 1.57f + f.phase * 1.6f);
-                f.light.intensity = f.intensity * _dayNow.fire * (1f + 0.20f * n1 + 0.10f * n2 + 1.6f * _flare);
+                f.light.intensity = f.intensity * _dayNow.fire * (1f + 0.20f * n1 + 0.10f * n2 + 0.7f * _flare);
             }
 
             if (_waveTime >= 0f)
@@ -168,7 +168,7 @@ namespace Gyroslash.Round
             {
                 _dayRound = model.RoundNumber;
                 _dayFrom = _dayNow;
-                _dayTo = ArenaTimeOfDay.ForRound(_dayRound);
+                _dayTo = ArenaTimeOfDay.ForRound(_dayRound, model.Plan.IsBoss);
                 _dayBlend = 0f;
             }
             if (_dayBlend >= 1f) return;
@@ -710,7 +710,7 @@ namespace Gyroslash.Round
         {
             var go = new GameObject("RosePetals");
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, 5.2f, 1.6f);
+            go.transform.localPosition = new Vector3(0f, 3.1f, 1.4f);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
@@ -719,11 +719,11 @@ namespace Gyroslash.Round
             main.playOnAwake = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 5.5f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.78f, 0.06f, 0.10f), new Color(1f, 0.42f, 0.44f));
+            main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.14f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.85f, 0.05f, 0.10f), new Color(1f, 0.45f, 0.48f));
             main.startRotation3D = true;
             main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.gravityModifier = 0.10f;
+            main.gravityModifier = 0.18f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 260;
 
@@ -732,7 +732,7 @@ namespace Gyroslash.Round
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(7f, 2.4f, 5f);
+            shape.scale = new Vector3(6f, 1.8f, 4f);
 
             var noise = ps.noise;
             noise.enabled = true;
@@ -741,7 +741,7 @@ namespace Gyroslash.Round
 
             var drag = ps.limitVelocityOverLifetime;
             drag.enabled = true;
-            drag.limit = 1.5f;
+            drag.limit = 1.1f;
             drag.dampen = 0.25f;
 
             var spin = ps.rotationOverLifetime;
@@ -755,7 +755,8 @@ namespace Gyroslash.Round
 
             var mesh = new Mesh { name = "Petal" };
             mesh.SetVertices(new List<Vector3> { new Vector3(0f, -0.5f, 0f), new Vector3(-0.38f, 0.05f, 0.10f), new Vector3(0f, 0.5f, 0f), new Vector3(0.38f, 0.05f, 0.10f) });
-            mesh.SetColors(new List<Color> { Color.white, Color.white, Color.white, Color.white });
+            // Parçacık sistemi köşe rengini 8 bit bekler; Color (float) verince renkler karışıyor.
+            mesh.SetColors(new List<Color32> { Color.white, Color.white, Color.white, Color.white });
             mesh.SetUVs(0, new List<Vector2> { Vector2.zero, Vector2.up, Vector2.one, Vector2.right });
             mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
             mesh.RecalculateNormals();
@@ -764,6 +765,7 @@ namespace Gyroslash.Round
             var psr = ps.GetComponent<ParticleSystemRenderer>();
             psr.renderMode = ParticleSystemRenderMode.Mesh;
             psr.mesh = mesh;
+            psr.enableGPUInstancing = false;   // bu shader instancing bilmiyor, renk kayboluyor
             psr.shadowCastingMode = ShadowCastingMode.Off;
             var shader = Shader.Find("Sprites/Default");   // iki yüzü de çizer
             if (shader != null) psr.sharedMaterial = _petalMaterial = new Material(shader);
@@ -782,9 +784,9 @@ namespace Gyroslash.Round
             main.playOnAwake = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.4f, 3.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.015f, 0.04f);
             main.gravityModifier = 0.25f;
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(2.4f, 1.8f, 0.45f), new Color(1.9f, 0.85f, 0.22f));
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(2.2f, 1.0f, 0.24f), new Color(1.7f, 0.5f, 0.10f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 90;
 

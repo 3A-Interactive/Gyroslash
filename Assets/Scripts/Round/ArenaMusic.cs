@@ -6,7 +6,7 @@ namespace Gyroslash.Round
 {
     /// <summary>
     /// Dövüşe göre yükselen müzik. Aynı uzunluktaki katmanlar hep birlikte çalar, sadece sesleri açılıp kapanır:
-    /// sakin davul → hızlı davul ve pirinç → yaylı ve melodi; son 10 saniyede kalp atışı. Menüde ayrı parça.
+    /// sakin davul → hızlı davul ve pirinç → yaylı ve melodi; son 10 saniyede ve son canda kalp atışı. Menüde ayrı parça.
     /// Oyuncu sersemleyince ve ağır çekimde müzik boğuklaşır.
     /// Sesleri üreten: Tools/ses/uret.py. Seviye: AudioPreferences.MusicVolume.
     /// </summary>
@@ -25,7 +25,7 @@ namespace Gyroslash.Round
         private RoundManager _round;
         private AudioLowPassFilter _filter;
         private int _startCount;
-        private bool _powerHit;
+        private int _powerFrame = -1;
         private float _duck = 1f;
 
         public static ArenaMusic Ensure(GameObject host)
@@ -79,13 +79,12 @@ namespace Gyroslash.Round
             _round.ParryResolved -= OnParry;
         }
 
-        private void OnSpecialHit(bool power, bool guardBreak) => _powerHit = power || guardBreak;
+        private void OnSpecialHit(bool power, bool guardBreak) => _powerFrame = Time.frameCount;
 
         private void OnResult(CombatResult result, int points, bool defeated)
         {
             if (defeated) KnockOut();
-            else if (result.Outcome == CombatOutcome.Hit) _heat.Add(_powerHit ? 0.18f : 0.11f);
-            _powerHit = false;
+            else if (result.Outcome == CombatOutcome.Hit) _heat.Add(_powerFrame == Time.frameCount ? 0.18f : 0.11f);
         }
 
         private void OnParry(bool success, int points, bool defeated)
@@ -112,8 +111,15 @@ namespace Gyroslash.Round
             }
             _heat.Step(Time.deltaTime, running ? model.Combo : 0);
 
-            var last = running ? Mathf.Clamp01((LastSeconds + 1f - model.TimeRemaining) / 2f) : 0f;
-            var mix = FightHeat.Mix(running || (model != null && model.State == RoundState.Finished), _heat.Value, last);
+            var last = 0f;
+            var heat = _heat.Value;
+            if (running)
+            {
+                if (!model.TargetReached) last = Mathf.Clamp01((LastSeconds + 1f - model.TimeRemaining) / 2f);
+                if (model.Lives == 1) last = Mathf.Max(last, 0.6f);       // son can: kalp atışı duyulsun
+                if (model.Plan.IsBoss) heat = Mathf.Max(heat, 0.45f);     // boss'ta davullar baştan açık
+            }
+            var mix = FightHeat.Mix(running || (model != null && model.State == RoundState.Finished), heat, last);
             _duck = Mathf.MoveTowards(_duck, 1f, 0.5f * dt);
             Fade(0, mix.menu, dt);
             Fade(1, mix.calm, dt);

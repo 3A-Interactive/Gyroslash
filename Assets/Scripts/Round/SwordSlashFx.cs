@@ -28,6 +28,7 @@ namespace Gyroslash.Round
         // Bıçak kılıç objesinin +Z'si boyunca uzanır.
         private const float BladeStart = 0.30f;
         private const float BladeTip = 0.94f;
+        private const float TrailStart = 0.52f;     // şerit bıçağın dış yarısından çıkar, düşmanı örtmesin
         private const float TrailSeconds = 0.17f;
 
         private readonly BladeTrail _trail = new BladeTrail(TrailSeconds);
@@ -154,7 +155,7 @@ namespace Gyroslash.Round
             {
                 var sword = _sword.transform;
                 _trail.Step(now, cutting && !stunned,
-                    sword.TransformPoint(0f, 0f, BladeStart), sword.TransformPoint(0f, 0f, BladeTip));
+                    sword.TransformPoint(0f, 0f, TrailStart), sword.TransformPoint(0f, 0f, BladeTip));
             }
             _trailRenderer.enabled = _trail.SampleCount > 1;
             if (!_trailRenderer.enabled) return;
@@ -164,7 +165,7 @@ namespace Gyroslash.Round
             var old = Color.Lerp(new Color(0.90f, 0.55f, 0.22f), new Color(1f, 0.50f, 0.16f), _powerGlow);
             edge = Color.Lerp(edge, new Color(1.9f, 1.05f, 0.35f), _flameLevel);
             old = Color.Lerp(old, new Color(1.3f, 0.22f, 0.05f), _flameLevel);
-            var strength = Mathf.Lerp(0.55f, 0.85f, Mathf.Max(_powerGlow, _flameLevel));
+            var strength = Mathf.Lerp(0.45f, 0.75f, Mathf.Max(_powerGlow, _flameLevel));
             _colors.Clear();
             for (var i = 0; i < _vertices.Count; i++)
             {
@@ -196,7 +197,7 @@ namespace Gyroslash.Round
             _flameLevel = Mathf.MoveTowards(_flameLevel, target, (target > _flameLevel ? 2.5f : 4f) * Time.deltaTime);
 
             var emission = _flame.emission;
-            emission.rateOverTime = 95f * _flameLevel;
+            emission.rateOverTime = 150f * _flameLevel;
             var flicker = 0.85f + 0.15f * Mathf.Sin(Time.time * 23f) * Mathf.Cos(Time.time * 14.3f);
             _flameLight.intensity = 1.7f * _flameLevel * flicker;
             _flameLight.enabled = _flameLevel > 0.01f;
@@ -264,12 +265,12 @@ namespace Gyroslash.Round
             main.loop = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.36f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.17f);
             main.startRotation = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
-            main.startColor = new Color(2.2f, 0.95f, 0.26f, 0.6f);
+            main.startColor = new Color(1.8f, 0.72f, 0.20f, 0.7f);
             main.gravityModifier = -0.22f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 90;
+            main.maxParticles = 120;
 
             var emission = _flame.emission;
             emission.rateOverTime = 0f;

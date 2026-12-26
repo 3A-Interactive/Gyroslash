@@ -51,7 +51,8 @@ namespace Gyroslash.Round
         private Material _sparkMaterial;
         private Texture2D _sparkTexture;
         private int _nextMark;
-        private bool _powerHit;
+        private int _powerFrame = -1;
+        private int _perfectFrame = -1;
 
         private readonly TimeDip _dip = new TimeDip();
         private bool _ownsTime;
@@ -109,10 +110,16 @@ namespace Gyroslash.Round
                     if (r is SkinnedMeshRenderer || r is MeshRenderer) _enemyRenderers.Add(r);
 
             if (_detector != null) _detector.AttackEmitted += OnAttack;
+            if (_telegraph != null)
+            {
+                _telegraph.PerfectParried += OnPerfectParry;
+                _telegraph.CounterRedirected += OnRedirect;
+            }
             if (_round == null) return;
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
             _round.ParryResolved += OnParry;
+            _round.LivesChanged += OnLives;
         }
 
         private void OnDestroy()
@@ -123,6 +130,12 @@ namespace Gyroslash.Round
                 _round.SpecialHitTriggered -= OnSpecialHit;
                 _round.ResultApplied -= OnResult;
                 _round.ParryResolved -= OnParry;
+                _round.LivesChanged -= OnLives;
+            }
+            if (_telegraph != null)
+            {
+                _telegraph.PerfectParried -= OnPerfectParry;
+                _telegraph.CounterRedirected -= OnRedirect;
             }
             if (_sparkMaterial != null) Destroy(_sparkMaterial);
             if (_sparkTexture != null) Destroy(_sparkTexture);
@@ -183,12 +196,31 @@ namespace Gyroslash.Round
         }
 
         // RoundManager bunu ResultApplied'dan hemen önce yollar.
-        private void OnSpecialHit(bool isPower, bool isGuardBreak) => _powerHit = isPower || isGuardBreak;
+        private void OnSpecialHit(bool isPower, bool isGuardBreak)
+        {
+            _powerFrame = Time.frameCount;
+            if (!isGuardBreak) return;
+            // Gard kırıldı: kalkandan çelik saçılır.
+            ShowRing(ShieldPoint(), new Color(0.62f, 0.84f, 1f));
+            Burst(ShieldPoint(), Vector2.up, 40, new Color(0.70f, 0.88f, 1f));
+            Zoom(3.5f);
+        }
+
+        // ParryResolved'dan hemen önce gelir.
+        private void OnPerfectParry() => _perfectFrame = Time.frameCount;
+
+        /// <summary>Düşman aldattı, yön değişti: küçük bir irkilme.</summary>
+        private void OnRedirect(string _) => Kick(new Vector2(0f, 0.9f));
+
+        private void OnLives(int lives, int change)
+        {
+            // Darbe yiyince OnParry zaten sallıyor; burası süre dolunca giden can için.
+            if (change < 0 && _kick.sqrMagnitude < 1f) Kick(new Vector2(0f, -2.4f));
+        }
 
         private void OnResult(CombatResult result, int points, bool defeated)
         {
-            var power = _powerHit;
-            _powerHit = false;
+            var power = _powerFrame == Time.frameCount;
             if (!_swingAngles.TryGetValue(result.AttackId, out var angle)) return;
             var direction = Direction(angle);
 
@@ -225,6 +257,7 @@ namespace Gyroslash.Round
                 ShowMark(BodyPoint(), angle, 1.6f, 0.14f, new Color(1f, 0.84f, 0.47f));
                 Burst(BodyPoint(), Direction(angle), 40, new Color(1f, 0.86f, 0.5f));
                 if (defeated) KnockOut();
+                else if (_perfectFrame == Time.frameCount) Slow(0.32f, 0.30f, 0.22f);
                 else Slow(0.10f, 0.22f, 0.35f);
                 return;
             }
@@ -338,7 +371,7 @@ namespace Gyroslash.Round
                 {
                     if (materials[i] == null || !materials[i].HasProperty("_BaseColor")) continue;
                     var color = materials[i].GetColor("_BaseColor");
-                    var bright = color * (1f + 2.6f * k) + new Color(0.35f, 0.26f, 0.18f, 0f) * k;
+                    var bright = color * (1f + 1.1f * k) + new Color(0.16f, 0.12f, 0.09f, 0f) * k;
                     bright.a = color.a;
                     _flashBlock.SetColor("_BaseColor", bright);
                     r.SetPropertyBlock(_flashBlock, i);
