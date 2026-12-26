@@ -8,6 +8,7 @@ yaklaşımını temel alır.
 
 ### Added
 
+- `Combatants`: `EnemyProfile` (Savaşçı, Zırhlı Gladyatör, Arena Şampiyonu, Arena Efendisi), `GuardStamina` (gard dayanıklılığı) ve `CounterPlanner` (karşı saldırı seçimi). `AdaptiveDefenseStrategy.Retune` düşman değişince öğrenileni silmeden ayarları değiştirir. 10 yeni test.
 - plan-v2 K11: `DefenseCoordinator.OnContact(attackId)` eklendi. Temas anında Guarding → `Blocked`, Dodging → `Missed`, diğer durumlar → `Hit`; aynı saldırının ikinci teması `null` döner. 9 yeni test (toplam 180).
 - `Assets/Sandbox/MouseSandbox`: telefonsuz, fareyle elle deneme ortamı (yeni ve eski Input System desteği).
 - `docs/PLANS.md`: plan-v2'ye göre aşamalı yapılacaklar planı.

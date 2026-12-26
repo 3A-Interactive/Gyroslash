@@ -20,9 +20,9 @@ namespace EnemyDefense.Decision
     /// </summary>
     public sealed class AdaptiveDefenseStrategy : IDefenseStrategy, IAttackObserver, ICombatOutcomeObserver, IRoundResettable
     {
-        private readonly DefenseMapping _mapping;
-        private readonly DecisionConfig _decision;
-        private readonly AdaptationConfig _adaptation;
+        private DefenseMapping _mapping;
+        private DecisionConfig _decision;
+        private AdaptationConfig _adaptation;
         private readonly List<AttackDirectionSector> _history = new List<AttackDirectionSector>();
         private readonly List<AttackDirectionSector> _hitHistory = new List<AttackDirectionSector>();
         private readonly List<long> _intervalsMs = new List<long>();
@@ -93,6 +93,19 @@ namespace EnemyDefense.Decision
             LockedSector = null;
             AnticipatedSector = null;
             AnticipatedAction = null;
+        }
+
+        /// <summary>
+        /// Tur içinde düşman değişince ayarları değiştirir. Hafıza ve rampa korunur: yeni düşman, oyuncunun
+        /// alışkanlığını arenada izlemiş sayılır.
+        /// </summary>
+        public void Retune(DefenseMapping mapping, DecisionConfig decision, AdaptationConfig adaptation)
+        {
+            _mapping = mapping ?? throw new ArgumentNullException(nameof(mapping));
+            _decision = decision ?? throw new ArgumentNullException(nameof(decision));
+            _adaptation = adaptation ?? throw new ArgumentNullException(nameof(adaptation));
+            LockedSector = ComputeLockedSector();
+            RefreshAnticipation();
         }
 
         public DefenseCommand Decide(AttackEvent attack)
