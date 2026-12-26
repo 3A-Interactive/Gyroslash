@@ -21,9 +21,6 @@ namespace Gyroslash.Round
 
     public static class GamePreferences
     {
-        private const string BestScoreKey = "Gyroslash.BestScore";
-        private const string BestRoundKey = "Gyroslash.BestRound";
-        private const string TotalDefeatsKey = "Gyroslash.TotalDefeats";
         private const string DurationKey = "Gyroslash.RoundDuration";
         private const string DifficultyKey = "Gyroslash.Difficulty";
         private const string MouseSensitivityKey = "Gyroslash.MouseSensitivity";
@@ -39,6 +36,7 @@ namespace Gyroslash.Round
         private static readonly int[] TargetFpsChoices = { 0, 60, 120, 144 };
 
         private static bool _loaded;
+        private static Career _career;
 
         public static int RoundDurationSeconds { get; private set; } = 60;
         public static DifficultyPreset Difficulty { get; private set; } = DifficultyPreset.Warrior;
@@ -52,9 +50,18 @@ namespace Gyroslash.Round
         public static bool LeftHanded { get; private set; }
         /// <summary>Vuruş duraklaması ve kamera itmesi.</summary>
         public static bool ImpactShakeEnabled { get; private set; } = true;
-        public static int BestScore { get; private set; }
-        public static int BestRound { get; private set; }
-        public static int TotalDefeats { get; private set; }
+        /// <summary>Kalıcı ilerleme: rütbe, şan, görev, rekorlar.</summary>
+        public static Career Career
+        {
+            get
+            {
+                EnsureLoaded();
+                return _career;
+            }
+        }
+        public static int BestScore => Career.Data.bestScore;
+        public static int BestRound => Career.Data.bestRound;
+        public static int TotalDefeats => Career.Data.totalDefeats;
 
         public static float MouseSensitivityValue => MouseSensitivity;
 
@@ -81,9 +88,7 @@ namespace Gyroslash.Round
             SwordMode = PlayerPrefs.GetInt(SwordModeKey, 0) == (int)SwordMode.Swing ? SwordMode.Swing : SwordMode.Direct;
             LeftHanded = PlayerPrefs.GetInt(LeftHandedKey, 0) != 0;
             ImpactShakeEnabled = PlayerPrefs.GetInt(ImpactShakeKey, 1) != 0;
-            BestScore = Mathf.Max(0, PlayerPrefs.GetInt(BestScoreKey, 0));
-            BestRound = Mathf.Max(0, PlayerPrefs.GetInt(BestRoundKey, 0));
-            TotalDefeats = Mathf.Max(0, PlayerPrefs.GetInt(TotalDefeatsKey, 0));
+            _career = CareerStore.Load();
             ApplyDisplaySettings();
         }
 
@@ -233,13 +238,8 @@ namespace Gyroslash.Round
         public static void ResetRecords()
         {
             EnsureLoaded();
-            BestScore = 0;
-            BestRound = 0;
-            TotalDefeats = 0;
-            PlayerPrefs.SetInt(BestScoreKey, 0);
-            PlayerPrefs.SetInt(BestRoundKey, 0);
-            PlayerPrefs.SetInt(TotalDefeatsKey, 0);
-            PlayerPrefs.Save();
+            _career = new Career(new CareerData());
+            CareerStore.Save(_career);
             Changed?.Invoke();
         }
 
@@ -347,21 +347,33 @@ namespace Gyroslash.Round
                 fakePhone.mouseSensitivity = MouseSensitivityValue;
         }
 
-        public static void ApplyDifficultyToDefense(EnemyDefenseLink defense)
+        /// <summary>
+        /// Düşmanın temel tepkisini ayarlar. pressure 0 = koşunun başı, 1 = en zor hali. EnemyProfile bunun
+        /// üstüne tip ve dalga çarpanı koyduğu için aralık bilerek dar.
+        /// </summary>
+        public static void ApplyDifficultyToDefense(EnemyDefenseLink defense, float pressure)
         {
             if (defense == null) return;
             EnsureLoaded();
             switch (Difficulty)
             {
                 case DifficultyPreset.Apprentice:
-                    defense.ConfigureDifficulty(120, 65, 0.55f);
+                    Configure(120, 105, 65, 50, 0.55f, 0.65f);
                     break;
                 case DifficultyPreset.Champion:
-                    defense.ConfigureDifficulty(75, 25, 0.80f);
+                    Configure(75, 65, 25, 15, 0.80f, 0.85f);
                     break;
                 default:
-                    defense.ConfigureDifficulty(95, 45, 0.70f);
+                    Configure(95, 80, 45, 30, 0.70f, 0.80f);
                     break;
+            }
+
+            void Configure(int reaction, int reactionHard, int prepared, int preparedHard, float ratio, float ratioHard)
+            {
+                defense.ConfigureDifficulty(
+                    RunDirector.Scale(reaction, reactionHard, pressure),
+                    RunDirector.Scale(prepared, preparedHard, pressure),
+                    Mathf.Lerp(ratio, ratioHard, pressure));
             }
         }
 
@@ -370,46 +382,35 @@ namespace Gyroslash.Round
             if (settings == null) return;
             EnsureLoaded();
             settings.durationSeconds = RoundDurationSeconds;
-            settings.enemyHealthStepPerRound = 20;
+            settings.enemyHealthStepPerRound = 10;
             switch (Difficulty)
             {
                 case DifficultyPreset.Apprentice:
                     settings.enemyMaxHealth = 80;
+                    settings.startLives = 5;
                     settings.enemyMaxHealthCap = 160;
                     break;
                 case DifficultyPreset.Champion:
                     settings.enemyMaxHealth = 140;
+                    settings.startLives = 3;
                     settings.enemyMaxHealthCap = 240;
                     break;
                 default:
                     settings.enemyMaxHealth = 100;
+                    settings.startLives = 4;
                     settings.enemyMaxHealthCap = 200;
                     break;
             }
         }
 
-        public static bool RecordRoundResult(int score, int roundNumber, int defeats)
+        /// <summary>Biten koşuyu kariyere işler ve kaydeder. Zor seviye daha çok şan verir.</summary>
+        public static RunSummary RecordRun(RoundModel run)
         {
-            EnsureLoaded();
-            var newRecord = score > BestScore;
-            if (newRecord)
-            {
-                BestScore = score;
-                PlayerPrefs.SetInt(BestScoreKey, BestScore);
-            }
-            if (roundNumber > BestRound)
-            {
-                BestRound = roundNumber;
-                PlayerPrefs.SetInt(BestRoundKey, BestRound);
-            }
-            if (defeats > 0)
-            {
-                TotalDefeats += defeats;
-                PlayerPrefs.SetInt(TotalDefeatsKey, TotalDefeats);
-            }
-            PlayerPrefs.Save();
+            var multiplier = Difficulty == DifficultyPreset.Champion ? 1.5f : Difficulty == DifficultyPreset.Apprentice ? 0.75f : 1f;
+            var summary = Career.FinishRun(run, multiplier);
+            CareerStore.Save(_career);
             Changed?.Invoke();
-            return newRecord;
+            return summary;
         }
     }
 }
