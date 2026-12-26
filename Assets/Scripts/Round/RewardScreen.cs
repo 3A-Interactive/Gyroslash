@@ -129,6 +129,8 @@ namespace Gyroslash.Round
 
         private void UpdateRestart(float dt)
         {
+            // Kılıç imleç olarak kullanılıyorsa düğmeye doğrultmak koşuyu yanlışlıkla başlatmasın.
+            if (SwordPointer.IsUsable) return;
             if (_swing == null || !StepSwing(dt)) return;
             if (_swing.Highlighted == SwingDirection.Up) _round.Restart();
             else _swing = new SwingChoice(0f, 1.4f);
@@ -183,10 +185,10 @@ namespace Gyroslash.Round
             dim.raycastTarget = true;
             HudStyle.Stretch(dim.rectTransform);
 
-            _title = HudStyle.MakeText(_root.transform, "Title", 72, HudStyle.Gold, TextAnchor.MiddleCenter);
-            HudStyle.Place(_title.rectTransform, Center, Center, new Vector2(0f, 330f), new Vector2(1400f, 90f));
-            _subtitle = HudStyle.MakeText(_root.transform, "Subtitle", 32, HudStyle.Cream, TextAnchor.MiddleCenter);
-            HudStyle.Place(_subtitle.rectTransform, Center, Center, new Vector2(0f, 235f), new Vector2(1400f, 90f));
+            _title = HudStyle.MakeText(_root.transform, "Title", 88, HudStyle.Gold, TextAnchor.MiddleCenter);
+            HudStyle.Place(_title.rectTransform, Center, Center, new Vector2(0f, 385f), new Vector2(1600f, 110f));
+            _subtitle = HudStyle.MakeText(_root.transform, "Subtitle", 40, HudStyle.Cream, TextAnchor.MiddleCenter);
+            HudStyle.Place(_subtitle.rectTransform, Center, Center, new Vector2(0f, 270f), new Vector2(1600f, 110f));
 
             for (var i = 0; i < ChoiceKeys.Length; i++)
                 _cards.Add(BuildCard(i));
@@ -198,13 +200,13 @@ namespace Gyroslash.Round
             background.type = Image.Type.Sliced;
             background.raycastTarget = true;
             var rect = background.rectTransform;
-            HudStyle.Place(rect, Center, Center, new Vector2((index - 1) * 440f, -40f), new Vector2(400f, 360f));
+            HudStyle.Place(rect, Center, Center, new Vector2((index - 1) * 520f, -60f), new Vector2(480f, 440f));
 
             var card = new Card { Rect = rect, Background = background };
-            card.Name = CardText(rect, "Name", 40, HudStyle.Ink, 0.62f, 0.86f);
-            card.Description = CardText(rect, "Description", 28, HudStyle.Ink, 0.34f, 0.62f);
-            card.Owned = CardText(rect, "Owned", 22, HudStyle.Warning, 0.24f, 0.34f);
-            CardText(rect, "Hint", 24, HudStyle.Ink, 0.12f, 0.24f).text = ChoiceHints[index];
+            card.Name = CardText(rect, "Name", 52, HudStyle.Ink, 0.62f, 0.86f);
+            card.Description = CardText(rect, "Description", 38, HudStyle.Ink, 0.34f, 0.62f);
+            card.Owned = CardText(rect, "Owned", 28, HudStyle.Warning, 0.24f, 0.34f);
+            CardText(rect, "Hint", 34, HudStyle.Ink, 0.12f, 0.24f).text = ChoiceHints[index];
 
             card.Fill = HudStyle.MakeImage(rect, "Confirm", HudStyle.SliderFill, HudStyle.Gold);
             card.Fill.type = Image.Type.Filled;

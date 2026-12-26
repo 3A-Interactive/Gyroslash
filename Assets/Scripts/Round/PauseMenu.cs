@@ -1,36 +1,58 @@
 using System.Globalization;
+using Gyroslash.Phone;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Gyroslash.Round
 {
+    /// <summary>
+    /// Duraklatma. İki yoldan açılır: Esc ya da telefonun bağlantısının kopması.
+    /// Devam edince dövüş hemen değil, 3-2-1'den sonra başlar; oyuncu kılıcını toparlasın.
+    /// </summary>
     public class PauseMenu : MonoBehaviour
     {
+        private const string Blocker = "pause";
+        private const float LostAfterMs = 1500f;
+        private const float CountdownSeconds = 3f;
+
         private static readonly CultureInfo Culture = new CultureInfo("tr-TR");
-        private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
 
         public RoundManager round;
         public Key pauseKey = Key.Escape;
 
         private GameObject _root;
-        private GameObject _mainContent;
-        private GameObject _howToContent;
+        private GameObject _panel;
+        private GameObject _howTo;
         private CanvasGroup _group;
-        private RectTransform _panelRect;
+        private Image _dim;
         private Text _statusText;
-        private MenuButton _quitButton;
+        private Text _countdownText;
         private MenuButton _swordModeButton;
+        private SettingsPanel _settings;
         private MainMenu _mainMenu;
-        private float _quitConfirmUntil;
+        private PhoneReceiver _receiver;
+        private PhoneSetupScreen _phoneSetup;
+        private bool _playingWithPhone;
+        private float _resumeAt = -1f;
+        private int _shownCount;
+        private int _settingsClosedFrame = -1;
 
+        /// <summary>Oyun duruyor mu? Geri sayım bitene kadar true kalır.</summary>
         public bool IsPaused { get; private set; }
+
+        /// <summary>Menü ekranı kaplıyor; geri sayım sayılmaz, orada göstergeler görünmeli.</summary>
+        public bool CoversScreen => IsPaused && _resumeAt < 0f;
+
+        private bool IsCountingDown => _resumeAt >= 0f;
 
         private void Start()
         {
             AudioPreferences.EnsureLoaded();
             if (round == null) round = FindAnyObjectByType<RoundManager>();
             _mainMenu = FindAnyObjectByType<MainMenu>();
+            _receiver = FindAnyObjectByType<PhoneReceiver>();
+            _phoneSetup = PhoneSetupScreen.Ensure(gameObject);
             HudStyle.EnsureEventSystem();
             Build();
             _root.SetActive(false);
@@ -38,42 +60,62 @@ namespace Gyroslash.Round
 
         private void Update()
         {
-            if (_group != null && _root != null && _root.activeSelf)
-            {
-                _group.alpha = Mathf.MoveTowards(_group.alpha, IsPaused ? 1f : 0f, 8f * Time.unscaledDeltaTime);
-                if (_panelRect != null)
-                    _panelRect.localScale = Vector3.one * (0.94f + 0.06f * _group.alpha);
-
-                if (_quitConfirmUntil > 0f && Time.unscaledTime >= _quitConfirmUntil)
-                    ResetQuitConfirm();
-            }
-
-            if (Keyboard.current == null || !Keyboard.current[pauseKey].wasPressedThisFrame) return;
-
             if (IsPaused)
             {
-                if (_howToContent != null && _howToContent.activeSelf)
-                    SetHowToVisible(false);
-                else
-                    Resume();
+                _group.alpha = Mathf.MoveTowards(_group.alpha, 1f, 8f * Time.unscaledDeltaTime);
+                if (IsCountingDown) UpdateCountdown();
             }
-            else if (round != null && round.Model != null && round.Model.State == RoundState.Running)
+            else
             {
-                Pause();
+                WatchPhone();
             }
+
+            if (Keyboard.current != null && Keyboard.current[pauseKey].wasPressedThisFrame) OnPauseKey();
+        }
+
+        private void OnPauseKey()
+        {
+            // Aynı Esc hem alt ekranı kapatıp hem oyunu devam ettirmesin.
+            if (_phoneSetup.IsOpen || _phoneSetup.ClosedFrame == Time.frameCount || _settingsClosedFrame == Time.frameCount) return;
+            if (!IsPaused)
+            {
+                if (IsRunning) Pause();
+            }
+            else if (IsCountingDown) ShowPanel();
+            else if (_settings.IsOpen) _settings.Close(true);
+            else if (_howTo.activeSelf) ShowPanel();
+            else Resume();
+        }
+
+        private bool IsRunning => round != null && round.Model != null && round.Model.State == RoundState.Running;
+
+        /// <summary>Raunt sırasında telefon giderse oyunu durdurup yeniden bağlama ekranını açar.</summary>
+        private void WatchPhone()
+        {
+            if (!IsRunning || _receiver == null || _receiver.LastSampleFromLocalhost)
+            {
+                _playingWithPhone = false;
+                return;
+            }
+            if (_receiver.HasRealPhone) _playingWithPhone = true;
+            if (!_playingWithPhone || _receiver.LastPacketAgeMs < LostAfterMs) return;
+
+            _playingWithPhone = false;
+            Pause();
+            OpenPhoneSetup();
         }
 
         private void OnEnable() => GamePreferences.Changed += RefreshSwordMode;
 
-        private void RefreshSwordMode()
-        {
-            if (_swordModeButton != null) _swordModeButton.SetLabel($"Kılıç: {GamePreferences.SwordModeLabel()}");
-        }
-
         private void OnDisable()
         {
             GamePreferences.Changed -= RefreshSwordMode;
-            if (IsPaused) Resume();
+            if (IsPaused) Unpause();
+        }
+
+        private void RefreshSwordMode()
+        {
+            if (_swordModeButton != null) _swordModeButton.SetLabel($"Kılıç: {GamePreferences.SwordModeLabel()}");
         }
 
         private void Pause()
@@ -81,166 +123,142 @@ namespace Gyroslash.Round
             IsPaused = true;
             Time.timeScale = 0f;
             AudioListener.pause = true;
-            CombatInputGate.Suspend("pause");
-            ResetQuitConfirm();
-            SetHowToVisible(false);
-            RefreshStatus();
+            CombatInputGate.Suspend(Blocker);
+            var m = round.Model;
+            _statusText.text = $"Raunt {Mathf.Max(1, m.RoundNumber)}  ·  {m.Score.ToString("N0", Culture)} puan";
             _root.SetActive(true);
-            if (_group != null) _group.alpha = 0.05f;
+            _group.alpha = 0.05f;
+            ShowPanel();
+        }
+
+        private void ShowPanel()
+        {
+            _resumeAt = -1f;
+            SwordPointer.SetHidden(Blocker, false);
+            _countdownText.gameObject.SetActive(false);
+            _howTo.SetActive(false);
+            _panel.SetActive(true);
+            _dim.color = HudStyle.WithAlpha(_dim.color, 0.90f);
         }
 
         private void Resume()
         {
+            _panel.SetActive(false);
+            _howTo.SetActive(false);
+            _countdownText.gameObject.SetActive(true);
+            _dim.color = HudStyle.WithAlpha(_dim.color, 0.25f);
+            SwordPointer.SetHidden(Blocker, true);
+            _shownCount = 0;
+            _resumeAt = Time.unscaledTime + CountdownSeconds;
+        }
+
+        private void UpdateCountdown()
+        {
+            var left = _resumeAt - Time.unscaledTime;
+            if (left <= 0f)
+            {
+                Unpause();
+                return;
+            }
+            var count = Mathf.CeilToInt(left);
+            if (count != _shownCount)
+            {
+                _shownCount = count;
+                _countdownText.text = count.ToString();
+                RoundAudio.PlayHover();
+            }
+            var fraction = left - Mathf.Floor(left);
+            _countdownText.rectTransform.localScale = Vector3.one * (1f + 0.35f * fraction * fraction);
+        }
+
+        private void Unpause()
+        {
             IsPaused = false;
+            _resumeAt = -1f;
             Time.timeScale = 1f;
             AudioListener.pause = false;
-            ResetQuitConfirm();
-            CombatInputGate.Release("pause");
+            SwordPointer.SetHidden(Blocker, false);
+            if (_settings != null) _settings.Close(false);
             if (_root != null) _root.SetActive(false);
+            CombatInputGate.Release(Blocker);
         }
 
         private void Restart()
         {
-            Resume();
+            // Raunt numarası ve skor sıfırlansın, geri sayım yeni raundun başında işlesin.
             round.Restart();
+            Resume();
         }
 
         private void ReturnToMenu()
         {
             CombatInputGate.Suspend("main_menu");
-            IsPaused = false;
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
-            ResetQuitConfirm();
-            if (_root != null) _root.SetActive(false);
-            CombatInputGate.Release("pause");
+            Unpause();
             round.ReturnToMenu();
             if (_mainMenu != null) _mainMenu.Open();
         }
 
-        private void QuitClicked()
+        private void OpenSettings()
         {
-            if (_quitConfirmUntil > Time.unscaledTime)
+            _panel.SetActive(false);
+            _settings.Open();
+        }
+
+        private void OnSettingsClosed()
+        {
+            _settingsClosedFrame = Time.frameCount;
+            if (IsPaused) ShowPanel();
+        }
+
+        private void OpenPhoneSetup()
+        {
+            _panel.SetActive(false);
+            _phoneSetup.Open(result =>
             {
-                Quit();
-                return;
-            }
-            _quitConfirmUntil = Time.unscaledTime + 3f;
-            if (_quitButton != null) _quitButton.SetLabel("Emin misin?");
+                if (result == PhoneSetupResult.UseMouse) CombatInputGate.SetFakePhone(true);
+                if (result == PhoneSetupResult.Cancelled) ShowPanel();
+                else Resume();
+            });
         }
 
-        private void ResetQuitConfirm()
+        private void ShowHowTo()
         {
-            _quitConfirmUntil = 0f;
-            if (_quitButton != null) _quitButton.SetLabel("Çıkış");
-        }
-
-        private void SetHowToVisible(bool visible)
-        {
-            if (_mainContent != null) _mainContent.SetActive(!visible);
-            if (_howToContent != null) _howToContent.SetActive(visible);
-        }
-
-        private static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
-
-        private void RefreshStatus()
-        {
-            if (_statusText == null || round == null || round.Model == null) return;
-            var m = round.Model;
-            _statusText.text = $"Raunt {Mathf.Max(1, m.RoundNumber)}  ·  Puan: {m.Score.ToString("N0", Culture)}  ·  Düşen: {m.Defeats}";
+            _panel.SetActive(false);
+            _howTo.SetActive(true);
         }
 
         private void Build()
         {
-            _root = new GameObject("PauseMenu Canvas", typeof(RectTransform));
-            _root.transform.SetParent(transform, false);
-            var canvas = _root.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 20;
-            var scaler = _root.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            _root.AddComponent<GraphicRaycaster>();
-            _group = _root.AddComponent<CanvasGroup>();
-            var canvasRect = (RectTransform)_root.transform;
+            var canvas = UiKit.MakeCanvas(transform, "PauseMenu Canvas", 20, out _group);
+            _root = canvas.gameObject;
+            _dim = UiKit.Dim(canvas, 0.94f);
 
-            var dim = HudStyle.MakeImage(canvasRect, "Dim", null, new Color(0.06f, 0.04f, 0.02f, 0.64f));
-            dim.raycastTarget = true;
-            HudStyle.Stretch(dim.rectTransform);
+            var panel = HudStyle.MakeRect(canvas, "Panel");
+            HudStyle.Stretch(panel);
+            _panel = panel.gameObject;
+            UiKit.Label(panel, "Title", "Duraklatıldı", 84, HudStyle.WitcherBrightGold, UiKit.Center, new Vector2(0f, 370f), new Vector2(900f, 110f));
+            _statusText = UiKit.Label(panel, "Status", string.Empty, 40, HudStyle.WitcherBone, UiKit.Center, new Vector2(0f, 290f), new Vector2(1100f, 56f));
 
-            var panel = HudStyle.MakeImage(canvasRect, "Panel", HudStyle.SlicedPanel, Color.white);
-            panel.type = Image.Type.Sliced;
-            panel.pixelsPerUnitMultiplier = 0.45f;
-            _panelRect = panel.rectTransform;
-            HudStyle.Place(_panelRect, Center, Center, new Vector2(0f, -10f), new Vector2(740f, 740f));
-
-            var title = HudStyle.MakeSprite(_panelRect, "Title", "name_banner");
-            HudStyle.Place(title.rectTransform, new Vector2(0.5f, 1f), Center, Vector2.zero, Vector2.zero);
-            HudStyle.FitWidth(title.rectTransform, title.sprite, 430f);
-            var titleText = HudStyle.MakeText(title.rectTransform, "TitleText", 36, HudStyle.Ink, TextAnchor.MiddleCenter);
-            HudStyle.Area(titleText.rectTransform, 0.22f, 0.30f, 0.78f, 0.72f);
-            titleText.resizeTextForBestFit = true;
-            titleText.resizeTextMinSize = 20;
-            titleText.resizeTextMaxSize = 36;
-            titleText.text = "Duraklatıldı";
-
-            var mainRect = HudStyle.MakeRect(_panelRect, "MainContent");
-            HudStyle.Stretch(mainRect);
-            _mainContent = mainRect.gameObject;
-
-            _statusText = HudStyle.MakeText(mainRect, "Status", 23, HudStyle.Ink, TextAnchor.MiddleCenter);
-            HudStyle.Place(_statusText.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -84f), new Vector2(560f, 34f));
-
-            var topDivider = HudStyle.MakeImage(mainRect, "TopDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
-            HudStyle.Place(topDivider.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -112f), new Vector2(520f, 5f));
-
-            AddButton(mainRect, "Devam", 0f, -165f, 280f, "Devam Et", Resume);
-            AddButton(mainRect, "Yeniden", 0f, -250f, 280f, "Yeniden Başla", Restart);
-            AddButton(mainRect, "NasilOynanir", 0f, -335f, 280f, "Nasıl Oynanır", () => SetHowToVisible(true));
-            AddButton(mainRect, "AnaMenu", -150f, -420f, 280f, "Ana Menü", ReturnToMenu);
-            _swordModeButton = AddButton(mainRect, "KilicModu", 150f, -420f, 280f, "", GamePreferences.ToggleSwordMode);
+            UiKit.Button(panel, "Devam", UiKit.Center, new Vector2(0f, 175f), 460f, "Devam Et", 44, Resume);
+            AddPair(panel, 35f, "Kalibrasyon", OpenPhoneSetup, "Ayarlar", OpenSettings);
+            _swordModeButton = AddPair(panel, -90f, "Nasıl Oynanır", ShowHowTo, string.Empty, GamePreferences.ToggleSwordMode);
+            AddPair(panel, -215f, "Baştan Başla", Restart, "Ana Menü", ReturnToMenu);
             RefreshSwordMode();
-            AddButton(mainRect, "Ortala", -130f, -505f, 240f, "Kılıcı Ortala", CombatInputGate.RecenterSword);
-            _quitButton = AddButton(mainRect, "Cikis", 130f, -505f, 240f, "Çıkış", QuitClicked);
 
-            var bottomDivider = HudStyle.MakeImage(mainRect, "BottomDivider", HudStyle.Divider, new Color(0.55f, 0.38f, 0.18f, 0.65f));
-            HudStyle.Place(bottomDivider.rectTransform, new Vector2(0.5f, 1f), Center, new Vector2(0f, -575f), new Vector2(520f, 5f));
+            _howTo = HowToCards.Create(canvas, ShowPanel).gameObject;
+            _howTo.SetActive(false);
 
-            VolumeControl.Create(mainRect, "Volume", new Vector2(0f, -640f), 560f);
+            _countdownText = UiKit.Label(canvas, "Countdown", string.Empty, 300, HudStyle.Gold, UiKit.Center, Vector2.zero, new Vector2(600f, 420f));
+            HudStyle.AddOutline(_countdownText, UiKit.TextOutline, 6f);
 
-            var howToRect = HudStyle.MakeRect(_panelRect, "HowToContent");
-            HudStyle.Stretch(howToRect);
-            _howToContent = howToRect.gameObject;
-
-            var howToText = HudStyle.MakeText(howToRect, "HowToText", 22, HudStyle.Ink, TextAnchor.UpperLeft);
-            howToText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            howToText.lineSpacing = 1.30f;
-            HudStyle.Area(howToText.rectTransform, 0.11f, 0.22f, 0.89f, 0.84f);
-            howToText.text =
-                "• Gerçek telefon: burada Kılıcı Ortala'ya, telefonda Kalibrasyon'a bas; geniş açıyla kes.\n"
-                + "• Fare kontrolü: sağ tık basılı tutarak döndür, sol tıkla savur (F2 aç/kapa, R ortalar).\n"
-                + "• Kılıç modu: M tuşu Birebir ve Savurma arasında geçirir.\n"
-                + "• Güçlü Kesik & Gard Kırma: hızlı geniş vuruş +50; 3 farklı yönden vuruş Gard Kırar (+250).\n"
-                + "• Savuşturma: beliren ok yönünde kesersen +300 puan ve düşman sersemler.\n"
-                + "• Sersemlik: kesemezsen 2,2 sn kılıç kilitlenir ve kombo sıfırlanır.";
-
-            AddButton(howToRect, "BackFromHowTo", 0f, -640f, 240f, "Geri", () => SetHowToVisible(false));
-            _howToContent.SetActive(false);
+            _settings = SettingsPanel.Create(canvas, OnSettingsClosed);
         }
 
-        private static MenuButton AddButton(RectTransform parent, string name, float x, float y, float width, string label, System.Action clicked)
+        /// <returns>Sağdaki düğme.</returns>
+        private static MenuButton AddPair(RectTransform parent, float y, string left, System.Action onLeft, string right, System.Action onRight)
         {
-            var button = MenuButton.Create(parent, name, width, label, 24, clicked);
-            HudStyle.Place(button.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), Center, new Vector2(x, y), button.GetComponent<RectTransform>().sizeDelta);
-            return button;
+            UiKit.Button(parent, left, UiKit.Center, new Vector2(-200f, y), 370f, left, 34, onLeft);
+            return UiKit.Button(parent, "Right", UiKit.Center, new Vector2(200f, y), 370f, right, 34, onRight);
         }
     }
 }

@@ -26,11 +26,14 @@ namespace Gyroslash.Round
 
         private static readonly string[] CategoryOverviews =
         {
-            "Düello süresi, yapay zekâ savunma temposu, düşman canı ve kayıtlı kariyer ayarlarını buradan yapılandır.",
-            "Fare simülasyonu, duyarlılık hassasiyeti, kılıç merkezleme ve gerçek telefon UDP bağlantı durumunu yönet.",
-            "Ana ses çıkışı, arena tribün atmosferi, sessize alma ve menü arayüz ses efektlerini gerçek zamanlı düzenle.",
-            "Tam ekran modu, dikey eşitleme (VSync) ve hedef kare hızı sınırıyla akıcılığı sistemine göre optimize et."
+            "Raunt süresi, zorluk ve kılıcın nasıl hareket edeceği.",
+            "Telefon, fare ve kılıcı hangi elde tuttuğun.",
+            "Oyunun, müziğin ve seyircinin ses seviyesi.",
+            "Ekran, akıcılık ve göstergelerin boyutu."
         };
+
+        // Ekranı doldursun: telefonla uzaktan da okunup seçilebiliyor.
+        private const float FrameScale = 1.24f;
 
         private CanvasGroup _canvasGroup;
         private RectTransform _frameRect;
@@ -56,10 +59,12 @@ namespace Gyroslash.Round
         private Image _fakePhoneDot;
         private Slider _sensitivitySlider;
         private Text _sensitivityValue;
-        private WitcherButtonItem _recenterButton;
-        private float _recenterFeedbackUntil;
-        private Image _controlsConnDot;
-        private Text _controlsConnValue;
+        private Slider _musicVolumeSlider;
+        private Text _musicVolumeValue;
+        private Text _swordPointerValue;
+        private Image _swordPointerDot;
+        private Text _hudSizeValue;
+        private readonly List<Image> _hudSizePips = new List<Image>();
 
         private Slider _masterVolumeSlider;
         private Text _masterVolumeValue;
@@ -110,12 +115,14 @@ namespace Gyroslash.Round
         {
             GamePreferences.Changed += SyncAll;
             AudioPreferences.Changed += SyncAll;
+            UiPreferences.Changed += SyncAll;
         }
 
         private void OnDisable()
         {
             GamePreferences.Changed -= SyncAll;
             AudioPreferences.Changed -= SyncAll;
+            UiPreferences.Changed -= SyncAll;
         }
 
         private void Update()
@@ -127,7 +134,7 @@ namespace Gyroslash.Round
                 _canvasGroup.blocksRaycasts = _isOpen;
                 _canvasGroup.interactable = _isOpen;
                 if (_frameRect != null)
-                    _frameRect.localScale = Vector3.one * (0.975f + 0.025f * _canvasGroup.alpha);
+                    _frameRect.localScale = Vector3.one * (FrameScale * (0.975f + 0.025f * _canvasGroup.alpha));
                 if (!_isOpen && _canvasGroup.alpha <= 0.001f && gameObject.activeSelf)
                     gameObject.SetActive(false);
             }
@@ -151,7 +158,6 @@ namespace Gyroslash.Round
             _isOpen = true;
             _resetRecordsConfirmUntil = 0f;
             _resetRecordsDoneUntil = 0f;
-            _recenterFeedbackUntil = 0f;
             _defaultsConfirmUntil = 0f;
             _defaultsDoneUntil = 0f;
             gameObject.SetActive(true);
@@ -285,7 +291,7 @@ namespace Gyroslash.Round
         private void BuildGameplayPage(RectTransform page)
         {
             var row0 = CreateRow(page, 0, "Raunt Süresi",
-                "Her düello rauntunun süresini belirler. Daha uzun rauntlar daha yüksek kombo ve skor zinciri kurmanı sağlar.");
+                "Hedefi tutturmak için kaç saniyen var? Yeni koşuda geçerli olur.");
             BuildStepperControl(row0, out _durationValue, _durationPips, 3,
                 () => GamePreferences.StepDuration(-1),
                 () => GamePreferences.StepDuration(1));
@@ -303,8 +309,8 @@ namespace Gyroslash.Round
                     ShowDescription("Zorluk Seviyesi", DifficultyDescription());
                 });
 
-            var row2 = CreateRow(page, 2, "Kayıtlı Rekorlar",
-                "Kaydedilmiş en yüksek skor, en iyi raunt ve toplam zafer istatistiklerini kalıcı olarak temizler.");
+            var row2 = CreateRow(page, 2, "Kariyer Kaydı",
+                "Şan, rütbe, görev ve rekorların hepsini siler. Geri alınamaz.");
             _resetRecordsButton = BuildRowButton(row2, "Sıfırla", 220f, OnResetRecordsClicked);
 
             var row3 = CreateRow(page, 3, "Kılıç Modu", SwordModeDescription);
@@ -318,22 +324,22 @@ namespace Gyroslash.Round
 
         private void BuildControlsPage(RectTransform page)
         {
-            var row0 = CreateRow(page, 0, "Fare Modu (FakePhone)",
-                "Gerçek telefon olmadan fare ile oynamanı sağlar. Sağ tıkla yön ver, sol tıkla savur (kısayol: F2).");
+            var row0 = CreateRow(page, 0, "Fareyle Oyna",
+                "Telefonsuz oynamak için. Sol tıkla savur, sağ tıkı basılı tutup kılıcı çevir (kısayol: F2).");
             BuildToggleStepperControl(row0, out _fakePhoneValue, out _fakePhoneDot, ToggleFakePhoneFromSettings);
 
             var row1 = CreateRow(page, 1, "Fare Hassasiyeti",
-                "Fare modunda kılıcın dönüş hızını ayarlar. Düşük değer kontrollü kesikler, yüksek değer hızlı tepki verir.");
+                "Fareyle oynarken kılıcın ne kadar hızlı döneceği.");
             BuildSliderControl(row1, 0.10f, 0.60f, out _sensitivitySlider, out _sensitivityValue,
                 val => GamePreferences.SetMouseSensitivity(val));
 
-            var row2 = CreateRow(page, 2, "Kılıç Hizalama",
-                "Kılıcın açısını merkeze sıfırlar (oyunda R). Telefon bağlı değilse aynı Wi-Fi'daki telefonu arar.");
-            _recenterButton = BuildRowButton(row2, "Kılıcı Ortala", 230f, OnRecenterClicked);
+            var row2 = CreateRow(page, 2, "Telefon",
+                "Telefonu bağlar ve kılıcı ekrana hizalar. Dövüşte kayarsa telefondaki Yeniden Ortala da olur.");
+            BuildRowButton(row2, "Kalibrasyon", 230f, OnCalibrateClicked);
 
-            var row3 = CreateRow(page, 3, "Telefon Bağlantısı",
-                "Aynı Wi-Fi'da hem burada Kılıcı Ortala'ya hem telefonda Kalibrasyon'a bas, IP yazmadan bağlanır.");
-            BuildStatusReadout(row3, out _controlsConnDot, out _controlsConnValue);
+            var row3 = CreateRow(page, 3, "Telefonla Seçim",
+                "Menülerde kılıcı bir düğmeye doğrultup tutunca seçilir. Kapalıysa menüler sadece fareyle çalışır.");
+            BuildToggleStepperControl(row3, out _swordPointerValue, out _swordPointerDot, UiPreferences.ToggleSwordPointer);
 
             var row4 = CreateRow(page, 4, "Kılıç Eli",
                 "Solaksan Sol yap: kılıç ekranın soluna geçer. Saldırı yönleri değişmez, nereye savurursan oraya vurur.");
@@ -343,45 +349,56 @@ namespace Gyroslash.Round
         private void BuildAudioPage(RectTransform page)
         {
             var row0 = CreateRow(page, 0, "Genel Ses",
-                "Kılıç darbeleri, savuşturma efektleri, arena kalabalığı ve tüm oyun seslerinin ana seviyesini ayarlar.");
+                "Bütün seslerin seviyesi.");
             BuildSliderControl(row0, 0f, 1f, out _masterVolumeSlider, out _masterVolumeValue,
                 val => AudioPreferences.SetVolume(val));
 
             var row1 = CreateRow(page, 1, "Tüm Sesler",
-                "Oyundaki tüm ses çıkışını tek dokunuşla sessize alır veya tekrar açar.");
+                "Hepsini tek seferde kapatır ya da açar.");
             BuildToggleStepperControl(row1, out _muteValue, out _muteDot, AudioPreferences.ToggleMute);
 
             var row2 = CreateRow(page, 2, "Arena Ortam Sesi",
-                "Kolezyum tribün uğultusu ve arka plan atmosfer sesinin seviyesini gerçek zamanlı olarak ayarlar.");
+                "Tribündeki seyircinin uğultusu.");
             BuildSliderControl(row2, 0f, 1f, out _ambienceVolumeSlider, out _ambienceVolumeValue,
                 val => AudioPreferences.SetAmbienceVolume(val));
 
-            var row3 = CreateRow(page, 3, "Arayüz Sesleri",
-                "Menü geçişleri, sekme seçimi ve düğme tıklama ses efektlerini açar veya kapatır.");
+            var rowMusic = CreateRow(page, 3, "Müzik",
+                "Menü ve dövüş müziği.");
+            BuildSliderControl(rowMusic, 0f, 1f, out _musicVolumeSlider, out _musicVolumeValue,
+                val => AudioPreferences.SetMusicVolume(val));
+
+            var row3 = CreateRow(page, 4, "Arayüz Sesleri",
+                "Düğme ve menü sesleri.");
             BuildToggleStepperControl(row3, out _uiSoundsValue, out _uiSoundsDot, AudioPreferences.ToggleUiSounds);
         }
 
         private void BuildDisplayPage(RectTransform page)
         {
             var row0 = CreateRow(page, 0, "Ekran Modu",
-                "Oyunun tam ekran mı yoksa pencere modunda mı çalışacağını belirler.");
+                "Tam ekran ya da pencere.");
             BuildToggleStepperControl(row0, out _fullscreenValue, out _fullscreenDot,
                 () => GamePreferences.SetFullscreen(!GamePreferences.Fullscreen));
 
             var row1 = CreateRow(page, 1, "Dikey Eşitleme (VSync)",
-                "Ekran yırtılmasını önlemek için kare hızını monitör yenileme hızıyla eşitler. En düşük gecikme için kapatılabilir.");
+                "Görüntü yırtılmasını önler. Kılıç geç geliyorsa kapatmayı dene.");
             BuildToggleStepperControl(row1, out _vsyncValue, out _vsyncDot,
                 () => GamePreferences.SetVSync(!GamePreferences.VSyncEnabled));
 
             var row2 = CreateRow(page, 2, "Kare Hızı Sınırı",
-                "VSync kapalıyken saniyedeki en yüksek kare sayısını sınırlar; sistem ısısını ve güç tüketimini dengeler.");
+                "Sadece dikey eşitleme kapalıyken işler. Bilgisayar ısınıyorsa düşür.");
             BuildStepperControl(row2, out _fpsValue, _fpsPips, 4,
                 () => GamePreferences.StepTargetFrameRate(-1),
                 () => GamePreferences.StepTargetFrameRate(1));
 
-            var row3 = CreateRow(page, 3, "Vuruş Sarsıntısı",
-                "İsabet, blok ve savuşturma anındaki kısa duraklamayı ve kamera itmesini açar veya kapatır.");
+            var row3 = CreateRow(page, 3, "Vuruş Efektleri",
+                "Vuruşta kamera sarsıntısı, yakınlaşma ve ağır çekim. Başın dönüyorsa kapat.");
             BuildToggleStepperControl(row3, out _impactShakeValue, out _impactShakeDot, GamePreferences.ToggleImpactShake);
+
+            var row4 = CreateRow(page, 4, "Gösterge Boyutu",
+                "Can, süre, puan ve okların büyüklüğü. Ekrandan uzakta duruyorsan büyüt.");
+            BuildStepperControl(row4, out _hudSizeValue, _hudSizePips, UiPreferences.HudSizeCount,
+                () => UiPreferences.StepHudSize(-1),
+                () => UiPreferences.StepHudSize(1));
         }
 
         private void BuildDescriptionBox(RectTransform frame)
@@ -511,11 +528,11 @@ namespace Gyroslash.Round
             switch (GamePreferences.Difficulty)
             {
                 case DifficultyPreset.Apprentice:
-                    return "Çırak: Rakip 80 canla başlar, savunma refleksleri yavaştır ve savuşturma süresi geniştir (1,85 sn).";
+                    return "Çırak: Düşman geç tepki verir, savuşturmak için bol vaktin olur. Yeni koşuda geçerli olur.";
                 case DifficultyPreset.Champion:
-                    return "Şampiyon: Rakip 140 canla başlar, savunması keskindir ve karşı saldırı penceresi dardır (1,35 sn).";
+                    return "Şampiyon: Düşman dayanıklı ve hızlı, savuşturma süresi kısa. Yeni koşuda geçerli olur.";
                 default:
-                    return "Savaşçı: Rakip 100 canla başlar; dengeli savunma hızı ve standart savuşturma süresi (1,60 sn).";
+                    return "Savaşçı: Dengeli. Yeni koşuda geçerli olur.";
             }
         }
 
@@ -653,18 +670,6 @@ namespace Gyroslash.Round
             return btn;
         }
 
-        private static void BuildStatusReadout(RectTransform row, out Image dot, out Text label)
-        {
-            var ctrl = HudStyle.MakeRect(row, "StatusReadout");
-            HudStyle.Place(ctrl, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(440f, 44f));
-
-            label = HudStyle.MakeText(ctrl, "Value", 20, HudStyle.WitcherBone, TextAnchor.MiddleRight);
-            HudStyle.Place(label.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(400f, 40f));
-
-            dot = HudStyle.MakeImage(ctrl, "Dot", HudStyle.Knob, Color.white);
-            HudStyle.Place(dot.rectTransform, new Vector2(0f, 0.5f), Center, new Vector2(16f, 0f), new Vector2(14f, 14f));
-        }
-
         private void SelectCategory(int index, bool resetTimed)
         {
             _activeCategory = Mathf.Clamp(index, 0, _pages.Length - 1);
@@ -713,12 +718,14 @@ namespace Gyroslash.Round
             UpdateTimedButtonStates(now);
         }
 
-        private void OnRecenterClicked()
+        private void OnCalibrateClicked()
         {
-            CombatInputGate.RecenterSword();
-            _recenterFeedbackUntil = Time.unscaledTime + 1.5f;
-            RefreshConnection();
-            UpdateTimedButtonStates(Time.unscaledTime);
+            PhoneSetupScreen.Ensure(gameObject).Open(result =>
+            {
+                if (result == PhoneSetupResult.UseMouse) CombatInputGate.SetFakePhone(true);
+                SyncAll();
+                RefreshConnection();
+            });
         }
 
         private void OnDefaultsClicked()
@@ -729,6 +736,7 @@ namespace Gyroslash.Round
                 _defaultsConfirmUntil = 0f;
                 _defaultsDoneUntil = now + 1.6f;
                 GamePreferences.ResetAllDefaults();
+                UiPreferences.ResetDefaults();
                 UpdateTimedButtonStates(now);
                 return;
             }
@@ -747,10 +755,6 @@ namespace Gyroslash.Round
                 else
                     _resetRecordsButton.SetText("Sıfırla");
             }
-
-            if (_recenterButton != null)
-                _recenterButton.SetText(_receiver != null && _receiver.IsPairing ? "Aranıyor…"
-                    : _recenterFeedbackUntil > now ? "Hizalandı ✓" : "Kılıcı Ortala");
 
             if (_defaultsButton != null)
             {
@@ -793,6 +797,14 @@ namespace Gyroslash.Round
             if (_impactShakeValue != null) _impactShakeValue.text = GamePreferences.ImpactShakeEnabled ? "Açık" : "Kapalı";
             if (_impactShakeDot != null) _impactShakeDot.color = GamePreferences.ImpactShakeEnabled ? new Color32(82, 186, 102, 255) : new Color32(142, 62, 54, 255);
 
+            if (_swordPointerValue != null) _swordPointerValue.text = UiPreferences.SwordPointer ? "Açık" : "Kapalı";
+            if (_swordPointerDot != null) _swordPointerDot.color = UiPreferences.SwordPointer ? new Color32(82, 186, 102, 255) : new Color32(142, 62, 54, 255);
+            if (_hudSizeValue != null)
+            {
+                _hudSizeValue.text = UiPreferences.HudSizeLabel;
+                SyncPips(_hudSizePips, UiPreferences.HudSize);
+            }
+
             if (_sensitivitySlider != null) _sensitivitySlider.SetValueWithoutNotify(GamePreferences.MouseSensitivity);
             if (_sensitivityValue != null) _sensitivityValue.text = GamePreferences.MouseSensitivity.ToString("0.00", Culture);
 
@@ -803,6 +815,8 @@ namespace Gyroslash.Round
             if (_muteValue != null) _muteValue.text = unmuted ? "Açık" : "Sessiz";
             if (_muteDot != null) _muteDot.color = unmuted ? new Color32(82, 186, 102, 255) : new Color32(174, 62, 46, 255);
 
+            if (_musicVolumeSlider != null) _musicVolumeSlider.SetValueWithoutNotify(AudioPreferences.MusicVolume);
+            if (_musicVolumeValue != null) _musicVolumeValue.text = $"%{Mathf.RoundToInt(AudioPreferences.MusicVolume * 100f)}";
             if (_ambienceVolumeSlider != null) _ambienceVolumeSlider.SetValueWithoutNotify(AudioPreferences.AmbienceVolume);
             if (_ambienceVolumeValue != null) _ambienceVolumeValue.text = $"%{Mathf.RoundToInt(AudioPreferences.AmbienceVolume * 100f)}";
 
@@ -862,19 +876,17 @@ namespace Gyroslash.Round
             }
             else if (hasFakePhone)
             {
-                text = "Fare modu hazır (F2)";
+                text = "Fareyle oynuyorsun";
                 dotColor = new Color32(217, 162, 52, 255);
             }
             else
             {
-                text = "Bağlı değil (F2: fare)";
+                text = "Telefon bağlı değil";
                 dotColor = new Color32(186, 72, 56, 255);
             }
 
             if (_railConnText != null) _railConnText.text = text;
             if (_railConnDot != null) _railConnDot.color = dotColor;
-            if (_controlsConnValue != null) _controlsConnValue.text = text;
-            if (_controlsConnDot != null) _controlsConnDot.color = dotColor;
         }
 
         private sealed class WitcherTabItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler

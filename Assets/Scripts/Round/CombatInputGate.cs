@@ -29,6 +29,18 @@ namespace Gyroslash.Round
             }
         }
 
+        /// <summary>Dövüş bir menü ya da ekran yüzünden mi kapalı? (Sersemlik menü değildir.)</summary>
+        public static bool IsMenuOpen
+        {
+            get
+            {
+                if (_instance == null) return false;
+                foreach (var reason in _instance._blockers)
+                    if (reason != "player_stun") return true;
+                return false;
+            }
+        }
+
         public static CombatInputGate Ensure(GameObject host)
         {
             if (_instance != null) return _instance;
