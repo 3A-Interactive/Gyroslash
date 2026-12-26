@@ -1,11 +1,17 @@
 using System.Collections.Generic;
 using EnemyDefense.Domain;
 using Gyroslash.Combat;
+using Gyroslash.Motion;
 using Gyroslash.Phone;
 using UnityEngine;
 
 namespace Gyroslash.Round
 {
+    /// <summary>
+    /// Kılıcın görünüşü: savururken bıçağın taradığı alan parlak bir şerit bırakır, kombo uzayınca kılıç alev alır,
+    /// sersemleyince elden düşecek gibi sarkar. Kılıcın nereye baktığına karışmaz.
+    /// </summary>
+    [DefaultExecutionOrder(120)] // SwordSwingAnimator (110) pozu yazdıktan sonra
     public sealed class SwordSlashFx : MonoBehaviour
     {
         public RoundManager round;
@@ -19,13 +25,27 @@ namespace Gyroslash.Round
         private Vector3 _recoilOffset;
         private Vector3 _recoilEuler;
         private Vector3 _stunOffset;
-        private TrailRenderer _trail;
+        // Bıçak kılıç objesinin +Z'si boyunca uzanır.
+        private const float BladeStart = 0.30f;
+        private const float BladeTip = 0.94f;
+        private const float TrailSeconds = 0.17f;
+
+        private readonly BladeTrail _trail = new BladeTrail(TrailSeconds);
+        private readonly List<Vector3> _vertices = new List<Vector3>();
+        private readonly List<float> _fresh = new List<float>();
+        private readonly List<int> _triangles = new List<int>();
+        private readonly List<Color> _colors = new List<Color>();
+        private Mesh _trailMesh;
+        private MeshRenderer _trailRenderer;
         private Material _trailMaterial;
         private SwordSwingAnimator _swing;
-        private Gradient _normalGradient;
-        private Gradient _powerGradient;
         private float _peakSpeed;
-        private bool _powerTrail;
+        private float _powerGlow;
+
+        private ParticleSystem _flame;
+        private Light _flameLight;
+        private float _flameLevel;
+        private bool _burning;
 
         public static SwordSlashFx Ensure(GameObject host)
         {
@@ -51,6 +71,7 @@ namespace Gyroslash.Round
                     ApplyMetallicFinish(_swordModel);
                 }
                 CreateSlashTrail();
+                CreateBladeFlame();
             }
 
             if (round != null)
@@ -68,6 +89,7 @@ namespace Gyroslash.Round
                 round.ParryResolved -= OnParryResolved;
             }
             if (_trailMaterial != null) Destroy(_trailMaterial);
+            if (_trailMesh != null) Destroy(_trailMesh);
             for (var i = 0; i < _createdMaterials.Count; i++)
                 if (_createdMaterials[i] != null) Destroy(_createdMaterials[i]);
         }
@@ -75,8 +97,7 @@ namespace Gyroslash.Round
         private void Update()
         {
             var stunned = round != null && round.IsPlayerStunned;
-            if (_trail != null && _detector != null)
-                UpdateTrail(stunned);
+            UpdateFlame(stunned);
 
             if (_swordModel == null) return;
 
@@ -109,7 +130,13 @@ namespace Gyroslash.Round
             _swordModel.localRotation = _modelRestRot * stunRoll * Quaternion.Euler(_recoilEuler);
         }
 
-        /// <summary>İz savurmanın hızını gösterir: "Güçlü Kesik" hızına çıkınca kalınlaşır ve beyazlaşır.</summary>
+        private void LateUpdate()
+        {
+            if (_trailMesh != null && _detector != null)
+                UpdateTrail(round != null && round.IsPlayerStunned);
+        }
+
+        /// <summary>İz savurmanın hızını gösterir: "Güçlü Kesik" hızında beyazlaşır, kılıç yanıyorsa ateş rengine döner.</summary>
         private void UpdateTrail(bool stunned)
         {
             var swingMode = _swing != null && _swing.IsModeActive;
@@ -119,14 +146,60 @@ namespace Gyroslash.Round
 
             if (_detector.IsAttacking) _peakSpeed = Mathf.Max(_peakSpeed, _detector.CurrentTipSpeed);
             else if (!cutting) _peakSpeed = 0f;
+            _powerGlow = Mathf.MoveTowards(_powerGlow, _peakSpeed >= SwingJudge.PowerSpeed ? 1f : 0f, 9f * Time.deltaTime);
 
-            _trail.emitting = !stunned && cutting;
-            var power = _peakSpeed >= SwingJudge.PowerSpeed;
-            // İz sönene kadar rengi değiştirme, yoksa havadaki iz bir anda renk atlar.
-            if (power == _powerTrail || (!cutting && _trail.positionCount > 0)) return;
-            _powerTrail = power;
-            _trail.colorGradient = power ? _powerGradient : _normalGradient;
-            _trail.widthMultiplier = power ? 1.7f : 1f;
+            // Oyun zamanı: vuruş duraklamasında iz havada asılı kalsın.
+            var now = Time.time;
+            if (Time.deltaTime > 0f)
+            {
+                var sword = _sword.transform;
+                _trail.Step(now, cutting && !stunned,
+                    sword.TransformPoint(0f, 0f, BladeStart), sword.TransformPoint(0f, 0f, BladeTip));
+            }
+            _trailRenderer.enabled = _trail.SampleCount > 1;
+            if (!_trailRenderer.enabled) return;
+
+            _trail.Build(now, _vertices, _fresh, _triangles);
+            var edge = Color.Lerp(new Color(1f, 0.95f, 0.80f), new Color(1.5f, 1.4f, 1.2f), _powerGlow);
+            var old = Color.Lerp(new Color(0.90f, 0.55f, 0.22f), new Color(1f, 0.50f, 0.16f), _powerGlow);
+            edge = Color.Lerp(edge, new Color(1.9f, 1.05f, 0.35f), _flameLevel);
+            old = Color.Lerp(old, new Color(1.3f, 0.22f, 0.05f), _flameLevel);
+            var strength = Mathf.Lerp(0.55f, 0.85f, Mathf.Max(_powerGlow, _flameLevel));
+            _colors.Clear();
+            for (var i = 0; i < _vertices.Count; i++)
+            {
+                var f = _fresh[i];
+                var color = Color.Lerp(old, edge, f * f);
+                // Dip tarafı saydam, uç tarafı parlak.
+                color.a = strength * f * (i % 2 == 0 ? 0.05f : 1f);
+                _colors.Add(color);
+            }
+            _trailMesh.Clear();
+            _trailMesh.SetVertices(_vertices);
+            _trailMesh.SetColors(_colors);
+            _trailMesh.SetTriangles(_triangles, 0);
+        }
+
+        /// <summary>4. komboda tutuşur, kombo uzadıkça büyür, kombo bozulunca söner.</summary>
+        private void UpdateFlame(bool stunned)
+        {
+            if (_flame == null) return;
+            var model = round != null ? round.Model : null;
+            var running = model != null && model.State == RoundState.Running;
+            var target = running && !stunned ? FightHeat.Flame(model.Combo) : 0f;
+            if (target > 0f != _burning)
+            {
+                _burning = target > 0f;
+                if (running) RoundAudio.PlayBladeFlame(_burning);
+                if (_burning) _flame.Emit(30);
+            }
+            _flameLevel = Mathf.MoveTowards(_flameLevel, target, (target > _flameLevel ? 2.5f : 4f) * Time.deltaTime);
+
+            var emission = _flame.emission;
+            emission.rateOverTime = 95f * _flameLevel;
+            var flicker = 0.85f + 0.15f * Mathf.Sin(Time.time * 23f) * Mathf.Cos(Time.time * 14.3f);
+            _flameLight.intensity = 1.7f * _flameLevel * flicker;
+            _flameLight.enabled = _flameLevel > 0.01f;
         }
 
         private void OnResult(CombatResult result, int points, bool defeated)
@@ -164,57 +237,70 @@ namespace Gyroslash.Round
 
         private void CreateSlashTrail()
         {
-            var existing = _sword.transform.Find("SlashTip");
-            var tipGo = existing != null ? existing.gameObject : new GameObject("SlashTip");
-            tipGo.transform.SetParent(_sword.transform, false);
-            tipGo.transform.localPosition = new Vector3(0f, 0f, 0.92f);
-
-            _trail = tipGo.GetComponent<TrailRenderer>();
-            if (_trail == null) _trail = tipGo.AddComponent<TrailRenderer>();
-            _trail.time = 0.16f;
-            _trail.minVertexDistance = 0.04f;
-            _trail.startWidth = 0.11f;
-            _trail.endWidth = 0.0f;
-            _trail.emitting = false;
-
             var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (shader != null)
-            {
-                _trailMaterial = new Material(shader);
-                _trail.sharedMaterial = _trailMaterial;
-            }
+            if (shader == null) return;
+            var go = new GameObject("BladeTrail");   // köşeler dünya koordinatında, kılıcın altına konmaz
+            _trailMesh = new Mesh { name = "BladeTrail" };
+            _trailMesh.MarkDynamic();
+            go.AddComponent<MeshFilter>().sharedMesh = _trailMesh;
+            _trailRenderer = go.AddComponent<MeshRenderer>();
+            _trailRenderer.sharedMaterial = _trailMaterial = new Material(shader);
+            _trailRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _trailRenderer.receiveShadows = false;
+            _trailRenderer.enabled = false;
+        }
 
-            var grad = new Gradient();
-            grad.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(1f, 0.96f, 0.82f), 0f),
-                    new GradientColorKey(new Color(0.95f, 0.72f, 0.28f), 0.5f),
-                    new GradientColorKey(new Color(0.85f, 0.35f, 0.12f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0.85f, 0f),
-                    new GradientAlphaKey(0.45f, 0.45f),
-                    new GradientAlphaKey(0f, 1f)
-                });
-            _normalGradient = grad;
-            _trail.colorGradient = grad;
+        private void CreateBladeFlame()
+        {
+            var material = Resources.Load<Material>("Arena/Flame");
+            if (material == null) return;
+            var go = new GameObject("BladeFlame");
+            go.transform.SetParent(_sword.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0f, (BladeStart + BladeTip) * 0.5f);
+            _flame = go.AddComponent<ParticleSystem>();
+            _flame.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
-            _powerGradient = new Gradient();
-            _powerGradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(Color.white, 0f),
-                    new GradientColorKey(new Color(1f, 0.86f, 0.45f), 0.55f),
-                    new GradientColorKey(new Color(1f, 0.32f, 0.10f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(1f, 0f),
-                    new GradientAlphaKey(0.7f, 0.5f),
-                    new GradientAlphaKey(0f, 1f)
-                });
+            var main = _flame.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.36f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+            main.startColor = new Color(2.2f, 0.95f, 0.26f, 0.6f);
+            main.gravityModifier = -0.22f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 90;
+
+            var emission = _flame.emission;
+            emission.rateOverTime = 0f;
+
+            var shape = _flame.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.02f, 0.02f, BladeTip - BladeStart);
+
+            var color = _flame.colorOverLifetime;
+            color.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.92f, 0.55f), 0f), new GradientColorKey(new Color(1f, 0.36f, 0.08f), 0.6f), new GradientColorKey(new Color(0.4f, 0.08f, 0.03f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            color.color = gradient;
+
+            var size = _flame.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
+
+            var renderer = _flame.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _flame.Play();
+
+            _flameLight = go.AddComponent<Light>();
+            _flameLight.type = LightType.Point;
+            _flameLight.color = new Color(1f, 0.52f, 0.18f);
+            _flameLight.range = 3.5f;
+            _flameLight.shadows = LightShadows.None;
+            _flameLight.enabled = false;
         }
     }
 }
