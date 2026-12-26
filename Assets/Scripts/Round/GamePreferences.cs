@@ -31,6 +31,7 @@ namespace Gyroslash.Round
         private const string SwordModeKey = "Gyroslash.SwordMode";
         private const string LeftHandedKey = "Gyroslash.LeftHanded";
         private const string ImpactShakeKey = "Gyroslash.ImpactShake";
+        private const string PhoneVibrationKey = "Gyroslash.PhoneVibration";
 
         private static readonly int[] DurationChoices = { 45, 60, 90 };
         private static readonly int[] TargetFpsChoices = { 0, 60, 120, 144 };
@@ -50,6 +51,8 @@ namespace Gyroslash.Round
         public static bool LeftHanded { get; private set; }
         /// <summary>Vuruş duraklaması ve kamera itmesi.</summary>
         public static bool ImpactShakeEnabled { get; private set; } = true;
+        /// <summary>Vuruşlarda telefonun titremesi.</summary>
+        public static bool PhoneVibrationEnabled { get; private set; } = true;
         /// <summary>Kalıcı ilerleme: rütbe, şan, görev, rekorlar.</summary>
         public static Career Career
         {
@@ -88,6 +91,7 @@ namespace Gyroslash.Round
             SwordMode = PlayerPrefs.GetInt(SwordModeKey, 0) == (int)SwordMode.Swing ? SwordMode.Swing : SwordMode.Direct;
             LeftHanded = PlayerPrefs.GetInt(LeftHandedKey, 0) != 0;
             ImpactShakeEnabled = PlayerPrefs.GetInt(ImpactShakeKey, 1) != 0;
+            PhoneVibrationEnabled = PlayerPrefs.GetInt(PhoneVibrationKey, 1) != 0;
             _career = CareerStore.Load();
             ApplyDisplaySettings();
         }
@@ -189,6 +193,15 @@ namespace Gyroslash.Round
             Changed?.Invoke();
         }
 
+        public static void TogglePhoneVibration()
+        {
+            EnsureLoaded();
+            PhoneVibrationEnabled = !PhoneVibrationEnabled;
+            PlayerPrefs.SetInt(PhoneVibrationKey, PhoneVibrationEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
         public static void SetFullscreen(bool enabled)
         {
             EnsureLoaded();
@@ -255,9 +268,11 @@ namespace Gyroslash.Round
             SwordMode = SwordMode.Direct;
             LeftHanded = false;
             ImpactShakeEnabled = true;
+            PhoneVibrationEnabled = true;
             PlayerPrefs.SetInt(LeftHandedKey, 0);
             PlayerPrefs.SetInt(SwordModeKey, (int)SwordMode);
             PlayerPrefs.SetInt(ImpactShakeKey, 1);
+            PlayerPrefs.SetInt(PhoneVibrationKey, 1);
             PlayerPrefs.SetInt(DurationKey, RoundDurationSeconds);
             PlayerPrefs.SetInt(DifficultyKey, (int)Difficulty);
             PlayerPrefs.SetInt(MouseSensitivityKey, MouseSensitivityLevel);

@@ -46,6 +46,15 @@ Tek sayfa, kasten basit. Değişiklik için önce grupta konuşulur.
 ```
 Telefon `ack` alınca "Bağlandı" gösterir, akışı başlatır ve ilk örneklerin ardından bir kez `recenter` yollar. 3 saniye hiç paket gelmezse PC "telefon koptu" sayar.
 
+**Titreşim** (vuruş, blok, savuşturma gibi anlarda, son sensör örneğinin geldiği adres:porta, kaynak port 9000):
+```json
+{"type":"v","ms":[30,25,30],"amp":[220,0,120]}
+```
+- `ms`: sırayla süreler; `amp`: her sürenin gücü, 0-255 (0 = ara). İki dizi aynı boyda, en fazla 16 eleman.
+- Telefon hemen çalar, süren titreşimi keser. Cevap ve tekrar yok: kaybolursa o titreşim olmaz, oyun etkilenmez.
+- Desenler PC'de (`Assets/Scripts/Motion/Haptics.cs`); hissi değiştirmek için uygulamayı güncellemek gerekmez.
+- Telefon tanımadığı `type`'ları yok sayar. Eski uygulama `ack`'ten sonra hiç okumaz, titremez ama çalışır.
+
 ## Tutuş
 
 Telefon dikey, **üst kenarı bıçağın ucu**, ekran oyuncuya bakar. Kalibrasyonda kılıç ileri doğru tutulur, `recenter` o anki yönelimi "ileri" yapar.
