@@ -13,6 +13,9 @@ namespace Gyroslash.Round
     public class RoundManager : MonoBehaviour
     {
         public const float PlayerStunDuration = 2.2f;
+        private const int GuardBreakPoints = 250;
+        /// <summary>Gardı kırık düşmana inen her darbenin ek hasarı.</summary>
+        private const int OpenGuardDamage = 10;
 
         public EnemyDefenseLink defense;
         public RoundSettings settings = new RoundSettings();
@@ -183,6 +186,9 @@ namespace Gyroslash.Round
             Debug.Log($"[RoundManager] Karşı saldırı isabet etti: {PlayerStunRemaining:0.0} sn sersemlik");
         }
 
+        /// <summary>Gard savuşturmayla kırıldı; efekt ve HUD isabetle kırılmadaki gibi tepki versin.</summary>
+        public void AnnounceGuardBreak() => SpecialHitTriggered?.Invoke(false, true);
+
         private void ClearPlayerStun()
         {
             PlayerStunRemaining = 0f;
@@ -242,28 +248,49 @@ namespace Gyroslash.Round
             var isGuardBreak = false;
             var bonusDamage = 0;
             var bonusPoints = 0;
+            // Bu darbeden ÖNCE açıktaysa ceza hasarı alır; gardı kıran darbenin kendisi almaz.
+            var wasOpen = _telegraph != null && _telegraph.IsGuardBroken;
+
+            var verdict = SwingVerdict.Valid;
+            if (_swingJudge != null && effectiveResult.Outcome != CombatOutcome.Missed)
+                verdict = _swingJudge.EvaluateHit(effectiveResult.AttackId);
+            isPower = verdict == SwingVerdict.Power;
+
+            // Kalkana inen gerçek darbe gardı yıpratır (sallamak yıpratmaz). Gard kırılırsa darbe geçer.
+            if (effectiveResult.Outcome == CombatOutcome.Blocked)
+            {
+                if (verdict != SwingVerdict.WeakOrCircular && _telegraph != null &&
+                    _telegraph.AbsorbBlock(SectorOf(effectiveResult.AttackId), isPower ? 1f : SpeedOf(effectiveResult.AttackId)))
+                {
+                    isGuardBreak = true;
+                    effectiveResult = new CombatResult(effectiveResult.AttackId, CombatOutcome.Hit);
+                }
+                else
+                {
+                    isPower = false;
+                }
+            }
 
             if (effectiveResult.Outcome == CombatOutcome.Hit)
             {
-                if (_swingJudge != null)
+                if (verdict == SwingVerdict.WeakOrCircular)
                 {
-                    var verdict = _swingJudge.EvaluateHit(effectiveResult.AttackId);
-                    if (verdict == SwingVerdict.WeakOrCircular)
-                    {
-                        WeakSwingRejected?.Invoke();
-                        return;
-                    }
-                    isPower = verdict == SwingVerdict.Power;
+                    WeakSwingRejected?.Invoke();
+                    return;
                 }
 
-                isGuardBreak = RecordHitSectorAndCheckGuardBreak(effectiveResult.AttackId);
+                if (isGuardBreak)
+                    _recentHitSectors.Clear();
+                else if (HitFromThreeSides(effectiveResult.AttackId))
+                    isGuardBreak = _telegraph != null && _telegraph.PressureGuard();
+                if (wasOpen) bonusDamage += OpenGuardDamage;
                 if (isPower)
                 {
                     bonusDamage += 5;
                     bonusPoints += 50;
                 }
                 if (isGuardBreak)
-                    bonusPoints += 250;
+                    bonusPoints += GuardBreakPoints;
             }
             else
             {
@@ -283,7 +310,17 @@ namespace Gyroslash.Round
             }
         }
 
-        private bool RecordHitSectorAndCheckGuardBreak(long attackId)
+        private AttackDirectionSector? SectorOf(long attackId) =>
+            _attackSectors.TryGetValue(attackId, out var sector) ? sector : (AttackDirectionSector?)null;
+
+        private float SpeedOf(long attackId)
+        {
+            var last = _detector != null ? _detector.LastEvent : null;
+            return last != null && last.AttackId == attackId ? last.Speed : 0.5f;
+        }
+
+        /// <summary>Son üç isabet üç ayrı yönden mi geldi?</summary>
+        private bool HitFromThreeSides(long attackId)
         {
             if (!_attackSectors.TryGetValue(attackId, out var sector))
                 return false;
