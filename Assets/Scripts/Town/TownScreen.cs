@@ -191,13 +191,24 @@ namespace Gyroslash.Town
             else _stage.Show(TownView.Map);
             _panel.Close();
             _refresh = null;
+            for (var i = 0; i < _mapSpots.Count; i++) _mapSpots[i].gameObject.SetActive(IsPlaceOpen(_stage.Sites[i].Place));
             _info.text = DefaultInfo();
             ShowHud(true);
             RefreshHud();
         }
 
+        private static bool IsPlaceOpen(TownPlace place) =>
+            place == TownPlace.Smith ? Story.SmithOpen : place != TownPlace.Oracle || Story.OracleOpen;
+
         private static string DefaultInfo()
         {
+            var data = Story.Data;
+            if (data.chapter == 0 && data.cycle == 0 && data.deaths == 0)
+            {
+                if (data.fightsWon == 0) return "Arenaya gir, ilk dövüşün seni bekliyor";
+                if (data.fightsWon == 1) return "Demirci Mira kapısını açtı, kılıcını güçlendirebilirsin";
+                if (data.fightsWon == 2) return "Falcı Zerka seni çağırıyor, sıradaki rakibini anlatacak";
+            }
             switch (Story.TodayEvent)
             {
                 case DayEvent.MarketDay: return "Bugün pazar var, her şey daha ucuz";

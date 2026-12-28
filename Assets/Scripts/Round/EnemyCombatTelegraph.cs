@@ -147,6 +147,8 @@ namespace Gyroslash.Round
         public EnemyProfile Profile { get; private set; } = EnemyProfile.Warrior;
         /// <summary>Patron rauntu mu? Raunt başlamadan önce verilir; o rauntun düşmanı patron gibi görünür ve dövüşür.</summary>
         public bool BossRound { get; set; }
+        /// <summary>Oyuncu yeni bir hareketi deniyor: düşman saldırı başlatmasın.</summary>
+        public bool HoldAttacks { get; set; }
         /// <summary>Gard dayanıklılığı. Gösterge için Guard.Fraction (0-1) ve Guard.IsBroken yeter.</summary>
         public GuardStamina Guard { get; } = new GuardStamina(EnemyProfile.Warrior.GuardMax, EnemyProfile.Warrior.GuardBreakSeconds);
         public bool IsGuardBroken => Guard.IsBroken;
@@ -270,7 +272,7 @@ namespace Gyroslash.Round
             switch (_phase)
             {
                 case CounterPhase.Idle:
-                    if (round.IsPlayerStunned)
+                    if (round.IsPlayerStunned || HoldAttacks)
                         break;
                     _cooldown = Mathf.Max(0f, _cooldown - dt);
                     if (_cooldown > 0f || !CanStartAttack)

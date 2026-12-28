@@ -185,7 +185,7 @@ namespace Gyroslash.Round
                     break;
                 case TutorialStep.Done:
                     _title.text = "Arenaya Hazırsın!";
-                    _body.text = "Süre bitmeden düşmanları düşür.";
+                    _body.text = "Gerisini dövüşürken öğrenirsin.";
                     _doneAt = Time.unscaledTime + DoneSeconds;
                     break;
             }

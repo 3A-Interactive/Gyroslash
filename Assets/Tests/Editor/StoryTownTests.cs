@@ -31,6 +31,23 @@ namespace Gyroslash.Tests
         }
 
         [Test]
+        public void Places_OpenOneByOne()
+        {
+            var game = NewGame(0);
+            Assert.IsFalse(game.SmithOpen);
+            Assert.IsFalse(game.OracleOpen);
+            game.Data.fightsWon = 1;
+            Assert.IsTrue(game.SmithOpen);
+            Assert.IsFalse(game.OracleOpen);
+            game.Data.fightsWon = 2;
+            Assert.IsTrue(game.OracleOpen);
+
+            var defeated = NewGame(0);
+            defeated.Data.deaths = 1;
+            Assert.IsTrue(defeated.SmithOpen, "Ölen oyuncu güçlenebilmeli.");
+        }
+
+        [Test]
         public void Wrestle_NeedsTheStake()
         {
             var game = NewGame(0);

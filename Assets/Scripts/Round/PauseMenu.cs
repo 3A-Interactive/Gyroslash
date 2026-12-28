@@ -1,4 +1,5 @@
 using Gyroslash.Phone;
+using Gyroslash.Story;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -122,7 +123,8 @@ namespace Gyroslash.Round
             AudioListener.pause = true;
             CombatInputGate.Suspend(Blocker);
             var m = round.Model;
-            _statusText.text = $"{m.Plan.Title}  ·  Can {m.Player.Health}/{m.Player.MaxHealth}";
+            var enemies = m.TargetDefeats > 1 ? $"  ·  Düşen {Mathf.Min(m.Defeats, m.TargetDefeats)}/{m.TargetDefeats}" : string.Empty;
+            _statusText.text = $"{m.Plan.Title}{enemies}  ·  Can {m.Player.Health}/{m.Player.MaxHealth}{QuestLine()}";
             _root.SetActive(true);
             _group.alpha = 0.05f;
             ShowPanel();
@@ -222,6 +224,20 @@ namespace Gyroslash.Round
             _howTo.SetActive(true);
         }
 
+        /// <summary>Alınmış görevlerin bu dövüşteki hali; dövüş ekranında yazmaz, burada bakılır.</summary>
+        private string QuestLine()
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var state in StorySession.Current.Data.quests)
+            {
+                var quest = StoryContent.Quest(state.id);
+                if (quest == null) continue;
+                var progress = StoryGame.ProgressWith(quest, state.progress, _flow.Report);
+                parts.Add(progress >= quest.Target ? $"{quest.Title}: tamam" : $"{quest.Title}: {progress}/{quest.Target}");
+            }
+            return parts.Count > 0 ? $"\n<size=30>{string.Join("  ·  ", parts)}</size>" : string.Empty;
+        }
+
         private void Build()
         {
             var canvas = UiKit.MakeCanvas(transform, "PauseMenu Canvas", 20, out _group);
@@ -233,7 +249,7 @@ namespace Gyroslash.Round
             panel.anchoredPosition = new Vector2(0f, -110f);
             _panel = panel.gameObject;
             UiKit.Label(panel, "Title", "Duraklatıldı", 84, HudStyle.WitcherBrightGold, UiKit.Center, new Vector2(0f, 370f), new Vector2(900f, 110f));
-            _statusText = UiKit.Label(panel, "Status", string.Empty, 40, HudStyle.WitcherBone, UiKit.Center, new Vector2(0f, 290f), new Vector2(1100f, 56f));
+            _statusText = UiKit.Label(panel, "Status", string.Empty, 40, HudStyle.WitcherBone, UiKit.Center, new Vector2(0f, 274f), new Vector2(1500f, 100f));
 
             UiKit.Button(panel, "Devam", UiKit.Center, new Vector2(0f, 170f), 330f, "Devam Et", 38, Resume);
             AddPair(panel, 79f, "Kalibrasyon", OpenPhoneSetup, "Ayarlar", OpenSettings);

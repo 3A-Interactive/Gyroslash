@@ -41,7 +41,9 @@ namespace Gyroslash.Round
             _body.text = _shown == SwordMode.Swing
                 ? "Sen savurunca kılıç o yönde hazır savurma yapar"
                 : "Kılıç elini hep aynen takip eder";
-            _hideAt = Time.unscaledTime + ShowSeconds;
+            // Dövüşün ortasında tek mesaj satırını kullan, ayrı panel açma.
+            var told = FightMessageHud.Ensure(gameObject).TryNotice($"Kılıç: {GamePreferences.SwordModeLabel()}");
+            if (!told) _hideAt = Time.unscaledTime + ShowSeconds;
             Debug.Log($"[KılıçModu] {GamePreferences.SwordModeLabel()} moduna geçildi");
         }
 
