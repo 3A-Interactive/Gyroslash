@@ -13,9 +13,17 @@ namespace Gyroslash.Tests
         [SetUp]
         public void SetUp()
         {
-            _settings = new RoundSettings { startLives = 3, maxLives = 4 };
+            _settings = new RoundSettings();
             _run = new RoundModel(_settings);
             _run.StartRun(RunDirector.PlanFor(1, _settings));
+        }
+
+        private static readonly EnemyStrike Jab = new EnemyStrike(40, 25f);
+
+        private StrikeReport Struck(StrikeResponse response = StrikeResponse.None)
+        {
+            _run.TryTakeStrike(Jab, response, out var report);
+            return report;
         }
 
         private void KillEnemy()
@@ -58,40 +66,40 @@ namespace Gyroslash.Tests
         }
 
         [Test]
-        public void TimeUp_CostsLife_AndGivesOvertime()
+        public void TimeUp_CostsHealth_AndGivesOvertime()
         {
             Assert.IsTrue(_run.Tick(100f));
-            Assert.IsFalse(_run.LoseLife(LifeLossReason.TimeUp));
-            Assert.AreEqual(2, _run.Lives);
+            Assert.IsFalse(_run.TimeUp());
+            Assert.AreEqual(75, _run.Player.Health);
             Assert.AreEqual(_settings.overtimeSeconds, _run.TimeRemaining);
             Assert.IsFalse(_run.Tick(1f));
         }
 
         [Test]
-        public void LosingLastLife_EndsRun()
+        public void LosingAllHealth_EndsRun()
         {
-            _run.LoseLife(LifeLossReason.EnemyStrike);
-            _run.LoseLife(LifeLossReason.EnemyStrike);
-            Assert.IsTrue(_run.LoseLife(LifeLossReason.EnemyStrike));
+            Assert.IsFalse(Struck().Died);
+            Assert.IsFalse(Struck().Died);
+            Assert.IsTrue(Struck().Died);
             Assert.AreEqual(RoundOutcome.Defeated, _run.Outcome);
             Assert.AreEqual(RoundState.Finished, _run.State);
         }
 
         [Test]
-        public void NoLifeIsLost_AfterTargetReached()
+        public void NoHealthIsLost_AfterTargetReached()
         {
             ReachTarget();
-            _run.LoseLife(LifeLossReason.EnemyStrike);
-            Assert.AreEqual(3, _run.Lives);
+            Assert.IsFalse(_run.TryTakeStrike(Jab, StrikeResponse.None, out _));
+            Assert.AreEqual(100, _run.Player.Health);
         }
 
         [Test]
         public void LastBreath_SavesOnlyOnce()
         {
             _run.TakePerk(PerkId.LastBreath);
-            for (var i = 0; i < 3; i++) Assert.IsFalse(_run.LoseLife(LifeLossReason.EnemyStrike));
-            Assert.AreEqual(1, _run.Lives);
-            Assert.IsTrue(_run.LoseLife(LifeLossReason.EnemyStrike));
+            for (var i = 0; i < 3; i++) Assert.IsFalse(Struck().Died);
+            Assert.AreEqual(25, _run.Player.Health);
+            Assert.IsTrue(Struck().Died);
         }
 
         [Test]
@@ -117,25 +125,25 @@ namespace Gyroslash.Tests
         public void BloodDebt_HealsEveryThirdKill()
         {
             _run.TakePerk(PerkId.BloodDebt);
-            _run.LoseLife(LifeLossReason.EnemyStrike);
+            Struck();
             for (var round = 1; _run.Totals.Defeats < 3; round++)
             {
                 KillEnemy();
-                if (_run.Totals.Defeats == 2) Assert.AreEqual(2, _run.Lives);
+                if (_run.Totals.Defeats == 2) Assert.AreEqual(60, _run.Player.Health);
                 if (_run.TargetReached) _run.StartNextRound(RunDirector.PlanFor(round + 1, _settings));
                 else _run.Respawn();
             }
-            Assert.AreEqual(3, _run.Lives);
+            Assert.AreEqual(85, _run.Player.Health);
         }
 
         [Test]
         public void NewRun_ForgetsPerksAndTotals()
         {
             _run.TakePerk(PerkId.Vitality);
-            Assert.AreEqual(5, _run.MaxLives);
+            Assert.AreEqual(125, _run.Player.MaxHealth);
             ReachTarget();
             _run.StartRun(RunDirector.PlanFor(1, _settings));
-            Assert.AreEqual(4, _run.MaxLives);
+            Assert.AreEqual(100, _run.Player.MaxHealth);
             Assert.AreEqual(0, _run.Perks.Taken.Count);
             Assert.AreEqual(0, _run.Totals.Defeats);
             Assert.AreEqual(0, _run.Score);

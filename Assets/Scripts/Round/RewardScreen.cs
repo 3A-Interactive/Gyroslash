@@ -73,7 +73,7 @@ namespace Gyroslash.Round
             var clear = _round.LastClear;
             _title.text = clear.WasBoss ? "Boss devrildi!" : $"Raunt {clear.RoundNumber} geçildi!";
             var flawless = clear.FlawlessBonus > 0 ? $"  ·  Hasarsız +{clear.FlawlessBonus.ToString("N0", Culture)}" : string.Empty;
-            var healed = clear.LivesHealed > 0 ? $"  ·  +{clear.LivesHealed} can" : string.Empty;
+            var healed = clear.HealthHealed > 0 ? $"  ·  +{clear.HealthHealed} can" : string.Empty;
             _subtitle.text = $"Puan {_round.Model.Score.ToString("N0", Culture)}  ·  Süre bonusu +{clear.TimeBonus.ToString("N0", Culture)}{flawless}{healed}\nBir yükseltme seç";
 
             for (var i = 0; i < _cards.Count; i++)

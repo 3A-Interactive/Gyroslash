@@ -277,7 +277,7 @@ namespace Gyroslash.Round
                         _cooldown = CounterCooldown(roundNum);
                         StopGlint();
                         _planner.Record(_move.Direction, false);
-                        round.ApplyParryFailure(Profile.StunSeconds);
+                        round.TakeStrike(new EnemyStrike(20, 40f, false, TargetSwingAngle), StrikeResponse.None);
                     }
                     break;
 

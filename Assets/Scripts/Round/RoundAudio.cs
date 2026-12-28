@@ -112,7 +112,7 @@ namespace Gyroslash.Round
             round.ParryResolved += OnParryResolved;
             round.SpecialHitTriggered += OnSpecialHit;
             round.WeakSwingRejected += OnWeakSwing;
-            round.LivesChanged += OnLives;
+            round.HealthChanged += OnHealth;
             round.OvertimeStarted += OnOvertime;
             round.PerkChosen += OnPerk;
         }
@@ -175,7 +175,7 @@ namespace Gyroslash.Round
             round.ParryResolved -= OnParryResolved;
             round.SpecialHitTriggered -= OnSpecialHit;
             round.WeakSwingRejected -= OnWeakSwing;
-            round.LivesChanged -= OnLives;
+            round.HealthChanged -= OnHealth;
             round.OvertimeStarted -= OnOvertime;
             round.PerkChosen -= OnPerk;
         }
@@ -289,7 +289,7 @@ namespace Gyroslash.Round
                 _eventSource.PlayOneShot(_guardBreak, volume);
         }
 
-        private void OnLives(int lives, int change)
+        private void OnHealth(int health, int change)
         {
             if (change > 0)
             {
