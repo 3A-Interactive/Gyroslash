@@ -119,7 +119,7 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
             _round.ParryResolved += OnParry;
-            _round.LivesChanged += OnLives;
+            _round.HealthChanged += OnHealth;
         }
 
         private void OnDestroy()
@@ -130,7 +130,7 @@ namespace Gyroslash.Round
                 _round.SpecialHitTriggered -= OnSpecialHit;
                 _round.ResultApplied -= OnResult;
                 _round.ParryResolved -= OnParry;
-                _round.LivesChanged -= OnLives;
+                _round.HealthChanged -= OnHealth;
             }
             if (_telegraph != null)
             {
@@ -212,7 +212,7 @@ namespace Gyroslash.Round
         /// <summary>Düşman aldattı, yön değişti: küçük bir irkilme.</summary>
         private void OnRedirect(string _) => Kick(new Vector2(0f, 0.9f));
 
-        private void OnLives(int lives, int change)
+        private void OnHealth(int health, int change)
         {
             // Darbe yiyince OnParry zaten sallıyor; burası süre dolunca giden can için.
             if (change < 0 && _kick.sqrMagnitude < 1f) Kick(new Vector2(0f, -2.4f));

@@ -41,19 +41,23 @@ namespace Gyroslash.Round
     public static class PerkCatalog
     {
         public const int GloryPursePoints = 1500;
+        public const int VitalityMaxHealth = 25;
+        public const int VitalityHeal = 40;
+        public const float BloodDebtHealShare = 0.25f;
+        public const float LastBreathShare = 0.25f;
 
         public static readonly IReadOnlyList<PerkDefinition> All = new[]
         {
             new PerkDefinition(PerkId.SharpSteel, "Keskin Çelik", "Her isabet +5 hasar", 4, 0),
             new PerkDefinition(PerkId.HeavyWrist, "Ağır Bilek", "Güçlü kesikler +10 hasar", 3, 0),
             new PerkDefinition(PerkId.Riposte, "Karşılık", "Savuşturma +25 hasar", 3, 0),
-            new PerkDefinition(PerkId.Vitality, "Boğa Yüreği", "En fazla can +1, hemen 2 can kazan", 2, 0),
+            new PerkDefinition(PerkId.Vitality, "Boğa Yüreği", "En fazla can +25, hemen 40 can kazan", 2, 0),
             new PerkDefinition(PerkId.Hourglass, "Kum Saati", "Her raunt +8 saniye", 3, 0),
             new PerkDefinition(PerkId.SteadyCombo, "Çelik Sinir", "Her rauntta ilk blok komboyu düşürmez", 1, 0),
             new PerkDefinition(PerkId.Showman, "Şovmen", "Kombo çarpanı sınırı +2", 2, 1),
             new PerkDefinition(PerkId.Hunter, "Avcı", "Düşen her düşman +4 saniye", 2, 1),
-            new PerkDefinition(PerkId.BloodDebt, "Kan Borcu", "Her 3 düşmanda 1 can kazan", 1, 2),
-            new PerkDefinition(PerkId.LastBreath, "Son Nefes", "Canın bitince bir kez 1 canla ayağa kalk", 1, 3),
+            new PerkDefinition(PerkId.BloodDebt, "Kan Borcu", "Her 3 düşmanda canın çeyreği dolar", 1, 2),
+            new PerkDefinition(PerkId.LastBreath, "Son Nefes", "Canın bitince bir kez çeyrek canla ayağa kalk", 1, 3),
         };
 
         /// <summary>Seçenek kalmayınca boşluğu dolduran ödül.</summary>

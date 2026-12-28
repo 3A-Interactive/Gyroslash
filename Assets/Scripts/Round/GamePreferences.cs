@@ -402,17 +402,17 @@ namespace Gyroslash.Round
             {
                 case DifficultyPreset.Apprentice:
                     settings.enemyMaxHealth = 80;
-                    settings.startLives = 5;
+                    settings.enemyDamageScale = 0.75f;
                     settings.enemyMaxHealthCap = 160;
                     break;
                 case DifficultyPreset.Champion:
                     settings.enemyMaxHealth = 140;
-                    settings.startLives = 3;
+                    settings.enemyDamageScale = 1.3f;
                     settings.enemyMaxHealthCap = 240;
                     break;
                 default:
                     settings.enemyMaxHealth = 100;
-                    settings.startLives = 4;
+                    settings.enemyDamageScale = 1f;
                     settings.enemyMaxHealthCap = 200;
                     break;
             }
