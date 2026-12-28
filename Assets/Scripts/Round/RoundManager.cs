@@ -286,6 +286,14 @@ namespace Gyroslash.Round
             return Keyboard.current != null && Keyboard.current[restartKey].wasPressedThisFrame;
         }
 
+        /// <summary>Hikâye dövüşünü başlatır. PlayerStats önceden verilmiş olmalı; bitince FightEnded gelir.</summary>
+        public void StartFight(RoundPlan plan, IEnumerable<PerkId> perks)
+        {
+            defense.Coordinator.EndRound();
+            Model.StartRun(plan, perks);
+            BeginFight();
+        }
+
         private void BeginRun()
         {
             _runRecorded = false;

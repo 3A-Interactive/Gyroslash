@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EnemyDefense.Domain;
 
 namespace Gyroslash.Round
@@ -34,8 +35,6 @@ namespace Gyroslash.Round
         public float enemyDamageScale = 1f;
         [UnityEngine.Tooltip("Süre dolunca giden can, en fazla canın oranı.")]
         public float timeUpHealthShare = 0.25f;
-        [UnityEngine.Tooltip("Raunt geçilince kazanılan can, en fazla canın oranı.")]
-        public float clearHealShare = 0.2f;
         public float overtimeSeconds = 20f;
         public int pointsPerSecondLeft = 20;
         public int flawlessBonus = 500;
@@ -95,9 +94,12 @@ namespace Gyroslash.Round
         public bool TargetReached => State == RoundState.Running && Defeats >= Plan.TargetDefeats;
         public int MaxComboMultiplier => _settings.maxComboMultiplier + Perks.Modifiers.ExtraComboMultiplier;
 
-        public void StartRun(RoundPlan plan)
+        /// <param name="perks">Oyuncunun kalıcı yetenekleri; can artışı PlayerCombatStats'ta sayılmış olmalı.</param>
+        public void StartRun(RoundPlan plan, IEnumerable<PerkId> perks = null)
         {
             Perks = new RunPerks();
+            if (perks != null)
+                foreach (var perk in perks) Perks.Add(perk);
             Totals = new RunTotals();
             Score = 0;
             Combo = 0;
@@ -123,7 +125,7 @@ namespace Gyroslash.Round
             ClearRoundCounters();
             EnemyMaxHealth = Math.Max(1, plan.EnemyHealth);
             EnemyHealth = EnemyMaxHealth;
-            TimeRemaining = plan.DurationSeconds + Perks.Modifiers.ExtraSeconds;
+            TimeRemaining = plan.HasTimeLimit ? plan.DurationSeconds + Perks.Modifiers.ExtraSeconds : 0f;
         }
 
         public void ResetToMenu()
@@ -190,7 +192,7 @@ namespace Gyroslash.Round
             Totals.Parries++;
             RaiseCombo();
             Score += Math.Max(0, bonusPoints);
-            return Damage(Math.Max(0, bonusDamage) + Perks.Modifiers.ParryBonusDamage);
+            return Damage(Math.Max(0, bonusDamage) + Stats.parryBonusDamage + Perks.Modifiers.ParryBonusDamage);
         }
 
         private void RaiseCombo()
@@ -229,7 +231,7 @@ namespace Gyroslash.Round
             if (State != RoundState.Running || TargetReached)
                 return false;
 
-            var scaled = new EnemyStrike((int)Math.Round(strike.Damage * _settings.enemyDamageScale),
+            var scaled = new EnemyStrike((int)Math.Round(strike.Damage * _settings.enemyDamageScale * Plan.EnemyDamageScale),
                 strike.GuardCost, strike.Heavy, strike.Side);
             report = Player.Take(scaled, response);
             if (report.Landed) CountHitTaken();
@@ -285,7 +287,7 @@ namespace Gyroslash.Round
             Totals.RoundsCleared++;
             if (Plan.IsBoss) Totals.BossKills++;
             if (flawless) Totals.FlawlessRounds++;
-            var healed = Player.Heal(Player.ShareOfMax(_settings.clearHealShare));
+            var healed = 0;
             State = RoundState.Finished;
             Outcome = RoundOutcome.Cleared;
             return new RoundClearInfo(RoundNumber, Plan.IsBoss, timeBonus, flawlessBonus, healed);
@@ -316,7 +318,7 @@ namespace Gyroslash.Round
         /// <summary>Süreyi ilerletir. Süre bu karede bittiyse true (çağıran can düşürür).</summary>
         public bool Tick(float deltaSeconds)
         {
-            if (State != RoundState.Running || EnemyHealth <= 0)
+            if (State != RoundState.Running || EnemyHealth <= 0 || !Plan.HasTimeLimit)
                 return false;
 
             TimeRemaining = Math.Max(0f, TimeRemaining - deltaSeconds);

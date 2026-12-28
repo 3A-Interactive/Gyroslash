@@ -158,7 +158,7 @@ namespace Gyroslash.Story
         public int Gold => Data.gold;
         public int Day => Data.day;
         public int Health => Data.health;
-        public int MaxHealth => GearValue(GearSlot.Armor) + 25 * PerkCount(PerkId.Vitality);
+        public int MaxHealth => GearValue(GearSlot.Armor) + PerkCatalog.VitalityMaxHealth * PerkCount(PerkId.Vitality);
         public bool IsFinished => Data.finished;
 
         /// <summary>0'dan başlar.</summary>
@@ -202,7 +202,7 @@ namespace Gyroslash.Story
         /// <summary>Kasabalının bu bölümde söyledikleri; güne göre değişir.</summary>
         public string Talk(Npc npc)
         {
-            var lines = npc == Npc.Innkeeper ? Chapter.InnkeeperTalk : Chapter.SmithTalk;
+            var lines = npc == Npc.Innkeeper ? Chapter.InnkeeperTalk : npc == Npc.Smith ? Chapter.SmithTalk : Chapter.OracleTalk;
             return lines[Data.day % lines.Length];
         }
 
@@ -388,16 +388,16 @@ namespace Gyroslash.Story
         public FightDefinition SparringFight =>
             Data.finished || Data.sparredDay == Data.day ? null : StoryContent.Sparring(Data.chapter, Data.day);
 
+        /// <summary>Ekipman ve yiyecekten gelen değerler. Yeteneklerin dövüş etkisini dövüş sistemi ekler.</summary>
         public FighterStats Fighter
         {
             get
             {
-                var damage = GearValue(GearSlot.Sword) + 5 * PerkCount(PerkId.SharpSteel);
+                var damage = GearValue(GearSlot.Sword);
                 if (Data.whetstone) damage += damage * Shop.WhetstoneDamagePercent / 100;
                 var guard = GearValue(GearSlot.Bracer);
                 if (Data.stew) guard += guard * Shop.StewGuardPercent / 100;
-                return new FighterStats(MaxHealth, Math.Max(1, Data.health), guard, damage,
-                    GearValue(GearSlot.Charm) + 25 * PerkCount(PerkId.Riposte));
+                return new FighterStats(MaxHealth, Math.Max(1, Data.health), guard, damage, GearValue(GearSlot.Charm));
             }
         }
 
@@ -433,6 +433,15 @@ namespace Gyroslash.Story
             else AdvanceStory(outcome);
             Notify();
             return outcome;
+        }
+
+        /// <summary>Dövüşten kaçınca: yaralar kalır, yenen içilen boşa gider.</summary>
+        public void Flee(int healthLeft)
+        {
+            Data.health = Math.Max(1, Math.Min(MaxHealth, healthLeft));
+            Data.whetstone = false;
+            Data.stew = false;
+            Notify();
         }
 
         private void AdvanceStory(FightOutcome outcome)
