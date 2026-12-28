@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Gyroslash.Story
 {
     /// <summary>
-    /// Açık hikâye ve kaydı. Her değişiklik kaydedilir; ayrıca uyuyunca ve patron düşünce bir dönüş noktası alınır.
+    /// Açık hikâye ve kaydı. Her değişiklik kaydedilir; ayrıca uyuyunca ve bölüm başında bir dönüş noktası alınır.
     /// Oyuncu ölürse oyun son dönüş noktasına döner.
     /// </summary>
     public static class StorySession
@@ -38,6 +38,14 @@ namespace Gyroslash.Story
         {
             Use(data);
             SaveCheckpoint();
+        }
+
+        /// <summary>Uyur ve dönüş noktası kaydeder. Para yetmezse null.</summary>
+        public static SleepResult Sleep(Bed bed)
+        {
+            var result = Current.Sleep(bed);
+            if (result != null) SaveCheckpoint();
+            return result;
         }
 
         public static void SaveCheckpoint()

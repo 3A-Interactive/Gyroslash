@@ -9,7 +9,9 @@ namespace Gyroslash.Story
         /// <summary>Hancı Safiye: görev verir, dedikodu bilir.</summary>
         Innkeeper,
         /// <summary>Demirci Mira: ekipman satar.</summary>
-        Smith
+        Smith,
+        /// <summary>Falcı Zerka: sıradaki patronun huyunu söyler.</summary>
+        Oracle
     }
 
     public enum EnemyKind
@@ -95,6 +97,7 @@ namespace Gyroslash.Story
         public FightDefinition[] Fights;
         public string[] InnkeeperTalk;
         public string[] SmithTalk;
+        public string[] OracleTalk;
         /// <summary>Bölüm açılınca oynayan sahne.</summary>
         public StoryScene Opening;
         /// <summary>Patron düşünce oynayan sahne.</summary>
@@ -113,8 +116,11 @@ namespace Gyroslash.Story
         public const string FinishChoice = "bitir";
         private const string Safiye = "Hancı Safiye";
         private const string Mira = "Demirci Mira";
+        private const string Zerka = "Falcı Zerka";
         private const string Lucan = "Lucan";
         private const string Brutus = "Brutus";
+
+        public static string NameOf(Npc npc) => npc == Npc.Innkeeper ? Safiye : npc == Npc.Smith ? Mira : Zerka;
 
         public static readonly IReadOnlyList<Chapter> Chapters = new[]
         {
@@ -138,6 +144,11 @@ namespace Gyroslash.Story
                 {
                     "Bu kılıcı ustana ben yaptım. Ağzı körelmiş ama gövdesi sağlam.",
                     "Pazar kurulduğu gün gel, daha ucuza çıkar.",
+                },
+                OracleTalk = new[]
+                {
+                    "Kasap satırını kaldırınca yavaşlar. O an ya sav ya kaç, arası yok.",
+                    "Beş günde bir gelen uğursuzluk, bir dövüşle bitecek.",
                 },
                 Opening = Scene("1-acilis",
                     (null, "Taşova. Bir arena, bir han, bir de korku."),
@@ -169,6 +180,11 @@ namespace Gyroslash.Story
                     "Örsümü getirirsen sana gerçek çelik döverim.",
                     "Drusus zırhına güvenir. Aynı yere vurma, gardını yor.",
                 },
+                OracleTalk = new[]
+                {
+                    "Demir çok, sabır az. Gardı kırılınca çocuk gibi açık kalır.",
+                    "Örsün sesi geri geliyor. Sen de duyacaksın.",
+                },
                 Opening = Scene("2-acilis",
                     (Mira, "Varro'yu devirmişsin. İyi. Şimdi beni dinle."),
                     (Mira, "Demir Drusus babamın örsünü çaldı. Onsuz elimden bu kadarı geliyor."),
@@ -198,6 +214,11 @@ namespace Gyroslash.Story
                     "Örs yerinde. Bak bakalım, tezgâhta yeni ne var.",
                     "Nerva'nın kılıcı hafiftir. Beklersen açık verir.",
                 },
+                OracleTalk = new[]
+                {
+                    "Kızıl olan yalan söyler, bileği bile. İkinci hareketini bekle.",
+                    "Bir yüz görüyorum. Üstünde başka bir yüz var.",
+                },
                 Opening = Scene("3-acilis",
                     (Safiye, "Sana söylemediğim bir şey var. Ustanın kaybolduğu gece Nerva da arenadaydı."),
                     (Safiye, "Ne olduğunu bir o biliyor. Ama Nerva lafla konuşmaz, kılıçla konuşur.")),
@@ -225,6 +246,11 @@ namespace Gyroslash.Story
                 {
                     "Ustana karşı ustanın kılıcı. Bunu dövdüğümde böyle düşünmemiştim.",
                     "Zırhını eksik bırakma. Lucan boşa vurmaz.",
+                },
+                OracleTalk = new[]
+                {
+                    "Maskenin altındaki seni tanıyor. Hep aynı yönden vurma, ezberledi.",
+                    "İki yol var, ikisi de sana ait. Fal burada susar.",
                 },
                 Opening = Scene("4-acilis",
                     (null, "Maskeli Cellat. Dördüncü şampiyon. Ustan."),
@@ -256,6 +282,11 @@ namespace Gyroslash.Story
                 {
                     "Bundan iyisini dövemem. Gerisi senin kolunda.",
                     "Brutus yorulmaz sanırlar. Yorulur, gardını izle.",
+                },
+                OracleTalk = new[]
+                {
+                    "Brutus'un gölgesi büyük ama tek. Acele eden kaybeder.",
+                    "Yarını göremiyorum. İyiye işaret, demek ki yazılmamış.",
                 },
                 Opening = Scene("5-acilis",
                     (Brutus, "Dört mühür, bir çırak. Lucan'dan uzağa geldin."),

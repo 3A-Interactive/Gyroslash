@@ -13,6 +13,47 @@ namespace Gyroslash.Tests
 
         private static StoryGame NewGame(int gold = 0) => new StoryGame(new StoryData { gold = gold });
 
+        [Test]
+        public void Plan_CarriesFightAndPlayer_IntoCombat()
+        {
+            var game = NewGame(100);
+            game.Upgrade(GearSlot.Sword);
+            game.Data.health = 60;
+            game.Data.chapter = 1;
+            game.Data.fight = 1;
+            var settings = new RoundSettings();
+            var plan = StoryPlan.For(game, game.StoryFight, settings);
+            Assert.AreEqual(2, plan.TargetDefeats);
+            Assert.AreEqual(EnemyKind.Champion, plan.EnemyAt(1));
+            Assert.AreEqual(130, plan.EnemyHealth);
+
+            var model = new RoundModel(settings, StoryPlan.StatsOf(game.Fighter));
+            model.StartRun(plan, new[] { PerkId.SharpSteel });
+            Assert.AreEqual(60, model.Player.Health);
+            model.Resolve(EnemyDefense.Domain.CombatOutcome.Hit);
+            Assert.AreEqual(130 - 24 - 5, model.EnemyHealth);
+            Assert.IsTrue(model.Tick(90f));
+        }
+
+        [Test]
+        public void FightWithoutTimeLimit_NeverTimesOut()
+        {
+            var game = NewGame();
+            var model = new RoundModel(new RoundSettings());
+            model.StartRun(StoryPlan.For(game, game.StoryFight, new RoundSettings()));
+            Assert.IsFalse(model.Tick(9999f));
+        }
+
+        [Test]
+        public void Flee_KeepsWounds_AndFight()
+        {
+            var game = NewGame();
+            var fight = game.StoryFight;
+            game.Flee(35);
+            Assert.AreEqual(35, game.Health);
+            Assert.AreSame(fight, game.StoryFight);
+        }
+
         private static void WinChapter(StoryGame game)
         {
             var chapter = game.ChapterIndex;
