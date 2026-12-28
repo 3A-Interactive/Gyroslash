@@ -24,7 +24,7 @@ namespace Gyroslash.Combat
         [Tooltip("Boşsa sahnede aranır.")]
         public AttackDetector detector;
 
-        public bool logContacts = true;
+        public bool logContacts;
 
         /// <summary>Kapalıyken bıçağın collider'ı temas üretmez; teması animasyon ReportContact ile bildirir (savurma modu).</summary>
         [System.NonSerialized] public bool physicsContacts = true;

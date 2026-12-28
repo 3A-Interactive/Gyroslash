@@ -49,6 +49,8 @@ namespace Gyroslash.Round
         private void Update()
         {
             if (!_initialized || _menuCamera == null || _combatCamera == null) return;
+            // Menü kamerası ekranın tamamını örter; dövüş kamerası altında boşuna çizmesin.
+            _combatCamera.enabled = !_menuCamera.gameObject.activeSelf;
 
             if (_state == State.Orbiting)
             {
@@ -79,6 +81,7 @@ namespace Gyroslash.Round
                 {
                     _state = State.InCombat;
                     _menuCamera.gameObject.SetActive(false);
+                    _combatCamera.enabled = true;
                     SetSwordVisible(true);
                     var callback = _onDescentComplete;
                     _onDescentComplete = null;
@@ -105,6 +108,7 @@ namespace Gyroslash.Round
 
         private void OnDisable()
         {
+            if (_combatCamera != null) _combatCamera.enabled = true;
             SetSwordVisible(true);
         }
 

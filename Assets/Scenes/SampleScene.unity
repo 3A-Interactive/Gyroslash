@@ -974,7 +974,7 @@ MonoBehaviour:
   sword: {fileID: 1666647309}
   viewReference: {fileID: 0}
   config: {fileID: 0}
-  logEvents: 1
+  logEvents: 0
 --- !u!114 &1029185391
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1216,7 +1216,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Combat.SwordContact
   detector: {fileID: 1029185390}
-  logContacts: 1
+  logContacts: 0
 --- !u!54 &1666647312
 Rigidbody:
   m_ObjectHideFlags: 0
