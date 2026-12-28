@@ -28,15 +28,28 @@ namespace EnemyDefense.Combatants
         public float GuardMax { get; private set; }
         public float GuardBreakSeconds { get; private set; }
 
-        /// <summary>Karşı saldırı süresi çarpanı; büyükse vuruş yavaş ve okunaklıdır.</summary>
-        public float CounterWindowScale { get; private set; } = 1f;
-        /// <summary>Karşı saldırılar arasındaki bekleme çarpanı; küçükse düşman daha saldırgandır.</summary>
-        public float CounterCooldownScale { get; private set; } = 1f;
+        /// <summary>İki saldırı arasındaki bekleme, saniye.</summary>
+        public float AttackInterval { get; private set; }
+        /// <summary>Kolunu kaldırmasıyla vuruşun inmesi arasındaki süre: oyuncunun savunma payı.</summary>
+        public float WindupSeconds { get; private set; }
+        public int LightDamage { get; private set; }
+        public int HeavyDamage { get; private set; }
+        /// <summary>Vuruş bloklanırsa oyuncunun gardından götürdüğü.</summary>
+        public float LightGuardCost { get; private set; }
+        public float HeavyGuardCost { get; private set; }
+        public float HeavyChance { get; private set; }
         public float FeintChance { get; private set; }
         public float ChainChance { get; private set; }
-        /// <summary>Boşa çıkardığı savuruştan sonra hemen karşı saldırma ihtimali.</summary>
+        /// <summary>Oyuncunun savuruşunu blokladıktan ya da boşa çıkardıktan sonra hemen karşı saldırma ihtimali.</summary>
         public float RiposteChance { get; private set; }
-        public float StunSeconds { get; private set; }
+
+        /// <summary>Hiçbir zorlukta hazırlık bundan kısa olmaz: insan görüp tepki verebilsin.</summary>
+        public const float MinWindupSeconds = 0.6f;
+        public const float HeavyWindupScale = 1.3f;
+
+        /// <summary>Zorluk çarpanıyla vuruşun hazırlık süresi. Ağır vuruş daha uzun gelir.</summary>
+        public float WindupFor(bool heavy, float scale) =>
+            Math.Max(MinWindupSeconds, WindupSeconds * scale * (heavy ? HeavyWindupScale : 1f));
 
         /// <summary>Dengeli, okunaklı. Oyuncu temel kuralları bunda öğrenir.</summary>
         public static EnemyProfile Warrior { get; } = new EnemyProfile
@@ -47,7 +60,14 @@ namespace EnemyDefense.Combatants
             LockdownStreak = 4,
             GuardMax = 100f,
             GuardBreakSeconds = 2.0f,
-            StunSeconds = 2.0f
+            AttackInterval = 2.2f,
+            WindupSeconds = 0.95f,
+            LightDamage = 12,
+            HeavyDamage = 22,
+            LightGuardCost = 22f,
+            HeavyGuardCost = 45f,
+            HeavyChance = 0.25f,
+            RiposteChance = 0.25f
         };
 
         /// <summary>Duvar gibi: kaçmaz, gardı kalın, vuruşu yavaş ama ağır. Gardını kırmak gerekir.</summary>
@@ -62,9 +82,14 @@ namespace EnemyDefense.Combatants
             LockdownStreak = 3,
             GuardMax = 150f,
             GuardBreakSeconds = 2.8f,
-            CounterWindowScale = 1.15f,
-            CounterCooldownScale = 1.15f,
-            StunSeconds = 2.6f
+            AttackInterval = 2.6f,
+            WindupSeconds = 1.15f,
+            LightDamage = 14,
+            HeavyDamage = 28,
+            LightGuardCost = 28f,
+            HeavyGuardCost = 60f,
+            HeavyChance = 0.5f,
+            RiposteChance = 0.35f
         };
 
         /// <summary>Çevik ve hileci: hızlı savuruştan kaçar, yanıltır, art arda vurur. Gardı incedir.</summary>
@@ -80,12 +105,16 @@ namespace EnemyDefense.Combatants
             DodgeSpeedThreshold = 0.5f,
             GuardMax = 75f,
             GuardBreakSeconds = 1.7f,
-            CounterWindowScale = 0.95f,
-            CounterCooldownScale = 0.8f,
-            FeintChance = 0.35f,
-            ChainChance = 0.35f,
-            RiposteChance = 0.5f,
-            StunSeconds = 1.8f
+            AttackInterval = 1.7f,
+            WindupSeconds = 0.78f,
+            LightDamage = 11,
+            HeavyDamage = 20,
+            LightGuardCost = 20f,
+            HeavyGuardCost = 40f,
+            HeavyChance = 0.2f,
+            FeintChance = 0.3f,
+            ChainChance = 0.45f,
+            RiposteChance = 0.5f
         };
 
         /// <summary>Patron: kalın gard, aldatma, zincir ve riposte bir arada. Tek zayıflığı uzun açılan gardı.</summary>
@@ -100,11 +129,16 @@ namespace EnemyDefense.Combatants
             DodgeSpeedThreshold = 0.6f,
             GuardMax = 170f,
             GuardBreakSeconds = 3.2f,
-            CounterCooldownScale = 0.75f,
+            AttackInterval = 1.7f,
+            WindupSeconds = 0.8f,
+            LightDamage = 15,
+            HeavyDamage = 28,
+            LightGuardCost = 26f,
+            HeavyGuardCost = 55f,
+            HeavyChance = 0.35f,
             FeintChance = 0.3f,
             ChainChance = 0.5f,
-            RiposteChance = 0.5f,
-            StunSeconds = 2.2f
+            RiposteChance = 0.5f
         };
 
         /// <summary>Görünüm seviyesi (1-3) → tip.</summary>

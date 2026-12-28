@@ -57,7 +57,6 @@ namespace Gyroslash.Round
         private RectTransform _bannerRect;
         private RectTransform _parryCalloutRect;
         private RectTransform _parryGuideRoot;
-        private RectTransform _endPanel;
         private Image _flash;
         private Image _parryEdge;
         private Image _parryGuideGlow;
@@ -69,19 +68,14 @@ namespace Gyroslash.Round
         private Image _guardFill;
         private bool _perfectParry;
         private Image _comboImage;
-        private Image _endRibbon;
         private Text _healthText;
         private Text _nameText;
         private Text _roundBadgeText;
         private Text _timerText;
+        private GameObject _timerRoot;
         private Text _scoreText;
         private Text _comboText;
         private Text _bannerText;
-        private Text _endTitle;
-        private Text _endScore;
-        private Text _endDetail;
-        private Text _endRecord;
-        private Text _endHint;
         private Text _lockText;
         private Text _parryCalloutTitle;
         private Text _parryCalloutSub;
@@ -95,10 +89,8 @@ namespace Gyroslash.Round
         private CanvasGroup _parryGuideGroup;
         private CanvasGroup _parryCompactGroup;
         private CanvasGroup _stunGroup;
-        private CanvasGroup _endGroup;
         private CanvasGroup _lockGroup;
         private EnemyCombatTelegraph _telegraph;
-        private MainMenu _mainMenu;
         private Transform _enemy;
 
         private RoundState _state = RoundState.NotStarted;
@@ -126,7 +118,6 @@ namespace Gyroslash.Round
         private void Start()
         {
             if (round == null) round = FindAnyObjectByType<RoundManager>();
-            _mainMenu = FindAnyObjectByType<MainMenu>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             var target = FindAnyObjectByType<SwordTarget>();
             if (target != null) _enemy = target.transform;
@@ -186,7 +177,7 @@ namespace Gyroslash.Round
             if (model.State != _state)
             {
                 _state = model.State;
-                if (_state == RoundState.Finished) ShowEndSummary(model);
+                if (_state == RoundState.Finished) CombatInputGate.Suspend("round_end");
                 else if (_state == RoundState.NotStarted) ClearEffects();
             }
 
@@ -201,7 +192,6 @@ namespace Gyroslash.Round
             AnimateFloaters(dt);
             AnimateBanner(dt);
             AnimateParryCallout(dt);
-            AnimateEndPanel(model, dt);
             AnimateFlashAndShake(dt);
         }
 
@@ -261,7 +251,6 @@ namespace Gyroslash.Round
 
             BuildBanner();
             BuildParryCallout();
-            BuildEndPanel();
         }
 
         private void BuildHealth()
@@ -385,12 +374,13 @@ namespace Gyroslash.Round
             HudStyle.Area(_stunBar.rectTransform, 0.02f, 0.16f, 0.98f, 0.84f);
 
             var sub = Label(container, "Sub", 34, HudStyle.Ink, 0.08f, 0.10f, 0.92f, 0.34f);
-            sub.text = "Kılıç kilitli · Kombo sıfırlandı";
+            sub.text = "Gardın açıktı · Kombo sıfırlandı";
         }
 
         private void BuildTimer()
         {
             var root = HudStyle.MakeRect(_content, "Timer");
+            _timerRoot = root.gameObject;
             HudStyle.Place(root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -30f), Vector2.zero);
             HudStyle.FitWidth(root, HudStyle.Load("timer_medallion"), 190f);
 
@@ -406,7 +396,6 @@ namespace Gyroslash.Round
             HudStyle.Place(roundRibbon.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(135f, -375f), Vector2.zero);
             HudStyle.FitWidth(roundRibbon.rectTransform, roundRibbon.sprite, 240f);
             _roundBadgeText = Label(roundRibbon.rectTransform, "RoundText", 32, HudStyle.Ink, 0.14f, 0.20f, 0.86f, 0.84f);
-            _roundBadgeText.text = "Raunt 1";
         }
 
         private void BuildScore()
@@ -452,7 +441,13 @@ namespace Gyroslash.Round
 
             var scroll = HudStyle.MakeSprite(_bannerRect, "Scroll", "scroll_seal");
             HudStyle.Stretch(scroll.rectTransform);
-            _bannerText = Label(_bannerRect, "BannerText", 92, HudStyle.Ink, 0.36f, 0.22f, 0.90f, 0.78f);
+            _bannerText = Label(_bannerRect, "BannerText", 60, HudStyle.Ink, 0.36f, 0.22f, 0.90f, 0.78f);
+            // Dövüş adları uzun olabilir: gerekirse iki satıra insin, küçülsün.
+            _bannerText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _bannerText.resizeTextForBestFit = true;
+            _bannerText.resizeTextMinSize = 30;
+            _bannerText.resizeTextMaxSize = 60;
+            _bannerText.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private void BuildParryCallout()
@@ -469,101 +464,19 @@ namespace Gyroslash.Round
             HudStyle.AddOutline(_parryCalloutSub, TagOutline, 2.5f);
         }
 
-        private void BuildEndPanel()
-        {
-            var group = HudStyle.MakeRect(_canvasRect, "EndScreen");
-            HudStyle.Stretch(group);
-            _endGroup = group.gameObject.AddComponent<CanvasGroup>();
-            _endGroup.alpha = 0f;
-            _endGroup.blocksRaycasts = false;
-            _endGroup.interactable = false;
-
-            var dim = HudStyle.MakeImage(group, "Dim", null, new Color(0.08f, 0.05f, 0.03f, 0.55f));
-            dim.raycastTarget = true;
-            HudStyle.Stretch(dim.rectTransform);
-
-            var panel = HudStyle.MakeSprite(group, "Panel", "end_panel");
-            _endPanel = panel.rectTransform;
-            HudStyle.Place(_endPanel, Center, Center, new Vector2(0f, 90f), Vector2.zero);
-            HudStyle.FitWidth(_endPanel, panel.sprite, 1120f);
-
-            _endTitle = Label(_endPanel, "Title", 60, HudStyle.Ink, 0.24f, 0.70f, 0.90f, 0.87f);
-            _endTitle.text = "Raunt bitti";
-            _endScore = Label(_endPanel, "Score", 108, HudStyle.Ink, 0.24f, 0.43f, 0.90f, 0.70f);
-            _endDetail = Label(_endPanel, "Detail", 32, HudStyle.Ink, 0.24f, 0.23f, 0.90f, 0.43f);
-            _endDetail.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _endDetail.resizeTextForBestFit = true;
-            _endDetail.resizeTextMinSize = 16;
-            _endDetail.resizeTextMaxSize = 32;
-            _endRecord = Label(_endPanel, "Record", 32, HudStyle.Ink, 0.24f, 0.11f, 0.90f, 0.23f);
-
-            _endRibbon = HudStyle.MakeSprite(_endPanel, "Ribbon", "ribbon_gold");
-            HudStyle.Place(_endRibbon.rectTransform, new Vector2(0.57f, 0.02f), Center, Vector2.zero, Vector2.zero);
-            HudStyle.FitWidth(_endRibbon.rectTransform, _endRibbon.sprite, 420f);
-            var ribbonText = Label(_endRibbon.rectTransform, "RibbonText", 44, HudStyle.Ink, 0.12f, 0.20f, 0.88f, 0.85f);
-            ribbonText.text = "Yeni rekor!";
-
-            AddEndButton(group, "NextRound", -153f, -265f, "Tekrar Oyna", NextRoundClicked);
-            AddEndButton(group, "MainMenu", 153f, -265f, "Ana Menü", MainMenuClicked);
-
-            _endHint = HudStyle.MakeText(group, "Hint", 34, HudStyle.Cream, TextAnchor.MiddleCenter);
-            HudStyle.Place(_endHint.rectTransform, Center, Center, new Vector2(0f, -350f), new Vector2(1300f, 56f));
-            HudStyle.AddOutline(_endHint, TagOutline, 2f);
-        }
-
-        private static void AddEndButton(Transform parent, string name, float x, float y, string label, System.Action clicked)
-        {
-            var button = MenuButton.Create(parent, name, 290f, label, 34, clicked);
-            HudStyle.Place(button.GetComponent<RectTransform>(), Center, Center, new Vector2(x, y), button.GetComponent<RectTransform>().sizeDelta);
-        }
-
-        private void NextRoundClicked()
-        {
-            CombatInputGate.Release("round_end");
-            round.NextRound();
-        }
-
-        private void MainMenuClicked()
-        {
-            CombatInputGate.Suspend("main_menu");
-            CombatInputGate.Release("round_end");
-            round.ReturnToMenu();
-            if (_mainMenu != null) _mainMenu.Open();
-        }
-
         private void BeginDisplay(RoundModel model)
         {
             CombatInputGate.Release("round_end");
-            if (model.RoundNumber <= 1) _scoreShown = 0f;
+            _scoreShown = 0f;
             _healthShown = 1f;
             _trailShown = 1f;
             _lastCombo = 0;
             _comboShown = 0;
             _comboAlpha = 0f;
             ShowName(round.EnemyTitle);
-            _roundBadgeText.text = $"Raunt {Mathf.Max(1, model.RoundNumber)}";
-            ShowBanner(model.Plan.IsBoss ? "Boss!" : model.RoundNumber > 1 ? $"Raunt {model.RoundNumber}!" : "Başla!", 1.1f);
-        }
-
-        private void ShowEndSummary(RoundModel model)
-        {
-            CombatInputGate.Suspend("round_end");
-            // Raunt geçildiyse ekran RewardScreen'in; burada yalnızca koşu sonu gösterilir.
-            var run = round.LastRun;
-            if (model.Outcome != RoundOutcome.Defeated || run == null) return;
-
-            _endHint.text = SwordPointer.IsUsable
-                ? "Kılıcını düğmede tut ya da tıkla"
-                : $"{round.restartKey} ya da yukarı savur: tekrar oyna · Esc: ana menü";
-            var totals = run.Totals;
-            var attempts = totals.Hits + totals.Blocks + totals.Misses;
-            var accuracy = attempts > 0 ? $" · Doğruluk %{100f * totals.Hits / attempts:0}" : string.Empty;
-            _endTitle.text = $"Koşu bitti · Raunt {run.RoundReached}";
-            var rank = run.RankedUp ? $"Terfi: {Career.RankNameOf(run.RankAfter)}!" : Career.RankNameOf(run.RankAfter);
-            var mission = run.CompletedMission != null ? " · Görev tamam!" : string.Empty;
-            _endDetail.text = $"{totals.Defeats} düşman · {totals.BossKills} boss · en yüksek kombo x{run.BestCombo}\nSavuşturma {totals.Parries}{accuracy}\n+{run.GloryGained} şan · {rank}{mission}";
-            _endRibbon.gameObject.SetActive(run.NewRecord);
-            _endRecord.text = run.NewRecord ? string.Empty : $"Rekor: {GamePreferences.BestScore.ToString("N0", Culture)}";
+            _roundBadgeText.text = $"Bölüm {model.RoundNumber}";
+            ShowBanner(model.Plan.Title ?? "Başla!", 1.8f);
+            _timerRoot.SetActive(model.Plan.HasTimeLimit);
         }
 
         private void ClearEffects()
@@ -582,7 +495,6 @@ namespace Gyroslash.Round
             _flashAlpha = 0f;
             if (_parryEdge != null) _parryEdge.color = Color.clear;
             _shake = 0f;
-            _endGroup.alpha = 0f;
             _lockGroup.alpha = 0f;
             if (_parryCompactGroup != null) _parryCompactGroup.alpha = 0f;
             if (_parryGuideGroup != null) _parryGuideGroup.alpha = 0f;
@@ -829,11 +741,13 @@ namespace Gyroslash.Round
 
             if (!active) return;
 
-            var urgent = _telegraph.CounterProgress > 0.68f;
-            _parryCompactText.text = _telegraph.CounterDirectionLabel.ToUpper(Culture);
-            _parryCompactText.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
+            var urgent = _telegraph.CounterProgress > EnemyCombatTelegraph.PerfectParryProgress;
+            var covering = _telegraph.IsPlayerCovering;
+            var label = _telegraph.CounterDirectionLabel.ToUpper(Culture);
+            _parryCompactText.text = _telegraph.IsHeavyAttack ? $"AĞIR · {label}" : label;
+            _parryCompactText.color = covering ? GuardColor : urgent ? HudStyle.Ruby : HudStyle.Gold;
             _parryCompactBar.fillAmount = 1f - _telegraph.CounterProgress;
-            _parryCompactBar.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
+            _parryCompactBar.color = covering ? GuardColor : urgent ? HudStyle.Ruby : HudStyle.Gold;
             _parryCompactGroup.transform.localScale = Vector3.one * (1f + 0.045f * Mathf.Sin(Time.unscaledTime * 11f));
         }
 
@@ -851,7 +765,9 @@ namespace Gyroslash.Round
                 _parryGuideRoot.anchoredPosition = new Vector2(0f, -55f);
                 _parryGuideGroup.alpha = Mathf.MoveTowards(_parryGuideGroup.alpha, 1f, 14f * dt);
 
-                var tint = _telegraph.CounterProgress > 0.68f ? HudStyle.Ruby : HudStyle.Gold;
+                // Mavi: kılıç doğru yerde, blok hazır. Kırmızı: şimdi savurursan kusursuz.
+                var tint = _telegraph.IsPlayerCovering ? GuardColor
+                    : _telegraph.CounterProgress > EnemyCombatTelegraph.PerfectParryProgress ? HudStyle.Ruby : HudStyle.Gold;
                 _parryGuideGlow.color = tint;
                 _parryGuideCore.color = HudStyle.Cream;
                 _parryGuideCore.fillAmount = 1f;
@@ -898,7 +814,7 @@ namespace Gyroslash.Round
             if (!stunned) return;
 
             var remaining = round.PlayerStunRemaining;
-            _stunText.text = $"SERSEMLEDİN · {remaining.ToString("0.0", Culture)} sn";
+            _stunText.text = "KRİTİK YEDİN!";
             _stunBar.fillAmount = Mathf.Clamp01(remaining / RoundManager.PlayerStunDuration);
         }
 
@@ -943,7 +859,6 @@ namespace Gyroslash.Round
             if (Mathf.Abs(_scoreShown - model.Score) < 0.5f) _scoreShown = model.Score;
             var shown = Mathf.RoundToInt(_scoreShown).ToString("N0", Culture);
             _scoreText.text = shown;
-            _endScore.text = shown;
 
             _scorePunch = Mathf.MoveTowards(_scorePunch, 0f, 3.5f * dt);
             _scoreText.rectTransform.localScale = Vector3.one * (1f + 0.22f * _scorePunch);
@@ -1030,15 +945,6 @@ namespace Gyroslash.Round
             var punchT = Mathf.Clamp01(_parryCalloutAge / 0.14f);
             var scale = Mathf.Lerp(1.45f, 1f, punchT * (2f - punchT));
             _parryCalloutRect.localScale = Vector3.one * scale;
-        }
-
-        private void AnimateEndPanel(RoundModel model, float dt)
-        {
-            var finished = model.State == RoundState.Finished && model.Outcome == RoundOutcome.Defeated;
-            _endGroup.alpha = Mathf.MoveTowards(_endGroup.alpha, finished ? 1f : 0f, 3f * dt);
-            _endGroup.blocksRaycasts = finished;
-            _endGroup.interactable = finished;
-            _endPanel.localScale = Vector3.one * (0.92f + 0.08f * _endGroup.alpha);
         }
 
         private void AnimateFlashAndShake(float dt)

@@ -112,9 +112,9 @@ namespace Gyroslash.Round
             round.ParryResolved += OnParryResolved;
             round.SpecialHitTriggered += OnSpecialHit;
             round.WeakSwingRejected += OnWeakSwing;
-            round.LivesChanged += OnLives;
+            round.HealthChanged += OnHealth;
+            round.PlayerStruck += OnStruck;
             round.OvertimeStarted += OnOvertime;
-            round.PerkChosen += OnPerk;
         }
 
         private void Update()
@@ -175,9 +175,9 @@ namespace Gyroslash.Round
             round.ParryResolved -= OnParryResolved;
             round.SpecialHitTriggered -= OnSpecialHit;
             round.WeakSwingRejected -= OnWeakSwing;
-            round.LivesChanged -= OnLives;
+            round.HealthChanged -= OnHealth;
+            round.PlayerStruck -= OnStruck;
             round.OvertimeStarted -= OnOvertime;
-            round.PerkChosen -= OnPerk;
         }
 
         /// <summary>Tribün uğultusu coşkuyla kabarır; ağır çekimde ve sersemken geri çekilir.</summary>
@@ -289,7 +289,7 @@ namespace Gyroslash.Round
                 _eventSource.PlayOneShot(_guardBreak, volume);
         }
 
-        private void OnLives(int lives, int change)
+        private void OnHealth(int health, int change)
         {
             if (change > 0)
             {
@@ -300,14 +300,26 @@ namespace Gyroslash.Round
             Thump(_impactHeavy, 0.8f);
         }
 
+        private void OnStruck(StrikeReport report)
+        {
+            if (report.Result == StrikeResult.Blocked)
+            {
+                Thump(report.Strike.Heavy ? _impactHeavy : _impactLight, 0.9f);
+                Play(_eventSource, _weakSwing, 0.5f);
+            }
+            else if (report.Result == StrikeResult.GuardBroken)
+            {
+                Play(_eventSource, _guardBreak, 1f);
+                Crowd(_crowdGasp, 0.9f);
+            }
+        }
+
         private void OnOvertime()
         {
             _impactSource.pitch = 1.1f;
             Play(_impactSource, _gong, 0.8f);
             Crowd(_crowdGasp, 0.7f);
         }
-
-        private void OnPerk(PerkDefinition _) => PlayBladeFlame(true);
 
         // ParryResolved'dan hemen önce gelir.
         private void OnPerfectParry() => _perfectFrame = Time.frameCount;

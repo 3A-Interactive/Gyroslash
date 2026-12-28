@@ -22,7 +22,7 @@ Tek sayfa, kasten basit. Değişiklik için önce grupta konuşulur.
 
 **Sensör örneği** (akış açıkken 60-100 Hz):
 ```json
-{"type":"s","seq":1234,"t":5678901,"q":[x,y,z,w],"g":[x,y,z],"a":[x,y,z]}
+{"type":"s","seq":1234,"t":5678901,"q":[x,y,z,w],"g":[x,y,z],"a":[x,y,z],"j":[x,y]}
 ```
 - `seq`: her pakette 1 artar (kayıp/sıra kontrolü).
 - `t`: telefonun monoton saati, ms (`SystemClock.elapsedRealtime()`).
@@ -31,6 +31,8 @@ Tek sayfa, kasten basit. Değişiklik için önce grupta konuşulur.
 - `g`: açısal hız, rad/s, telefon koordinatlarında (`GYROSCOPE`).
 - `a`: yerçekimi çıkarılmış ivme, m/s², telefon koordinatlarında (`LINEAR_ACCELERATION`), önceki paketten beri gelen okumaların ortalaması.
   İsteğe bağlı: telefon yollamazsa kılıç sadece döner.
+- `j`: joystick, x ekranın sağı, y telefonun üst kenarı, en fazla 1 uzunlukta, bırakılınca `[0,0]`. Ölü bölge ve hız PC'de
+  (`Assets/Scripts/Motion/StickInput.cs`, `FightSpace.cs`). İsteğe bağlı: telefon yollamazsa oyuncu yürümez, gerisi aynı.
 - Telefon koordinatları: X ekranın sağı, Y telefonun üst kenarı (bıçak ucu), Z ekrandan dışarı.
 
 **Kalibre et / yeniden ortala** (kullanıcı butona basınca):
@@ -54,6 +56,12 @@ Telefon `ack` alınca "Bağlandı" gösterir, akışı başlatır ve ilk örnekl
 - Telefon hemen çalar, süren titreşimi keser. Cevap ve tekrar yok: kaybolursa o titreşim olmaz, oyun etkilenmez.
 - Desenler PC'de (`Assets/Scripts/Motion/Haptics.cs`); hissi değiştirmek için uygulamayı güncellemek gerekmez.
 - Telefon tanımadığı `type`'ları yok sayar. Eski uygulama `ack`'ten sonra hiç okumaz, titremez ama çalışır.
+
+**Kılıç eli** (telefon bağlanınca, ayar değişince ve 2 saniyede bir):
+```json
+{"type":"hand","left":false}
+```
+Telefon joystick'i o elin başparmağının altına koyar. Hiç gelmezse sağ el sayılır.
 
 ## Tutuş
 

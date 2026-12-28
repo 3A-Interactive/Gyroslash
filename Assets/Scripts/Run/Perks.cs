@@ -9,70 +9,56 @@ namespace Gyroslash.Round
         HeavyWrist,
         Riposte,
         Vitality,
-        Hourglass,
         SteadyCombo,
         Showman,
-        Hunter,
         BloodDebt,
-        LastBreath,
-        GloryPurse
+        LastBreath
     }
 
     public sealed class PerkDefinition
     {
-        public PerkDefinition(PerkId id, string name, string description, int maxStacks, int unlockRank)
+        public PerkDefinition(PerkId id, string name, string description, int maxStacks, int unlockChapter)
         {
             Id = id;
             Name = name;
             Description = description;
             MaxStacks = maxStacks;
-            UnlockRank = unlockRank;
+            UnlockChapter = unlockChapter;
         }
 
         public PerkId Id { get; }
         public string Name { get; }
         public string Description { get; }
-        /// <summary>Bir koşuda en çok kaç kez alınabilir.</summary>
+        /// <summary>En çok kaç kez alınabilir.</summary>
         public int MaxStacks { get; }
-        /// <summary>Hangi rütbeden itibaren çıkar (0 = baştan açık).</summary>
-        public int UnlockRank { get; }
+        /// <summary>Hangi bölümden itibaren çıkar (0'dan başlar).</summary>
+        public int UnlockChapter { get; }
     }
 
     public static class PerkCatalog
     {
-        public const int GloryPursePoints = 1500;
+        public const int VitalityMaxHealth = 25;
+        public const float BloodDebtHealShare = 0.25f;
+        public const float LastBreathShare = 0.25f;
 
         public static readonly IReadOnlyList<PerkDefinition> All = new[]
         {
             new PerkDefinition(PerkId.SharpSteel, "Keskin Çelik", "Her isabet +5 hasar", 4, 0),
             new PerkDefinition(PerkId.HeavyWrist, "Ağır Bilek", "Güçlü kesikler +10 hasar", 3, 0),
             new PerkDefinition(PerkId.Riposte, "Karşılık", "Savuşturma +25 hasar", 3, 0),
-            new PerkDefinition(PerkId.Vitality, "Boğa Yüreği", "En fazla can +1, hemen 2 can kazan", 2, 0),
-            new PerkDefinition(PerkId.Hourglass, "Kum Saati", "Her raunt +8 saniye", 3, 0),
-            new PerkDefinition(PerkId.SteadyCombo, "Çelik Sinir", "Her rauntta ilk blok komboyu düşürmez", 1, 0),
+            new PerkDefinition(PerkId.Vitality, "Boğa Yüreği", "En fazla can +25", 2, 0),
+            new PerkDefinition(PerkId.SteadyCombo, "Çelik Sinir", "Her dövüşte ilk blok komboyu düşürmez", 1, 0),
             new PerkDefinition(PerkId.Showman, "Şovmen", "Kombo çarpanı sınırı +2", 2, 1),
-            new PerkDefinition(PerkId.Hunter, "Avcı", "Düşen her düşman +4 saniye", 2, 1),
-            new PerkDefinition(PerkId.BloodDebt, "Kan Borcu", "Her 3 düşmanda 1 can kazan", 1, 2),
-            new PerkDefinition(PerkId.LastBreath, "Son Nefes", "Canın bitince bir kez 1 canla ayağa kalk", 1, 3),
+            new PerkDefinition(PerkId.BloodDebt, "Kan Borcu", "Her 3 düşmanda canın çeyreği dolar", 1, 2),
+            new PerkDefinition(PerkId.LastBreath, "Son Nefes", "Canın bitince her dövüşte bir kez çeyrek canla ayağa kalk", 1, 3),
         };
 
-        /// <summary>Seçenek kalmayınca boşluğu dolduran ödül.</summary>
-        public static readonly PerkDefinition Filler =
-            new PerkDefinition(PerkId.GloryPurse, "Altın Kesesi", "Hemen +1.500 puan", int.MaxValue, 0);
-
-        public static PerkDefinition Get(PerkId id)
-        {
-            for (var i = 0; i < All.Count; i++)
-                if (All[i].Id == id) return All[i];
-            return Filler;
-        }
-
-        /// <summary>Birbirinden farklı ödül seçenekleri. nextIndex(n) 0 ile n-1 arası sayı verir.</summary>
-        public static List<PerkDefinition> Offer(RunPerks owned, int rank, int count, Func<int, int> nextIndex)
+        /// <summary>Birbirinden farklı yetenek seçenekleri; hepsi alındıysa boş. nextIndex(n) 0 ile n-1 arası sayı verir.</summary>
+        public static List<PerkDefinition> Offer(RunPerks owned, int chapter, int count, Func<int, int> nextIndex)
         {
             var pool = new List<PerkDefinition>();
             foreach (var perk in All)
-                if (perk.UnlockRank <= rank && owned.TakenCount(perk.Id) < perk.MaxStacks)
+                if (perk.UnlockChapter <= chapter && owned.TakenCount(perk.Id) < perk.MaxStacks)
                     pool.Add(perk);
 
             var offer = new List<PerkDefinition>(count);
@@ -82,7 +68,6 @@ namespace Gyroslash.Round
                 offer.Add(pool[i]);
                 pool.RemoveAt(i);
             }
-            if (offer.Count < count) offer.Add(Filler);
             return offer;
         }
     }
@@ -94,13 +79,11 @@ namespace Gyroslash.Round
         public int PowerBonusDamage;
         public int ParryBonusDamage;
         public int ExtraComboMultiplier;
-        public float ExtraSeconds;
-        public float SecondsPerKill;
         public int HealEveryKills;
         public bool ForgiveFirstBlock;
     }
 
-    /// <summary>Bir koşuda toplanan yükseltmeler.</summary>
+    /// <summary>Oyuncunun dövüşe getirdiği yetenekler.</summary>
     public sealed class RunPerks
     {
         private readonly Dictionary<PerkId, int> _taken = new Dictionary<PerkId, int>();
@@ -123,8 +106,6 @@ namespace Gyroslash.Round
                 PowerBonusDamage = 10 * TakenCount(PerkId.HeavyWrist),
                 ParryBonusDamage = 25 * TakenCount(PerkId.Riposte),
                 ExtraComboMultiplier = 2 * TakenCount(PerkId.Showman),
-                ExtraSeconds = 8f * TakenCount(PerkId.Hourglass),
-                SecondsPerKill = 4f * TakenCount(PerkId.Hunter),
                 HealEveryKills = TakenCount(PerkId.BloodDebt) > 0 ? 3 : 0,
                 ForgiveFirstBlock = TakenCount(PerkId.SteadyCombo) > 0,
             };

@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Gyroslash.Phone
 {
@@ -31,6 +32,12 @@ namespace Gyroslash.Phone
         /// Eski uygulama yollamaz; o zaman kılıç sadece döner.
         /// </summary>
         public float[] a;
+
+        /// <summary>
+        /// Joystick [x, y]: x ekranın sağı, y telefonun üst kenarı, en fazla 1 uzunlukta.
+        /// Eski uygulama yollamaz; o zaman oyuncu yürümez, gerisi aynı çalışır.
+        /// </summary>
+        public float[] j;
     }
 
     /// <summary>
@@ -46,5 +53,6 @@ namespace Gyroslash.Phone
         public float Gx, Gy, Gz;      // Android koordinatları, rad/s
         public bool HasAcceleration;
         public float Ax, Ay, Az;      // Android koordinatları, m/s², yerçekimsiz
+        public Vector2 Stick;         // joystick; telefon yollamıyorsa sıfır
     }
 }

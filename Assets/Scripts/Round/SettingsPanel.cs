@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Gyroslash.Phone;
+using Gyroslash.Story;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -26,7 +27,7 @@ namespace Gyroslash.Round
 
         private static readonly string[] CategoryOverviews =
         {
-            "Raunt süresi, zorluk ve kılıcın nasıl hareket edeceği.",
+            "Zorluk ve kılıcın nasıl hareket edeceği.",
             "Telefon, fare ve kılıcı hangi elde tuttuğun.",
             "Oyunun, müziğin ve seyircinin ses seviyesi.",
             "Ekran, akıcılık ve göstergelerin boyutu."
@@ -47,13 +48,8 @@ namespace Gyroslash.Round
         private Text _descTitle;
         private Text _descBody;
 
-        private Text _durationValue;
-        private readonly List<Image> _durationPips = new List<Image>();
         private Text _difficultyValue;
         private readonly List<Image> _difficultyPips = new List<Image>();
-        private WitcherButtonItem _resetRecordsButton;
-        private float _resetRecordsConfirmUntil;
-        private float _resetRecordsDoneUntil;
 
         private Text _fakePhoneValue;
         private Image _fakePhoneDot;
@@ -158,8 +154,6 @@ namespace Gyroslash.Round
             AudioPreferences.EnsureLoaded();
             GamePreferences.EnsureLoaded();
             _isOpen = true;
-            _resetRecordsConfirmUntil = 0f;
-            _resetRecordsDoneUntil = 0f;
             _defaultsConfirmUntil = 0f;
             _defaultsDoneUntil = 0f;
             gameObject.SetActive(true);
@@ -174,7 +168,6 @@ namespace Gyroslash.Round
         {
             if (!_isOpen && !gameObject.activeSelf) return;
             _isOpen = false;
-            _resetRecordsConfirmUntil = 0f;
             _defaultsConfirmUntil = 0f;
             if (notify) _onClosed?.Invoke();
         }
@@ -292,13 +285,7 @@ namespace Gyroslash.Round
 
         private void BuildGameplayPage(RectTransform page)
         {
-            var row0 = CreateRow(page, 0, "Raunt Süresi",
-                "Hedefi tutturmak için kaç saniyen var? Yeni koşuda geçerli olur.");
-            BuildStepperControl(row0, out _durationValue, _durationPips, 3,
-                () => GamePreferences.StepDuration(-1),
-                () => GamePreferences.StepDuration(1));
-
-            var row1 = CreateRow(page, 1, "Zorluk Seviyesi", DifficultyDescription);
+            var row1 = CreateRow(page, 0, "Zorluk Seviyesi", DifficultyDescription);
             BuildStepperControl(row1, out _difficultyValue, _difficultyPips, 3,
                 () =>
                 {
@@ -311,11 +298,7 @@ namespace Gyroslash.Round
                     ShowDescription("Zorluk Seviyesi", DifficultyDescription());
                 });
 
-            var row2 = CreateRow(page, 2, "Kariyer Kaydı",
-                "Şan, rütbe, görev ve rekorların hepsini siler. Geri alınamaz.");
-            _resetRecordsButton = BuildRowButton(row2, "Sıfırla", 220f, OnResetRecordsClicked);
-
-            var row3 = CreateRow(page, 3, "Kılıç Modu", SwordModeDescription);
+            var row3 = CreateRow(page, 1, "Kılıç Modu", SwordModeDescription);
             BuildToggleStepperControl(row3, out _swordModeValue, out _swordModeDot,
                 () =>
                 {
@@ -534,11 +517,11 @@ namespace Gyroslash.Round
             switch (GamePreferences.Difficulty)
             {
                 case DifficultyPreset.Apprentice:
-                    return "Çırak: Düşman geç tepki verir, savuşturmak için bol vaktin olur. Yeni koşuda geçerli olur.";
+                    return "Çırak: Düşman geç tepki verir, savuşturmak için bol vaktin olur. Sonraki dövüşte geçerli olur.";
                 case DifficultyPreset.Champion:
-                    return "Şampiyon: Düşman dayanıklı ve hızlı, savuşturma süresi kısa. Yeni koşuda geçerli olur.";
+                    return "Şampiyon: Düşman dayanıklı ve hızlı, savuşturma süresi kısa. Sonraki dövüşte geçerli olur.";
                 default:
-                    return "Savaşçı: Dengeli. Yeni koşuda geçerli olur.";
+                    return "Savaşçı: Dengeli. Sonraki dövüşte geçerli olur.";
             }
         }
 
@@ -689,7 +672,6 @@ namespace Gyroslash.Round
 
             if (resetTimed)
             {
-                _resetRecordsConfirmUntil = 0f;
                 _defaultsConfirmUntil = 0f;
             }
 
@@ -707,21 +689,6 @@ namespace Gyroslash.Round
             CombatInputGate.ToggleFakePhone();
             SyncAll();
             RefreshConnection();
-        }
-
-        private void OnResetRecordsClicked()
-        {
-            var now = Time.unscaledTime;
-            if (_resetRecordsConfirmUntil > now)
-            {
-                _resetRecordsConfirmUntil = 0f;
-                _resetRecordsDoneUntil = now + 1.6f;
-                GamePreferences.ResetRecords();
-                UpdateTimedButtonStates(now);
-                return;
-            }
-            _resetRecordsConfirmUntil = now + 3f;
-            UpdateTimedButtonStates(now);
         }
 
         private void OnCalibrateClicked()
@@ -752,16 +719,6 @@ namespace Gyroslash.Round
 
         private void UpdateTimedButtonStates(float now)
         {
-            if (_resetRecordsButton != null)
-            {
-                if (_resetRecordsConfirmUntil > now)
-                    _resetRecordsButton.SetText("Emin misin?");
-                else if (_resetRecordsDoneUntil > now)
-                    _resetRecordsButton.SetText("Sıfırlandı");
-                else
-                    _resetRecordsButton.SetText("Sıfırla");
-            }
-
             if (_defaultsButton != null)
             {
                 if (_defaultsConfirmUntil > now)
@@ -777,13 +734,6 @@ namespace Gyroslash.Round
         {
             GamePreferences.EnsureLoaded();
             AudioPreferences.EnsureLoaded();
-
-            if (_durationValue != null)
-            {
-                _durationValue.text = $"{GamePreferences.RoundDurationSeconds} sn";
-                var activeDur = GamePreferences.RoundDurationSeconds == 45 ? 0 : GamePreferences.RoundDurationSeconds == 60 ? 1 : 2;
-                SyncPips(_durationPips, activeDur);
-            }
 
             if (_difficultyValue != null)
             {
@@ -846,9 +796,10 @@ namespace Gyroslash.Round
 
             if (_railRecordText != null)
             {
-                _railRecordText.text = GamePreferences.BestScore > 0
-                    ? $"Rekor: {GamePreferences.BestScore.ToString("N0", Culture)}\nEn İyi Raunt: {Mathf.Max(1, GamePreferences.BestRound)}  ·  Zafer: {GamePreferences.TotalDefeats}"
-                    : "Henüz kayıtlı skor yok\nİlk düellonda kaydedilir";
+                var story = StorySession.Current;
+                _railRecordText.text = StorySession.HasSave
+                    ? $"{story.ChapterIndex + 1}. bölüm: {story.Chapter.Title}\n{story.Day}. gün  ·  {story.Gold} altın"
+                    : "Hikâye henüz başlamadı";
             }
         }
 
