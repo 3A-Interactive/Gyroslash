@@ -1,6 +1,7 @@
+using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Gyroslash.Phone;
+using Gyroslash.Story;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -9,15 +10,15 @@ using UnityEngine.UI;
 namespace Gyroslash.Round
 {
     /// <summary>
-    /// Raunt arası: üç yükseltmeden biri seçilir. Tıklama, 1/2/3 ya da telefonla sol/yukarı/sağ savurma.
-    /// Koşu bitince de yukarı savurmak yeni koşu başlatır; oyuncu klavyeye dönmek zorunda kalmaz.
+    /// Patron düşünce kasabanın üstünde açılır: üç kalıcı yetenekten biri seçilir.
+    /// Tıklama, 1/2/3 ya da telefonla sol/yukarı/sağ savurma.
     /// </summary>
     [DefaultExecutionOrder(110)]
     public sealed class RewardScreen : MonoBehaviour
     {
         private const float KeyDelay = 0.4f;
+        private const string PointerReason = "perk";
 
-        private static readonly CultureInfo Culture = new CultureInfo("tr-TR");
         private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
         private static readonly Color CardIdle = new Color(0.86f, 0.82f, 0.74f, 1f);
         private static readonly Key[] ChoiceKeys = { Key.Digit1, Key.Digit2, Key.Digit3 };
@@ -37,7 +38,8 @@ namespace Gyroslash.Round
         }
 
         private readonly List<Card> _cards = new List<Card>();
-        private RoundManager _round;
+        private GameFlow _flow;
+        private IReadOnlyList<PerkDefinition> _offer = Array.Empty<PerkDefinition>();
         private SwordController _sword;
         private GameObject _root;
         private CanvasGroup _group;
@@ -48,33 +50,51 @@ namespace Gyroslash.Round
 
         private void Start()
         {
-            _round = GetComponent<RoundManager>();
+            _flow = GameFlow.Ensure(gameObject);
             _sword = FindAnyObjectByType<SwordController>();
             HudStyle.EnsureEventSystem();
             Build();
             _root.SetActive(false);
-            _round.RewardsOffered += Show;
-            _round.RunEnded += OnRunEnded;
+            _flow.PerkRequested += Show;
+            _flow.StateChanged += OnState;
         }
 
         private void OnDestroy()
         {
-            if (_round == null) return;
-            _round.RewardsOffered -= Show;
-            _round.RunEnded -= OnRunEnded;
+            if (_flow == null) return;
+            _flow.PerkRequested -= Show;
+            _flow.StateChanged -= OnState;
         }
 
-        private void OnRunEnded(RunSummary _) => _swing = new SwingChoice(2.5f, 1.4f);
-
-        private void Show(IReadOnlyList<PerkDefinition> offer)
+        private void OnState(FlowState state)
         {
+            if (state == FlowState.Town) return;
+            Close();
+        }
+
+        private void Close()
+        {
+            _offer = Array.Empty<PerkDefinition>();
+            _root.SetActive(false);
+            SwordPointer.SetHidden(PointerReason, false);
+        }
+
+        private void Show()
+        {
+            var story = StorySession.Current;
+            var offer = story.OfferPerks(n => UnityEngine.Random.Range(0, n));
+            if (offer.Count == 0)
+            {
+                _flow.SkipPerk();
+                return;
+            }
+            _offer = offer;
+            // Burada seçim savurarak yapılır, imleçle karışmasın.
+            SwordPointer.SetHidden(PointerReason, true);
             _swing = new SwingChoice();
             _shownFor = 0f;
-            var clear = _round.LastClear;
-            _title.text = clear.WasBoss ? "Boss devrildi!" : $"Raunt {clear.RoundNumber} geçildi!";
-            var flawless = clear.FlawlessBonus > 0 ? $"  ·  Hasarsız +{clear.FlawlessBonus.ToString("N0", Culture)}" : string.Empty;
-            var healed = clear.HealthHealed > 0 ? $"  ·  +{clear.HealthHealed} can" : string.Empty;
-            _subtitle.text = $"Puan {_round.Model.Score.ToString("N0", Culture)}  ·  Süre bonusu +{clear.TimeBonus.ToString("N0", Culture)}{flawless}{healed}\nBir yükseltme seç";
+            _title.text = $"{story.Seals}. mühür";
+            _subtitle.text = "Mühürle gelen güç kalıcıdır. Birini seç.";
 
             for (var i = 0; i < _cards.Count; i++)
             {
@@ -84,7 +104,7 @@ namespace Gyroslash.Round
                 if (i >= offer.Count) continue;
                 card.Name.text = offer[i].Name;
                 card.Description.text = offer[i].Description;
-                var owned = _round.Model.Perks.TakenCount(offer[i].Id);
+                var owned = story.PerkCount(offer[i].Id);
                 card.Owned.text = owned > 0 ? $"Sende {owned} tane var" : string.Empty;
             }
             _group.alpha = 0f;
@@ -93,15 +113,7 @@ namespace Gyroslash.Round
 
         private void Update()
         {
-            if (_round == null || _round.Model == null || _round.Model.State != RoundState.Finished)
-            {
-                Hide();
-                return;
-            }
-
-            var dt = Time.unscaledDeltaTime;
-            if (_round.Offer.Count > 0) UpdateRewards(dt);
-            else if (_round.Model.Outcome == RoundOutcome.Defeated) UpdateRestart(dt);
+            if (_offer.Count > 0) UpdateRewards(Time.unscaledDeltaTime);
         }
 
         private void UpdateRewards(float dt)
@@ -110,7 +122,7 @@ namespace Gyroslash.Round
             _group.alpha = Mathf.MoveTowards(_group.alpha, 1f, 4f * dt);
             var confirmed = StepSwing(dt);
 
-            for (var i = 0; i < _round.Offer.Count && i < _cards.Count; i++)
+            for (var i = 0; i < _offer.Count && i < _cards.Count; i++)
             {
                 var card = _cards[i];
                 var marked = _swing.Highlighted == ChoiceDirections[i];
@@ -125,15 +137,6 @@ namespace Gyroslash.Round
                     return;
                 }
             }
-        }
-
-        private void UpdateRestart(float dt)
-        {
-            // Kılıç imleç olarak kullanılıyorsa düğmeye doğrultmak koşuyu yanlışlıkla başlatmasın.
-            if (SwordPointer.IsUsable) return;
-            if (_swing == null || !StepSwing(dt)) return;
-            if (_swing.Highlighted == SwingDirection.Up) _round.Restart();
-            else _swing = new SwingChoice(0f, 1.4f);
         }
 
         private bool StepSwing(float dt)
@@ -155,16 +158,12 @@ namespace Gyroslash.Round
 
         private void Choose(int index)
         {
-            // Son vuruşun tıklaması kartı seçmesin.
-            if (_shownFor < KeyDelay) return;
-            RoundAudio.PlayClick();
-            Hide();
-            _round.ChoosePerk(index);
-        }
-
-        private void Hide()
-        {
-            if (_root != null && _root.activeSelf) _root.SetActive(false);
+            // Önceki ekranın tıklaması kartı seçmesin.
+            if (_shownFor < KeyDelay || index >= _offer.Count) return;
+            var perk = _offer[index];
+            Close();
+            RoundAudio.PlayBladeFlame(true);
+            _flow.FinishPerk(perk.Id);
         }
 
         private void Build()
@@ -173,7 +172,7 @@ namespace Gyroslash.Round
             _root.transform.SetParent(transform, false);
             var canvas = _root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 15;
+            canvas.sortingOrder = 60;     // kasabanın üstünde, telefon imlecinin altında
             var scaler = _root.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -232,7 +231,7 @@ namespace Gyroslash.Round
             return text;
         }
 
-        private static void AddTrigger(EventTrigger trigger, EventTriggerType type, System.Action action)
+        private static void AddTrigger(EventTrigger trigger, EventTriggerType type, Action action)
         {
             var entry = new EventTrigger.Entry { eventID = type };
             entry.callback.AddListener(_ => action());

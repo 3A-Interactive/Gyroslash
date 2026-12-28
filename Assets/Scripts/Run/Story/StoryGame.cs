@@ -167,6 +167,24 @@ namespace Gyroslash.Story
         /// <summary>Toplanan mühür, 0-4.</summary>
         public int Seals => Math.Min(4, Data.chapter);
 
+        /// <summary>Hikâyenin ne kadarı bitti, 0-1.</summary>
+        public float Progress
+        {
+            get
+            {
+                if (Data.finished) return 1f;
+                var done = Data.fight;
+                var total = 0;
+                for (var i = 0; i < StoryContent.Chapters.Count; i++)
+                {
+                    var fights = StoryContent.Chapters[i].Fights.Length;
+                    total += fights;
+                    if (i < Data.chapter) done += fights;
+                }
+                return (float)done / total;
+            }
+        }
+
         private void Notify() => Changed?.Invoke();
 
         // ---- Hikâye sahneleri
@@ -435,6 +453,13 @@ namespace Gyroslash.Story
             return outcome;
         }
 
+        /// <summary>Ölünce hana taşınır: can yarının altında kalmaz.</summary>
+        public void Recover()
+        {
+            Data.health = Math.Max(Data.health, MaxHealth / 2);
+            Notify();
+        }
+
         /// <summary>Dövüşten kaçınca: yaralar kalır, yenen içilen boşa gider.</summary>
         public void Flee(int healthLeft)
         {
@@ -469,11 +494,16 @@ namespace Gyroslash.Story
             {
                 var quest = StoryContent.Quest(state.id);
                 if (quest == null || state.progress >= quest.Target) continue;
-                var value = StatOf(quest.Stat, report);
-                var progress = quest.Stat == QuestStat.BestCombo ? Math.Max(state.progress, value) : state.progress + value;
-                state.progress = Math.Min(quest.Target, progress);
+                state.progress = ProgressWith(quest, state.progress, report);
                 if (state.progress >= quest.Target) outcome.ReadyQuests.Add(quest);
             }
+        }
+
+        /// <summary>Görev bu dövüşle nereye gelir? Dövüş göstergesi canlı ilerlemeyi bununla yazar.</summary>
+        public static int ProgressWith(QuestDefinition quest, int progress, FightReport report)
+        {
+            var value = StatOf(quest.Stat, report);
+            return Math.Min(quest.Target, quest.Stat == QuestStat.BestCombo ? Math.Max(progress, value) : progress + value);
         }
 
         private static int StatOf(QuestStat stat, FightReport report)
@@ -485,7 +515,7 @@ namespace Gyroslash.Story
                 case QuestStat.PerfectParries: return report.PerfectParries;
                 case QuestStat.GuardBreaks: return report.GuardBreaks;
                 case QuestStat.PowerHits: return report.PowerHits;
-                case QuestStat.FlawlessWins: return report.DamageTaken == 0 ? 1 : 0;
+                case QuestStat.FlawlessWins: return report.Won && report.DamageTaken == 0 ? 1 : 0;
                 default: return report.BestCombo;
             }
         }
@@ -498,6 +528,21 @@ namespace Gyroslash.Story
             foreach (var perk in Data.perks)
                 if (perk == id) count++;
             return count;
+        }
+
+        /// <summary>Patron sonrası üç yetenek seçeneği. nextIndex(n) 0 ile n-1 arası sayı verir.</summary>
+        public List<PerkDefinition> OfferPerks(Func<int, int> nextIndex)
+        {
+            var owned = new RunPerks();
+            foreach (var perk in Data.perks) owned.Add(perk);
+            return PerkCatalog.Offer(owned, Data.cycle > 0 ? StoryContent.Chapters.Count : Data.chapter, 3, nextIndex);
+        }
+
+        /// <summary>Alınacak yetenek kalmadıysa hak boşa beklemesin.</summary>
+        public void SkipPerk()
+        {
+            Data.pendingPerks = 0;
+            Notify();
         }
 
         public void TakePerk(PerkId id)

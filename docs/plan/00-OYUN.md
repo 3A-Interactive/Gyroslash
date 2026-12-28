@@ -31,6 +31,8 @@ Oyuncu telefonu bağlar → kalibre eder → 60 saniyelik raunt başlar → kıl
 
 **Var (sonradan eklendi, K13):** düşmanın karşı saldırısı ve yönlü parry (savuşturma).
 
+**Var (sonradan eklendi, K16):** bitişi olan hikâye, kasaba, ekipman, görev ve uyku. 60 saniyelik raunt kalktı; yalnızca bazı dövüşlerde süre sınırı var.
+
 **Yok:** düello, iOS, ML / eğitilmiş model, 2 oyuncu, kılıç seçimi, Bluetooth, online, mağaza.
 
 ## Sunum güvenliği

@@ -106,7 +106,7 @@ namespace Gyroslash.Tests
         public void Damage_ComesFromStats()
         {
             var run = new RoundModel(new RoundSettings(), new PlayerCombatStats { damage = 35 });
-            run.StartRun(RunDirector.PlanFor(1, new RoundSettings()));
+            run.StartRun(new RoundPlan(1, 1, false, 100, 60f, 0f));
             run.Resolve(EnemyDefense.Domain.CombatOutcome.Hit);
             Assert.AreEqual(run.EnemyMaxHealth - 35, run.EnemyHealth);
         }

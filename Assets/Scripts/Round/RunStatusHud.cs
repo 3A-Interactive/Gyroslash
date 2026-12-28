@@ -1,10 +1,11 @@
 using System.Text;
+using Gyroslash.Story;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Gyroslash.Round
 {
-    /// <summary>Koşu göstergeleri: raunt hedefi, görev, alınan yükseltmeler ve can/uzatma bildirimi. Can çubuğu PlayerVitalsHud'da.</summary>
+    /// <summary>Dövüş göstergeleri: hedef, han görevi, yetenekler ve can/uzatma bildirimi. Can çubuğu PlayerVitalsHud'da.</summary>
     public sealed class RunStatusHud : MonoBehaviour
     {
         private const float NoticeSeconds = 1.8f;
@@ -14,6 +15,7 @@ namespace Gyroslash.Round
 
         private RoundManager _round;
         private PauseMenu _pauseMenu;
+        private GameFlow _flow;
         private GameObject _root;
         private CanvasScaler _scaler;
         private Text _target;
@@ -28,6 +30,7 @@ namespace Gyroslash.Round
         {
             _round = GetComponent<RoundManager>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
+            _flow = GameFlow.Ensure(gameObject);
             Build();
             _round.HealthChanged += OnHealthChanged;
             _round.OvertimeStarted += OnOvertime;
@@ -70,17 +73,26 @@ namespace Gyroslash.Round
             }
 
             _target.text = model.Plan.IsBoss
-                ? "Hedef: Boss'u devir"
+                ? $"Hedef: {_round.EnemyTitle}"
                 : $"Hedef: {Mathf.Min(model.Defeats, model.TargetDefeats)}/{model.TargetDefeats} düşman";
-            var mission = _round.Career.CurrentMission;
-            var progress = _round.Career.MissionProgress(model);
-            _mission.text = progress >= mission.Target
-                ? $"Görev tamam: {mission.Text}"
-                : $"Görev: {mission.Text} ({progress}/{mission.Target})";
+            _mission.text = QuestLine();
 
             _noticeLeft = Mathf.Max(0f, _noticeLeft - Time.unscaledDeltaTime);
             _notice.color = HudStyle.WithAlpha(_notice.color, Mathf.Clamp01(_noticeLeft * 2f));
             RefreshPerks(model);
+        }
+
+        /// <summary>Handa alınmış ilk bitmemiş görev, bu dövüşteki ilerlemesiyle.</summary>
+        private string QuestLine()
+        {
+            foreach (var state in StorySession.Current.Data.quests)
+            {
+                var quest = StoryContent.Quest(state.id);
+                if (quest == null || state.progress >= quest.Target) continue;
+                var progress = StoryGame.ProgressWith(quest, state.progress, _flow.Report);
+                return progress >= quest.Target ? $"Görev tamam: {quest.Title}" : $"{quest.Title}: {progress}/{quest.Target}";
+            }
+            return string.Empty;
         }
 
         private void RefreshPerks(RoundModel model)

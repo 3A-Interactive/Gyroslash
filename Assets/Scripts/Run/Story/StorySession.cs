@@ -54,7 +54,7 @@ namespace Gyroslash.Story
             Save();
         }
 
-        /// <summary>Ölünce: son uykuya (ya da bölüm başına) döner. Ölüm sayısı, görülen sahneler ve verilen karar kaybolmaz.</summary>
+        /// <summary>Ölünce: son uykuya (ya da bölüm başına) döner, can en az yarım olur. Ölüm sayısı, görülen sahneler ve verilen karar kaybolmaz.</summary>
         public static void LoadCheckpoint()
         {
             var lost = Current.Data;
@@ -63,6 +63,7 @@ namespace Gyroslash.Story
             data.seenScenes = lost.seenScenes;
             data.sparedMaster = lost.sparedMaster;
             Use(data);
+            Current.Recover();
             SaveCheckpoint();
         }
 
