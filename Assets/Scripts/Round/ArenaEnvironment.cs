@@ -200,6 +200,9 @@ namespace Gyroslash.Round
             if (_bloom != null) _bloom.intensity.Override(day.bloom);
         }
 
+        /// <summary>Kasaba güneşi ve sisi ödünç alır; kapanınca arenanınki geri yazılır.</summary>
+        public void ReapplyTimeOfDay() => ApplyTimeOfDay(_dayNow);
+
         /// <summary>Mangallar ve meşaleler bir an harlanır.</summary>
         private void Flare(float amount)
         {

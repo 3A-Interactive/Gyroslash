@@ -16,6 +16,7 @@ namespace Gyroslash.Story
         public int health = 100;
         public int[] gear = new int[4];
         public int sparredDay;
+        public int wrestledDay;
         public bool whetstone;
         public bool stew;
         public bool sparedMaster;
@@ -262,6 +263,17 @@ namespace Gyroslash.Story
             return BuyResult.Ok;
         }
 
+        /// <summary>Örste iyi çekiç sallayana ödediğinin bir kısmı geri verilir.</summary>
+        /// <returns>Geri verilen altın.</returns>
+        public int UpgradeForged(GearSlot slot, int refundPercent)
+        {
+            if (CanUpgrade(slot) != BuyResult.Ok) return 0;
+            var refund = PriceOf(NextGear(slot).Value.Price) * Math.Max(0, Math.Min(100, refundPercent)) / 100;
+            Data.gold += refund;
+            Upgrade(slot);
+            return refund;
+        }
+
         public BuyResult CanBuy(ItemId id)
         {
             if (id == ItemId.Herb && Data.health >= MaxHealth) return BuyResult.NotNeeded;
@@ -322,6 +334,23 @@ namespace Gyroslash.Story
         {
             if (day % TaxEvery == 0 && Data.chapter == 0) return DayEvent.TaxDay;
             return day % MarketEvery == 0 ? DayEvent.MarketDay : DayEvent.None;
+        }
+
+        // ---- Han: bilek güreşi, günde bir kez
+
+        public int WrestleStake => 10 + 5 * Data.chapter;
+        public bool WrestledToday => Data.wrestledDay == Data.day;
+        public bool CanWrestle => !WrestledToday && Data.gold >= WrestleStake;
+
+        /// <returns>Kazanılan ya da kaybedilen altın.</returns>
+        public int FinishWrestle(bool won)
+        {
+            if (!CanWrestle) return 0;
+            var change = won ? WrestleStake : -WrestleStake;
+            Data.wrestledDay = Data.day;
+            Data.gold += change;
+            Notify();
+            return change;
         }
 
         // ---- Han: görevler

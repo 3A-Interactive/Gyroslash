@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Gyroslash.Combat;
 using Gyroslash.Phone;
 using Gyroslash.Story;
+using Gyroslash.Town;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -53,6 +54,7 @@ namespace Gyroslash.Round
             _flow = GameFlow.Ensure(gameObject);
             _flow.StateChanged += OnFlow;
             FightResultScreen.Ensure(gameObject);
+            TownScreen.Ensure(gameObject);
             _phoneSetup = PhoneSetupScreen.Ensure(gameObject);
             _tutorial = TutorialScreen.Ensure(gameObject);
         }

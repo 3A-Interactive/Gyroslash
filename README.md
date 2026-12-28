@@ -42,6 +42,7 @@ Paketler yoksa oyun yine derlenir ve çalışır, sadece sahnede düşman/kılı
 - Hikâye (bölümler, dövüşler, sahneler, para, ekipman, görev, uyku, kayıt): `Assets/Scripts/Run/Story`. Metin ve sayılar `StoryContent` ile `Shop`'ta, kurallar `StoryGame`'de, kayıt `StorySession`'da, zorluk eğrisi `StoryPlan`'da.
 - Dövüş kuralları (can, gard, kombo, yetenekler): `Assets/Scripts/Run`. Birim testleri `Assets/Tests/Editor`. Sahneye bağlayan `RoundManager`.
 - Ekranlar arası geçiş (menü, kasaba, dövüş, sonuç, ölüm, son): `GameFlow`. Sonuç ekranı `FightResultScreen`, yetenek seçimi `RewardScreen`.
+- Kasaba (harita, han, demirci, falcı, bilek güreşi, çekiç oyunu): `Assets/Scripts/Town`. `TownScreen` ekranı yönetir ve `GameFlow` olaylarını dinler, `TownStage` 3B maketi, ışığı ve kamerayı tutar; model tamamen koddan kurulur. Fiyat, görev ve uyku kuralları burada değil, `StoryGame` içinde. Mini oyun kuralları `Assets/Scripts/UiLogic` altında (`ArmWrestle`, `ForgeRhythm`).
 - Arayüz: `Assets/Scripts/Round` içinde `MainMenu`, `PauseMenu`, `SettingsPanel`, `RoundHud`. Telefon bağlama ve hizalama `PhoneSetupScreen`, menüde kılıçla seçim `SwordPointer`, ilk oyun eğitimi `TutorialScreen`. Ortak parçalar `UiKit`, arayüz ayarları `UiPreferences`. Sahnesiz kurallar `Assets/Scripts/UiLogic`, testleri `Assets/Tests/Ui`.
 - Telefon uygulaması ayrı repoda: `3A-Interactive/mobile-v2`. Protokol: `docs/plan/02-PROTOKOL.md` (UDP 9000, JSON).
 
