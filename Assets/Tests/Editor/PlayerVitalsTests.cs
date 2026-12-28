@@ -87,6 +87,15 @@ namespace Gyroslash.Tests
         }
 
         [Test]
+        public void EvadedStrike_CostsNothing()
+        {
+            var v = Make();
+            Assert.AreEqual(StrikeResult.Evaded, v.Take(Heavy, StrikeResponse.Evade).Result);
+            Assert.AreEqual(100, v.Health);
+            Assert.AreEqual(100f, v.Guard);
+        }
+
+        [Test]
         public void Equipment_ChangesHealthGuardAndArmor()
         {
             var v = Make(new PlayerCombatStats { maxHealth = 150, maxGuard = 200f, armor = 0.5f });

@@ -73,6 +73,9 @@ namespace Gyroslash.Round
                 case StrikeResult.Blocked:
                     Callout(report.Damage > 0 ? $"Blok -{report.Damage}" : "Blok!", GuardColor, 0.35f);
                     break;
+                case StrikeResult.Evaded:
+                    Callout("Kaçtın!", HudStyle.Gold, 0.35f);
+                    break;
                 // Savuşturmayı RoundHud ortada büyükçe yazıyor.
             }
         }

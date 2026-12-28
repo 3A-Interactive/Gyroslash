@@ -21,9 +21,9 @@ namespace Gyroslash.Round
     }
 
     /// <summary>Oyuncunun gelen vuruşa verdiği karşılık.</summary>
-    public enum StrikeResponse { None, Block, Parry, PerfectParry }
+    public enum StrikeResponse { None, Block, Parry, PerfectParry, Evade }
 
-    public enum StrikeResult { Hit, Critical, Blocked, GuardBroken, Parried, PerfectParried }
+    public enum StrikeResult { Hit, Critical, Blocked, GuardBroken, Parried, PerfectParried, Evaded }
 
     /// <summary>Düşmanın tek vuruşu.</summary>
     public readonly struct EnemyStrike
@@ -161,6 +161,9 @@ namespace Gyroslash.Round
         /// </summary>
         public StrikeReport Take(EnemyStrike strike, StrikeResponse response)
         {
+            if (response == StrikeResponse.Evade)
+                return new StrikeReport(StrikeResult.Evaded, strike, 0, false);
+
             if (response == StrikeResponse.PerfectParry || (response == StrikeResponse.Parry && !IsGuardBroken))
             {
                 var perfect = response == StrikeResponse.PerfectParry;

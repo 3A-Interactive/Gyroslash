@@ -31,6 +31,8 @@ namespace Gyroslash.Round
         private const float ImpactGrace = 0.07f;
         /// <summary>Vuruştan sonra düşmanın açık kaldığı süre: bloklayan oyuncunun karşılık fırsatı.</summary>
         private const float RecoverSeconds = 0.35f;
+        /// <summary>Boşa vuran düşman daha uzun açıkta kalır: kaçmanın ödülü.</summary>
+        private const float WhiffRecoverSeconds = 0.8f;
         /// <summary>Fırsat kollayan düşman bu kadar bekledikten sonra oyuncu sallasa da saldırır.</summary>
         private const float ForceAttackAfter = 0.5f;
         /// <summary>Oyuncunun gardı kırılınca düşman kritik için bu kadar sonra atılır.</summary>
@@ -77,6 +79,7 @@ namespace Gyroslash.Round
         private readonly ParryJudge _parry = new ParryJudge();
         private float _lastSwingAt = -10f;
         private float _readyFor;
+        private float _recover = RecoverSeconds;
         private PauseMenu _pauseMenu;
         private Transform _lUpper;
         private Transform _lHand;
@@ -100,6 +103,7 @@ namespace Gyroslash.Round
         private CounterMove _move;
         private bool _showingFeint;
         private bool _chainFollowUp;
+        private bool _chainAfterLanding;
         private bool _riposteReady;
         private float _staggerDuration = StaggerDuration;
         private Color _shieldTint = Color.white;
@@ -267,7 +271,7 @@ namespace Gyroslash.Round
                     if (round.IsPlayerStunned)
                         break;
                     _cooldown = Mathf.Max(0f, _cooldown - dt);
-                    if (_cooldown > 0f)
+                    if (_cooldown > 0f || !CanStartAttack)
                     {
                         _readyFor = 0f;
                         break;
@@ -298,7 +302,7 @@ namespace Gyroslash.Round
 
                 case CounterPhase.Strike:
                     _phaseTimer += dt;
-                    if (_phaseTimer >= StrikeLead + ImpactGrace + RecoverSeconds)
+                    if (_phaseTimer >= StrikeLead + ImpactGrace + _recover)
                         _phase = CounterPhase.Idle;
                     break;
 
@@ -407,18 +411,22 @@ namespace Gyroslash.Round
         /// <summary>Vuruş savuşturulmadan indi: blok varsa gard, yoksa can gider.</summary>
         private void Land()
         {
-            var blocking = _block.IsBlocking;
+            var evaded = PlayerMovement.Instance != null && !PlayerMovement.Instance.StrikeLands(TargetSwingAngle, _move.Heavy);
+            var blocking = !evaded && _block.IsBlocking;
             var caughtSwinging = !blocking && Time.time - _lastSwingAt < CounterHitSeconds;
             var strike = StrikeOf(_move, caughtSwinging ? CounterHitScale : 1f);
-            var chained = _move.Chained;
+            var chained = _move.Chained && !evaded;
+            _recover = evaded ? WhiffRecoverSeconds : RecoverSeconds;
             _phase = chained ? CounterPhase.ChainPause : CounterPhase.Strike;
             _phaseTimer = chained ? 0f : StrikeLead + ImpactGrace;
+            _chainAfterLanding = chained;
             _chainFollowUp = false;
             _cooldown = NextInterval();
             StopGlint();
-            _planner.Record(_move.Direction, blocking);
+            _planner.Record(_move.Direction, blocking || evaded);
 
-            var report = round.TakeStrike(strike, blocking ? StrikeResponse.Block : StrikeResponse.None);
+            var report = round.TakeStrike(strike,
+                evaded ? StrikeResponse.Evade : blocking ? StrikeResponse.Block : StrikeResponse.None);
             if (report.Result == StrikeResult.GuardBroken) _cooldown = PunishDelay;
         }
 
@@ -433,6 +441,7 @@ namespace Gyroslash.Round
             var chained = _move.Chained && !broke;
             _phase = chained ? CounterPhase.ChainPause : CounterPhase.Stagger;
             // Zincirin sonunu getiren de kusursuz kadar uzun açık kazanır.
+            _chainAfterLanding = false;
             _staggerDuration = perfect || _chainFollowUp ? PerfectStaggerDuration : StaggerDuration;
             _chainFollowUp = false;
 
@@ -489,6 +498,9 @@ namespace Gyroslash.Round
                    defense.Fsm != null &&
                    defense.Fsm.CurrentState == DefenseState.Observing;
         }
+
+        /// <summary>Uzaktan sallamasın. Yürüme yoksa mesafe zaten sabittir.</summary>
+        private static bool CanStartAttack => PlayerMovement.Instance == null || PlayerMovement.Instance.EnemyInRange;
 
         private bool IsDodging() =>
             defense != null && defense.Fsm != null && defense.Fsm.CurrentState == DefenseState.Dodging;
@@ -734,7 +746,7 @@ namespace Gyroslash.Round
 
         private void UpdateCounterPose(bool activeRound)
         {
-            if (!activeRound || _phase == CounterPhase.Idle || _phase == CounterPhase.ChainPause || _rUpper == null || _rLower == null || _rHand == null || _lUpper == null)
+            if (!activeRound || _phase == CounterPhase.Idle || (_phase == CounterPhase.ChainPause && !_chainAfterLanding) || _rUpper == null || _rLower == null || _rHand == null || _lUpper == null)
             {
                 StopGlint();
                 return;
@@ -762,6 +774,10 @@ namespace Gyroslash.Round
 
                 case CounterPhase.Strike:
                     PoseStrike(_phaseTimer, windupHand, restRightHand);
+                    break;
+
+                case CounterPhase.ChainPause:
+                    PoseStrike(StrikeLead + ImpactGrace + _phaseTimer, windupHand, restRightHand);
                     break;
 
                 case CounterPhase.Stagger:
