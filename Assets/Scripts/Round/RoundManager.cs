@@ -113,6 +113,9 @@ namespace Gyroslash.Round
             CombatImpactFx.Ensure(gameObject);
             PhoneHaptics.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
+            PlayerMovement.Ensure(gameObject);
+            PhoneHandSync.Ensure(gameObject);
+            EnemySteps.Ensure(gameObject);
 
             GamePreferences.ApplyTo(settings);
             GamePreferences.ApplyDifficultyToDefense(defense, 0f);
