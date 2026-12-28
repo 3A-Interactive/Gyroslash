@@ -66,6 +66,10 @@ namespace Gyroslash.Combat
         /// <summary>Karşıdaki düşmanın tipi. Verilmemişse Inspector'daki ayarlar geçerlidir.</summary>
         public EnemyProfile Profile { get; private set; }
         private int _wave;
+        private const float QuickReaction = 0.85f;
+        // Savurma modunda kılıç, savunmaya iletilen saldırıdan 70 ms sonra varıyor. Hazırlıksız tepki bunun altına
+        // inerse düşman her savuruşu bloklar.
+        private const int FastestReactionMs = 76;
 
         /// <summary>Saldırı olayları savunmaya kaç ms geç iletilsin? Savurma modunda kılıç düşmana daha geç vardığı için kullanılır.</summary>
         [NonSerialized] public int attackDelayMs;
@@ -132,15 +136,16 @@ namespace Gyroslash.Combat
 
         private DecisionConfig BuildDecision()
         {
-            var scale = Profile != null ? Profile.ReactionScale * EnemyProfile.WaveReactionScale(_wave) : 1f;
-            return new DecisionConfig(minConfidence, Mathf.RoundToInt(reactionDelayMs * scale), activeDurationMs);
+            if (Profile == null) return new DecisionConfig(minConfidence, reactionDelayMs, activeDurationMs);
+            var scale = Profile.ReactionScale * EnemyProfile.WaveReactionScale(_wave) * QuickReaction;
+            return new DecisionConfig(minConfidence, Mathf.Max(FastestReactionMs, Mathf.RoundToInt(reactionDelayMs * scale)), activeDurationMs);
         }
 
         private AdaptationConfig BuildAdaptation()
         {
             var def = AdaptationConfig.Default;
             var preparedScale = Profile != null
-                ? Profile.PreparedReactionScale * EnemyProfile.WaveReactionScale(_wave)
+                ? Profile.PreparedReactionScale * EnemyProfile.WaveReactionScale(_wave) * QuickReaction
                 : 1f;
             return new AdaptationConfig(
                 windowSize: def.WindowSize,

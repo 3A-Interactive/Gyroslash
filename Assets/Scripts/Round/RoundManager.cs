@@ -16,6 +16,8 @@ namespace Gyroslash.Round
         /// <summary>Kalkana çarpan her savuruşun oyuncu gardına maliyeti: boşa sallamak bedava olmasın.</summary>
         private const float BlockedSwingStrain = 6f;
         private const int GuardBreakPoints = 250;
+        /// <summary>Düşman vurmaya hazırlanırken araya sokulan darbe sıyırır: savunmak yerine sallamak kazandırmasın.</summary>
+        private const float TradeDamageScale = 0.5f;
         /// <summary>Gardı kırık düşmana inen her darbenin ek hasarı.</summary>
         private const int OpenGuardDamage = 10;
 
@@ -358,7 +360,8 @@ namespace Gyroslash.Round
 
             var scoreBefore = Model.Score;
             var healthBefore = Model.Player.Health;
-            var defeated = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints);
+            var trading = _telegraph != null && _telegraph.IsCounterActive;
+            var defeated = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints, trading ? TradeDamageScale : 1f);
             if (isPower || isGuardBreak)
                 SpecialHitTriggered?.Invoke(isPower, isGuardBreak);
             ResultApplied?.Invoke(effectiveResult, Model.Score - scoreBefore, defeated);

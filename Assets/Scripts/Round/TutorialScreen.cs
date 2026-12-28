@@ -181,7 +181,7 @@ namespace Gyroslash.Round
                     break;
                 case TutorialStep.Parry:
                     _title.text = "Savuştur!";
-                    _body.text = "Düşman saldırınca ok çıkar. Süre bitmeden ok yönünde kes.";
+                    _body.text = "Ok, vuruşun geldiği yön. O yöne savur ya da kılıcı orada tutup blokla.";
                     break;
                 case TutorialStep.Done:
                     _title.text = "Arenaya Hazırsın!";

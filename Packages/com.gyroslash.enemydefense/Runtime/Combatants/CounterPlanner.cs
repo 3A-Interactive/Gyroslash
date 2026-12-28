@@ -5,8 +5,9 @@ namespace EnemyDefense.Combatants
     /// <summary>Planlanmış tek karşı saldırı. Yönler, çağıranın yön tablosundaki sıra numaralarıdır.</summary>
     public readonly struct CounterMove
     {
-        public CounterMove(int direction, int feintDirection, bool chained)
+        public CounterMove(int direction, int feintDirection, bool chained, bool heavy = false)
         {
+            Heavy = heavy;
             Direction = direction;
             FeintDirection = feintDirection;
             Chained = chained;
@@ -17,8 +18,10 @@ namespace EnemyDefense.Combatants
         /// <summary>Önce gösterilen sahte yön; aldatma yoksa -1.</summary>
         public int FeintDirection { get; }
         public bool IsFeint => FeintDirection >= 0;
-        /// <summary>Savuşturulursa ardından ikinci vuruş gelir.</summary>
+        /// <summary>Sonucu ne olursa olsun ardından ikinci vuruş gelir.</summary>
         public bool Chained { get; }
+        /// <summary>Yavaş ama ağır vuruş.</summary>
+        public bool Heavy { get; }
     }
 
     /// <summary>
@@ -59,8 +62,9 @@ namespace EnemyDefense.Combatants
             var feint = _random01() < profile.FeintChance ? Pick(_last, direction) : -1;
             // Aynı vuruşta hem aldatma hem zincir okunmaz oluyor; biri yeter.
             var chained = feint < 0 && _random01() < profile.ChainChance;
+            var heavy = !chained && _random01() < profile.HeavyChance;
             _last = direction;
-            return new CounterMove(direction, feint, chained);
+            return new CounterMove(direction, feint, chained, heavy);
         }
 
         /// <summary>Zincirin son halkası: düz, tek vuruş.</summary>

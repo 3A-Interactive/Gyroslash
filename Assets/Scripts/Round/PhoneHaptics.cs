@@ -30,6 +30,7 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
             _round.ParryResolved += OnParry;
+            _round.PlayerStruck += OnStruck;
         }
 
         private void OnDestroy()
@@ -38,6 +39,7 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered -= OnSpecialHit;
             _round.ResultApplied -= OnResult;
             _round.ParryResolved -= OnParry;
+            _round.PlayerStruck -= OnStruck;
         }
 
         private void OnSpecialHit(bool isPower, bool isGuardBreak) =>
@@ -52,6 +54,12 @@ namespace Gyroslash.Round
 
         private void OnParry(bool success, int points, bool defeated) =>
             _queue.Add(!success ? HapticKind.PlayerHit : defeated ? HapticKind.KnockOut : HapticKind.Parry);
+
+        private void OnStruck(StrikeReport report)
+        {
+            if (report.Result == StrikeResult.Blocked) _queue.Add(HapticKind.Block);
+            else if (report.Result == StrikeResult.GuardBroken) _queue.Add(HapticKind.GuardBreak);
+        }
 
         // Karenin bütün olayları toplandıktan sonra, aynı kare içinde.
         private void LateUpdate()
