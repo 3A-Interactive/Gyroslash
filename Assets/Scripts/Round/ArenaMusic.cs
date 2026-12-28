@@ -115,7 +115,7 @@ namespace Gyroslash.Round
             var heat = _heat.Value;
             if (running)
             {
-                if (!model.TargetReached) last = Mathf.Clamp01((LastSeconds + 1f - model.TimeRemaining) / 2f);
+                if (model.Plan.HasTimeLimit && !model.TargetReached) last = Mathf.Clamp01((LastSeconds + 1f - model.TimeRemaining) / 2f);
                 if (model.Player.HealthFraction <= 0.25f) last = Mathf.Max(last, 0.6f);       // can azaldı: kalp atışı duyulsun
                 if (model.Plan.IsBoss) heat = Mathf.Max(heat, 0.45f);     // boss'ta davullar baştan açık
             }

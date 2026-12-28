@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Gyroslash.Combat;
 using Gyroslash.Phone;
+using Gyroslash.Story;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -18,16 +20,21 @@ namespace Gyroslash.Round
         private CanvasGroup _canvasGroup;
         private GameObject _leftColumn;
         private SettingsPanel _settingsPanel;
-        private CareerCard _careerCard;
+        private StoryCard _storyCard;
+        private GameFlow _flow;
         private Text _connectionText;
         private Image _connectionDot;
+        private readonly List<MenuButton> _buttons = new List<MenuButton>();
+        private MenuButton _playButton;
+        private MenuButton _newStoryButton;
         private MenuButton _quitButton;
+        private MenuButton _confirming;
         private PhoneReceiver _receiver;
         private ArenaCameraDirector _cameraDirector;
         private PhoneSetupScreen _phoneSetup;
         private TutorialScreen _tutorial;
         private float _nextStatusPoll;
-        private float _quitConfirmUntil;
+        private float _confirmUntil;
         private bool _started;
         private bool _transitioning;
         private bool _phoneAligned;
@@ -43,6 +50,9 @@ namespace Gyroslash.Round
             ArenaCameraDirector.Ensure(gameObject);
             SwordPointer.Ensure(gameObject);
             LinkQualityNotice.Ensure(gameObject);
+            _flow = GameFlow.Ensure(gameObject);
+            _flow.StateChanged += OnFlow;
+            FightResultScreen.Ensure(gameObject);
             _phoneSetup = PhoneSetupScreen.Ensure(gameObject);
             _tutorial = TutorialScreen.Ensure(gameObject);
         }
@@ -59,6 +69,16 @@ namespace Gyroslash.Round
             Build();
             Open();
             _started = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (_flow != null) _flow.StateChanged -= OnFlow;
+        }
+
+        private void OnFlow(FlowState state)
+        {
+            if (state == FlowState.Menu && !IsOpen) Open();
         }
 
         private void Update()
@@ -79,23 +99,12 @@ namespace Gyroslash.Round
                     _root.SetActive(false);
             }
 
-            if (IsOpen)
-            {
-                UpdateOpen();
-                return;
-            }
-
-            if (!_transitioning && round != null && round.Model != null && round.Model.State == RoundState.Finished
-                && round.Model.Outcome == RoundOutcome.Defeated && Pressed(menuKey))
-            {
-                round.ReturnToMenu();
-                Open();
-            }
+            if (IsOpen) UpdateOpen();
         }
 
         private void UpdateOpen()
         {
-            if (_quitConfirmUntil > 0f && Time.unscaledTime >= _quitConfirmUntil) ResetQuitConfirm();
+            if (_confirming != null && Time.unscaledTime >= _confirmUntil) ResetConfirm();
             if (_phoneSetup.IsOpen || _phoneSetup.ClosedFrame == Time.frameCount) return;
 
             // Telefon kendiliğinden bağlandıysa düğme aratmadan hizalamaya geç.
@@ -122,8 +131,8 @@ namespace Gyroslash.Round
             if (_canvasGroup != null && _canvasGroup.alpha < 0.01f) _canvasGroup.alpha = 0.01f;
             if (_leftColumn != null) _leftColumn.SetActive(true);
             if (_settingsPanel != null) _settingsPanel.Close(false);
-            ResetQuitConfirm();
-            _careerCard.Refresh();
+            ResetConfirm();
+            RefreshButtons();
             RefreshConnection();
             if (_cameraDirector == null) _cameraDirector = ArenaCameraDirector.Ensure(gameObject);
             if (_cameraDirector != null)
@@ -141,49 +150,67 @@ namespace Gyroslash.Round
             if (combatDebug != null) combatDebug.visible = false;
         }
 
-        private void Play() => EnterArena(!UiPreferences.TutorialSeen);
+        private void Play()
+        {
+            if (!UiPreferences.TutorialSeen) StartTutorial();
+            else if (StorySession.HasSave) EnterStory(_flow.ContinueStory);
+            else EnterStory(_flow.StartNewStory);
+        }
 
-        private void PlayTutorial() => EnterArena(true);
+        private void NewStoryClicked()
+        {
+            if (Confirmed(_newStoryButton)) EnterStory(_flow.StartNewStory);
+        }
 
-        private void EnterArena(bool withTutorial)
+        private void EnterStory(System.Action start)
         {
             if (_transitioning || _phoneSetup.IsOpen) return;
-            // Elinde kılıç olmayan oyuncuyu arenaya sokma: önce telefon ya da fare.
+            // Elinde kılıç olmayan oyuncuyu içeri sokma: önce telefon ya da fare.
             if (!HasPhone && !CombatInputGate.IsFakePhoneActiveOrRestorable)
             {
-                OpenPhoneSetup(() => EnterArena(withTutorial));
+                OpenPhoneSetup(() => EnterStory(start));
                 return;
             }
-
-            IsOpen = false;
-            _transitioning = true;
-            if (_settingsPanel != null) _settingsPanel.Close(false);
-            RoundAudio.PlayCameraSwoop();
-            System.Action arrived = withTutorial ? StartTutorial : StartGame;
-            if (_cameraDirector != null) _cameraDirector.BeginDescent(arrived);
-            else arrived();
-        }
-
-        private void StartGame()
-        {
-            _transitioning = false;
-            round.StartNewGame();
+            Close();
+            start();
             CombatInputGate.Release(Blocker);
         }
 
+        private void Close()
+        {
+            IsOpen = false;
+            if (_settingsPanel != null) _settingsPanel.Close(false);
+        }
+
+        /// <summary>Eğitim arenada geçer; bitince menüye dönülür, düğme artık hikâyeyi açar.</summary>
         private void StartTutorial()
         {
-            CombatInputGate.Release(Blocker);
-            _tutorial.Open(result =>
+            if (_transitioning || _phoneSetup.IsOpen) return;
+            if (!HasPhone && !CombatInputGate.IsFakePhoneActiveOrRestorable)
             {
-                if (result == TutorialResult.PhoneLost)
+                OpenPhoneSetup(StartTutorial);
+                return;
+            }
+            Close();
+            _transitioning = true;
+            RoundAudio.PlayCameraSwoop();
+            _cameraDirector.BeginDescent(() =>
+            {
+                CombatInputGate.Release(Blocker);
+                CombatInputGate.Release(GameFlow.Blocker);
+                _tutorial.Open(result =>
                 {
+                    CombatInputGate.Suspend(GameFlow.Blocker);
                     Open();
-                    OpenPhoneSetup(() => EnterArena(true));
-                    return;
-                }
-                UiPreferences.MarkTutorialSeen();
-                StartGame();
+                    if (result == TutorialResult.PhoneLost)
+                    {
+                        OpenPhoneSetup(StartTutorial);
+                        return;
+                    }
+                    var first = !UiPreferences.TutorialSeen;
+                    UiPreferences.MarkTutorialSeen();
+                    if (first) Play();
+                });
             });
         }
 
@@ -209,7 +236,7 @@ namespace Gyroslash.Round
         private void OnSettingsClosed()
         {
             if (IsOpen && _leftColumn != null) _leftColumn.SetActive(true);
-            _careerCard.Refresh();
+            RefreshButtons();
             RefreshConnection();
         }
 
@@ -236,14 +263,24 @@ namespace Gyroslash.Round
             }
         }
 
+        /// <summary>İlk basış "Emin misin?" yazar, ikincisi onaylar.</summary>
+        private bool Confirmed(MenuButton button)
+        {
+            if (_confirming == button)
+            {
+                ResetConfirm();
+                return true;
+            }
+            ResetConfirm();
+            _confirming = button;
+            _confirmUntil = Time.unscaledTime + 4f;
+            button.SetLabel("Emin misin?");
+            return false;
+        }
+
         private void QuitClicked()
         {
-            if (_quitConfirmUntil <= Time.unscaledTime)
-            {
-                _quitConfirmUntil = Time.unscaledTime + 4f;
-                _quitButton.SetLabel("Emin misin?");
-                return;
-            }
+            if (!Confirmed(_quitButton)) return;
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -251,10 +288,28 @@ namespace Gyroslash.Round
 #endif
         }
 
-        private void ResetQuitConfirm()
+        private void ResetConfirm()
         {
-            _quitConfirmUntil = 0f;
+            _confirming = null;
             if (_quitButton != null) _quitButton.SetLabel("Çıkış");
+            if (_newStoryButton != null) _newStoryButton.SetLabel("Yeni Hikâye");
+        }
+
+        /// <summary>Kayıt varsa "Yeni Hikâye" de görünür; düğmeler boşluk bırakmadan dizilir.</summary>
+        private void RefreshButtons()
+        {
+            var hasSave = StorySession.HasSave;
+            _playButton.SetLabel(hasSave ? "Devam Et" : "Hikâyeye Başla");
+            _newStoryButton.gameObject.SetActive(hasSave);
+            var y = -385f;
+            foreach (var button in _buttons)
+            {
+                if (!button.gameObject.activeSelf) continue;
+                var rect = (RectTransform)button.transform;
+                rect.anchoredPosition = new Vector2(ColumnX, y);
+                y -= button == _playButton ? 91f : 83f;
+            }
+            _storyCard.Refresh();
         }
 
         private void Build()
@@ -271,7 +326,7 @@ namespace Gyroslash.Round
             _leftColumn = leftCol.gameObject;
 
             BuildLeftColumn(leftCol);
-            _careerCard = CareerCard.Create(leftCol);
+            _storyCard = StoryCard.Create(leftCol);
             _settingsPanel = SettingsPanel.Create(canvasRect, OnSettingsClosed);
         }
 
@@ -282,11 +337,12 @@ namespace Gyroslash.Round
             HudStyle.Place(logo.rectTransform, topLeft, UiKit.Center, new Vector2(ColumnX, -165f), Vector2.zero);
             HudStyle.FitWidth(logo.rectTransform, logo.sprite, 380f);
 
-            AddButton(column, "PlayButton", -385f, 330f, "Düelloya Başla", 38, Play);
-            AddButton(column, "CalibrateButton", -476f, 270f, "Kalibrasyon", 32, () => OpenPhoneSetup(null));
-            AddButton(column, "TutorialButton", -559f, 270f, "Eğitim", 32, PlayTutorial);
-            AddButton(column, "SettingsButton", -642f, 270f, "Ayarlar", 32, OpenSettings);
-            _quitButton = AddButton(column, "QuitButton", -725f, 270f, "Çıkış", 32, QuitClicked);
+            _playButton = AddButton(column, "PlayButton", 330f, "Hikâyeye Başla", 38, Play);
+            _newStoryButton = AddButton(column, "NewStoryButton", 270f, "Yeni Hikâye", 32, NewStoryClicked);
+            AddButton(column, "CalibrateButton", 270f, "Kalibrasyon", 32, () => OpenPhoneSetup(null));
+            AddButton(column, "TutorialButton", 270f, "Eğitim", 32, StartTutorial);
+            AddButton(column, "SettingsButton", 270f, "Ayarlar", 32, OpenSettings);
+            _quitButton = AddButton(column, "QuitButton", 270f, "Çıkış", 32, QuitClicked);
 
             var status = HudStyle.MakeRect(column, "Status");
             HudStyle.Place(status, Vector2.zero, UiKit.Center, new Vector2(ColumnX, 88f), new Vector2(560f, 90f));
@@ -295,9 +351,11 @@ namespace Gyroslash.Round
             _connectionText = UiKit.Label(status, "ConnectionText", string.Empty, 28, HudStyle.WitcherBone, new Vector2(0f, 0.5f), new Vector2(308f, 0f), new Vector2(510f, 86f), TextAnchor.MiddleLeft);
         }
 
-        private static MenuButton AddButton(RectTransform parent, string name, float y, float width, string label, int size, System.Action clicked)
+        private MenuButton AddButton(RectTransform parent, string name, float width, string label, int size, System.Action clicked)
         {
-            return UiKit.Button(parent, name, new Vector2(0f, 1f), new Vector2(ColumnX, y), width, label, size, clicked);
+            var button = UiKit.Button(parent, name, new Vector2(0f, 1f), new Vector2(ColumnX, 0f), width, label, size, clicked);
+            _buttons.Add(button);
+            return button;
         }
     }
 }

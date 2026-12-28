@@ -29,7 +29,6 @@ namespace Gyroslash.Round
 
         private PhoneReceiver _receiver;
         private SwordController _sword;
-        private RoundManager _round;
         private CanvasGroup _group;
         private RectTransform _canvas;
         private RectTransform _cursor;
@@ -75,7 +74,6 @@ namespace Gyroslash.Round
             Instance = this;
             _receiver = FindAnyObjectByType<PhoneReceiver>();
             _sword = FindAnyObjectByType<SwordController>();
-            _round = FindAnyObjectByType<RoundManager>();
             Build();
         }
 
@@ -101,9 +99,7 @@ namespace Gyroslash.Round
             if (mouse != null && (mouse.delta.ReadValue().sqrMagnitude > 4f || mouse.leftButton.isPressed))
                 _mouseUntil = Time.unscaledTime + MouseWinsSeconds;
 
-            // Yükseltme ekranında seçim savurarak yapılır, iki yöntem birbirine karışmasın.
-            var choosingPerk = _round != null && _round.Offer.Count > 0;
-            var available = !choosingPerk && UiPreferences.SwordPointer && _hidden.Count == 0 && CombatInputGate.IsMenuOpen
+            var available = UiPreferences.SwordPointer && _hidden.Count == 0 && CombatInputGate.IsMenuOpen
                 && Time.unscaledTime >= _mouseUntil && _sword != null && _sword.HasLiveData
                 && _receiver != null && _receiver.HasRealPhone && EventSystem.current != null;
             if (!available)

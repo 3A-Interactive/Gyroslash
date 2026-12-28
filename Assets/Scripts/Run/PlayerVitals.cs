@@ -14,6 +14,8 @@ namespace Gyroslash.Round
         public float maxGuard = 100f;
         /// <summary>Kılıcın bir isabette verdiği hasar.</summary>
         public int damage = 20;
+        /// <summary>Savuşturmanın verdiği hasara eklenir.</summary>
+        public int parryBonusDamage;
         /// <summary>Alınan hasarın zırhta kalan payı, 0 ile 0,8 arası.</summary>
         public float armor;
         /// <summary>Dövüşe bu canla başlar; 0 ya da altı tam can demek. Handa uyumadan dövüşe çıkmak için.</summary>

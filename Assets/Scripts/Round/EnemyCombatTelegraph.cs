@@ -581,7 +581,8 @@ namespace Gyroslash.Round
         /// <summary>Yeni düşman: görünüm, dövüş tipi ve gard birlikte değişir.</summary>
         private void ApplyWave(int wave)
         {
-            var tier = BossRound ? 3 : wave % 3 + 1;
+            var kind = round.Model.Plan.EnemyAt(round.Model.Defeats);
+            var tier = BossRound ? 3 : kind.HasValue ? (int)kind.Value : wave % 3 + 1;
             Profile = BossRound ? EnemyProfile.Boss : EnemyProfile.ForTier(tier);
             Guard.Configure(Profile.GuardMax, Profile.GuardBreakSeconds);
             _pressure.Reset();
