@@ -96,3 +96,12 @@ Telefon veya kılıç olmadan adaptif AI'ı fareyle denemek için boş bir GameO
 ## Testler
 
 Testler `Packages/com.gyroslash.enemydefense/Tests/Editor` altındadır. Test görmek isteyen **Window → Package Manager**'dan **Test Framework**'ü ekleyip **Window → General → Test Runner → EditMode → Run All** çalıştırabilir.
+
+### GitHub'da otomatik testler
+
+`.github/workflows/unity-testleri.yml` her PR'da ve main'e her push'ta projeyi GitHub'ın sunucusunda Unity ile açar, derler ve
+EditMode testlerini çalıştırır. Sadece doküman değişen PR'larda çalışmaz. Elle başlatmak için: **Actions → Unity testleri → Run workflow**.
+
+**Settings → Secrets and variables → Actions** altında üç secret ister: `UNITY_LICENSE` (Windows'ta
+`C:\ProgramData\Unity\Unity_lic.ulf` dosyasının içeriğinin tamamı), `UNITY_EMAIL` ve `UNITY_PASSWORD`. Bunları asla repoya ya da sohbete
+yazma. Asset Store paketleri sunucuda olmadığı için testler onlarsız çalışır.

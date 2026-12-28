@@ -1,0 +1,77 @@
+name: Unity testleri
+
+# Projeyi Unity'de açar (derleme hatası varsa kırmızı olur) ve EditMode testlerini çalıştırır.
+# Gereken repository secret'ları: UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD (kurulum: README, "Testler").
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+# Çalışan testi yarıda kesmiyoruz ki Unity lisansı düzgün iade edilsin.
+concurrency:
+  group: unity-testleri-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  editmode:
+    name: Derleme ve EditMode testleri
+    # Fork'lardan gelen PR'lara secret verilmez, Unity orada açılamaz.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Lisans secret'ları girilmiş mi
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          eksik=0
+          for ad in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [ -z "${!ad}" ]; then
+              echo "::error::$ad secret'ı eksik. Settings > Secrets and variables > Actions altından ekle."
+              eksik=1
+            fi
+          done
+          exit $eksik
+
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/cache@v6
+        with:
+          path: Library
+          key: Library-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-${{ github.sha }}
+          restore-keys: |
+            Library-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}-
+
+      # Unity şifresi bu action'a gittiği için sürümü commit'e sabitli (v4.4.1).
+      - name: Unity testleri
+        id: testler
+        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.86
+          testMode: editmode
+          coverageEnabled: false
+          checkName: Unity test sonuçları
+
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.testler.outputs.artifactsPath != ''
+        with:
+          name: unity-test-sonuclari
+          path: ${{ steps.testler.outputs.artifactsPath }}
+          retention-days: 14
