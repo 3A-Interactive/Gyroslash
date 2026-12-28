@@ -114,9 +114,9 @@ namespace Gyroslash.Round
             var model = _round.Model;
             if (model == null) return;
 
-            var newRun = model.StartCount != _startCount && model.RoundNumber <= 1;
+            var newFight = model.StartCount != _startCount;
             _startCount = model.StartCount;
-            if (newRun || model.State == RoundState.NotStarted) ResetPositions();
+            if (newFight || model.State == RoundState.NotStarted) ResetPositions();
 
             if (model.State == RoundState.Running)
                 _space.Step(ReadStick(), EnemyHolds(), Time.deltaTime);
