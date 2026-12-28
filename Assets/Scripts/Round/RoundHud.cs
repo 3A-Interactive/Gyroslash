@@ -385,7 +385,7 @@ namespace Gyroslash.Round
             HudStyle.Area(_stunBar.rectTransform, 0.02f, 0.16f, 0.98f, 0.84f);
 
             var sub = Label(container, "Sub", 34, HudStyle.Ink, 0.08f, 0.10f, 0.92f, 0.34f);
-            sub.text = "Kılıç kilitli · Kombo sıfırlandı";
+            sub.text = "Gardın açıktı · Kombo sıfırlandı";
         }
 
         private void BuildTimer()

@@ -14,7 +14,8 @@ namespace Gyroslash.Round
         private const float CalloutSeconds = 1.1f;
         private const float LowHealth = 0.3f;
 
-        private static readonly Color GuardColor = new Color(0.55f, 0.74f, 0.92f);
+        private static readonly Color GuardColor = new Color(0.27f, 0.48f, 0.72f);
+        private static readonly Color BlockTextColor = new Color(0.62f, 0.82f, 1f);
         private static readonly Color HealthColor = new Color(0.80f, 0.20f, 0.17f);
         private static readonly Color Back = new Color(0.08f, 0.05f, 0.03f, 0.78f);
         private static readonly Color Outline = new Color(0.16f, 0.06f, 0.05f, 0.9f);
@@ -61,17 +62,16 @@ namespace Gyroslash.Round
             if (report.Damage > 0) _trailHold = 0.35f;
             switch (report.Result)
             {
+                // Kritiğin yazısını RoundHud'ın sersemlik tabelası gösteriyor.
                 case StrikeResult.Hit:
-                    Callout($"-{report.Damage}", HudStyle.Ruby, 0.7f);
-                    break;
                 case StrikeResult.Critical:
-                    Callout($"KRİTİK! -{report.Damage}", HudStyle.Ruby, 1f);
+                    Callout($"-{report.Damage}", HudStyle.Ruby, report.Result == StrikeResult.Critical ? 1f : 0.7f);
                     break;
                 case StrikeResult.GuardBroken:
                     Callout("GARDIN KIRILDI!", HudStyle.Gold, 1f);
                     break;
                 case StrikeResult.Blocked:
-                    Callout(report.Damage > 0 ? $"Blok -{report.Damage}" : "Blok!", GuardColor, 0.35f);
+                    Callout(report.Damage > 0 ? $"Blok -{report.Damage}" : "Blok!", BlockTextColor, 0.35f);
                     break;
                 case StrikeResult.Evaded:
                     Callout("Kaçtın!", HudStyle.Gold, 0.35f);

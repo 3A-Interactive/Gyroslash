@@ -29,7 +29,7 @@ namespace Gyroslash.Round
         private const float StrikeLead = StrikeDuration * 0.45f;
         /// <summary>Vuruş indikten sonra geç kalan savuşturma ve bloğa tanınan pay (telefon gecikmesi).</summary>
         private const float ImpactGrace = 0.07f;
-        /// <summary>Vuruştan sonra düşmanın açık kaldığı süre: bloklayan oyuncunun karşılık fırsatı.</summary>
+        /// <summary>Karşılanan vuruştan sonra düşmanın açık kaldığı süre: bloklayan oyuncunun karşılık fırsatı.</summary>
         private const float RecoverSeconds = 0.35f;
         /// <summary>Boşa vuran düşman daha uzun açıkta kalır: kaçmanın ödülü.</summary>
         private const float WhiffRecoverSeconds = 0.8f;
@@ -77,9 +77,11 @@ namespace Gyroslash.Round
         private SwordController _sword;
         private readonly BlockJudge _block = new BlockJudge();
         private readonly ParryJudge _parry = new ParryJudge();
+        private readonly SwingPressure _pressure = new SwingPressure();
         private float _lastSwingAt = -10f;
         private float _readyFor;
         private float _recover = RecoverSeconds;
+        private bool _strikeLanded;
         private PauseMenu _pauseMenu;
         private Transform _lUpper;
         private Transform _lHand;
@@ -322,8 +324,14 @@ namespace Gyroslash.Round
                     break;
             }
 
+            var open = _phase == CounterPhase.Stagger || (_phase == CounterPhase.Strike && !_strikeLanded);
+            if (open) _pressure.Reset();
+            _pressure.Step(Time.time);
             if (defense != null)
-                defense.DefensePaused = _phase != CounterPhase.Idle;
+            {
+                defense.DefensePaused = open || _phase == CounterPhase.Telegraph || _phase == CounterPhase.ChainPause;
+                defense.Alert = _pressure.IsAlert;
+            }
         }
 
         private void LateUpdate()
@@ -363,6 +371,8 @@ namespace Gyroslash.Round
                 return;
             }
 
+            if (result.Outcome == CombatOutcome.Hit && !IsStaggered && (_phase != CounterPhase.Strike || _strikeLanded)) _pressure.OnHit();
+
             // Savuruşu boşa çıktı ya da kalkana çarptı: düşman hemen cezalandırabilir.
             if (result.Outcome != CombatOutcome.Hit && _phase == CounterPhase.Idle &&
                 UnityEngine.Random.value < Profile.RiposteChance)
@@ -374,7 +384,11 @@ namespace Gyroslash.Round
 
         private void OnAttackEmitted(AttackEvent e)
         {
-            if (e.Phase != AttackPhase.Cancelled) _lastSwingAt = Time.time;
+            if (e.Phase != AttackPhase.Cancelled)
+            {
+                _lastSwingAt = Time.time;
+                _pressure.OnSwing(Time.time);
+            }
             if (_phase != CounterPhase.Telegraph) return;
             if (_pauseMenu != null && _pauseMenu.IsPaused) return;
             if (round == null || round.Model == null || round.Model.State != RoundState.Running || round.Model.EnemyHealth <= 0)
@@ -416,6 +430,8 @@ namespace Gyroslash.Round
             var caughtSwinging = !blocking && Time.time - _lastSwingAt < CounterHitSeconds;
             var strike = StrikeOf(_move, caughtSwinging ? CounterHitScale : 1f);
             var chained = _move.Chained && !evaded;
+            // Açık, savunana verilir: vuruşu yiyen oyuncunun karşısında düşman kalkanını indirmez.
+            _strikeLanded = !evaded && !blocking;
             _recover = evaded ? WhiffRecoverSeconds : RecoverSeconds;
             _phase = chained ? CounterPhase.ChainPause : CounterPhase.Strike;
             _phaseTimer = chained ? 0f : StrikeLead + ImpactGrace;
@@ -568,6 +584,7 @@ namespace Gyroslash.Round
             var tier = BossRound ? 3 : wave % 3 + 1;
             Profile = BossRound ? EnemyProfile.Boss : EnemyProfile.ForTier(tier);
             Guard.Configure(Profile.GuardMax, Profile.GuardBreakSeconds);
+            _pressure.Reset();
             if (defense != null) defense.ApplyProfile(Profile, wave);
             ApplyArmorTier(tier, wave);
             if (enemyVisual != null && enemyVisual.animator != null)

@@ -17,7 +17,7 @@ namespace Gyroslash.Round
 
             AddCard(root, 0, "Geniş savur", "Telefonu kılıç gibi savur. Ne kadar sert ve genişse o kadar çok can götürür.", 0f, HudStyle.Cream);
             AddCard(root, 1, "Yönü değiştir", "Hep aynı yerden vurursan düşman alışır ve bloklar. Farklı yönlerden vur.", 90f, HudStyle.Sapphire);
-            AddCard(root, 2, "Blokla ya da savuştur", "Ok, vuruşun geldiği yönü gösterir. Kılıcı o yönde tut: blok. Tam inerken o yöne savur: savuşturma.", 0f, HudStyle.Gold);
+            AddCard(root, 2, "Blokla, savuştur, kaç", "Ok, vuruşun geldiği yön. Kılıcı orada tut: blok. Tam inerken oraya savur: savuşturma. Ya da joystick'le geri kaç.", 0f, HudStyle.Gold);
             AddCard(root, 3, "Gardını kolla", "Her blok ve boşa savuruş gardını yorar. Gardın kırılırsa kritik yersin, canın biterse ölürsün.", 270f, HudStyle.Ruby);
 
             UiKit.Button(root, "Back", UiKit.Center, new Vector2(0f, -400f), 240f, "Geri", 32, back);

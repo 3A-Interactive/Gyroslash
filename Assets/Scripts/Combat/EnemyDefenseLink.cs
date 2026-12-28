@@ -70,6 +70,21 @@ namespace Gyroslash.Combat
         // Savurma modunda kılıç, savunmaya iletilen saldırıdan 70 ms sonra varıyor. Hazırlıksız tepki bunun altına
         // inerse düşman her savuruşu bloklar.
         private const int FastestReactionMs = 76;
+        // Uyanık düşman kalkanı hazır tutar; ama gardı her blokta yıprandığı için bu da sonsuza kadar sürmez.
+        private const int AlertReactionMs = 15;
+        private bool _alert;
+
+        /// <summary>Düşman art arda gelen savuruşlara uyandı mı? Açıkken her yöne hemen kalkan kaldırır.</summary>
+        public bool Alert
+        {
+            get => _alert;
+            set
+            {
+                if (_alert == value) return;
+                _alert = value;
+                AdaptiveStrategy?.Retune(CurrentMapping, BuildDecision(), BuildAdaptation());
+            }
+        }
 
         /// <summary>Saldırı olayları savunmaya kaç ms geç iletilsin? Savurma modunda kılıç düşmana daha geç vardığı için kullanılır.</summary>
         [NonSerialized] public int attackDelayMs;
@@ -137,6 +152,7 @@ namespace Gyroslash.Combat
         private DecisionConfig BuildDecision()
         {
             if (Profile == null) return new DecisionConfig(minConfidence, reactionDelayMs, activeDurationMs);
+            if (_alert) return new DecisionConfig(minConfidence, AlertReactionMs, activeDurationMs);
             var scale = Profile.ReactionScale * EnemyProfile.WaveReactionScale(_wave) * QuickReaction;
             return new DecisionConfig(minConfidence, Mathf.Max(FastestReactionMs, Mathf.RoundToInt(reactionDelayMs * scale)), activeDurationMs);
         }
