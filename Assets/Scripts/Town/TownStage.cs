@@ -122,6 +122,8 @@ namespace Gyroslash.Town
             if (view != TownView.Map) _position -= _rotation * Vector3.forward * 0.9f;
         }
 
+        public List<Transform> Guests(TownView view) => _rooms[view].Guests;
+
         /// <summary>Haritada kamera bu binaya sokulur; null genel görünüme döner.</summary>
         public void Focus(TownPlace? place) => _focus = place;
 

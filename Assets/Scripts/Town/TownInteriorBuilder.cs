@@ -78,12 +78,13 @@ namespace Gyroslash.Town
 
             var room = Finish(kit, parent, "InnRoom", palette, meshes);
             room.Host = Person(room.Root, "Innkeeper", palette, meshes, new Vector3(-0.45f, 0.26f, 2.75f), 0f, 1.06f,
-                new TownPerson { Tunic = "Red", Apron = "Linen", Hair = "HairRed", Beard = true, Wide = true });
-            room.Guests.Add(Person(room.Root, "Guest_0", palette, meshes, new Vector3(-4.7f, -0.3f, 0.35f), -70f, 1f,
+                new TownPerson { Tunic = "Red", Apron = "Linen", Hair = "HairRed", LongHair = true, Wide = true });
+            // Sağ yarıyı panel örtüyor; tıklanabilsinler diye müşteriler tezgâhın solunda ve ortasında.
+            room.Guests.Add(Person(room.Root, "Guest_0", palette, meshes, new Vector3(-1.75f, 0f, 1.35f), -50f, 1f,
                 new TownPerson { Tunic = "Blue", Beard = true, Hair = "HairGrey" }));
             room.Guests.Add(Person(room.Root, "Guest_1", palette, meshes, new Vector3(-2.35f, -0.3f, 0.25f), 80f, 1f,
                 new TownPerson { Tunic = "GrassDark", Skin = "SkinDark" }));
-            room.Guests.Add(Person(room.Root, "Guest_2", palette, meshes, new Vector3(1.9f, -0.3f, -0.35f), 0f, 1.02f,
+            room.Guests.Add(Person(room.Root, "Guest_2", palette, meshes, new Vector3(0.8f, 0f, 1.35f), 55f, 1.02f,
                 new TownPerson { Tunic = "Purple", Hood = true }));
             return room;
         }
@@ -143,7 +144,7 @@ namespace Gyroslash.Town
             for (var s = -1; s <= 1; s += 2) kit.Turn("Bronze", new Vector3(s * 0.33f, 1.42f, 0f), Quaternion.Euler(0f, 0f, -s * 25f), 8, 0.17f, 0f, 0.14f, 0.1f, 0f, 0.16f);
 
             var room = Finish(kit, parent, "SmithRoom", palette, meshes);
-            var look = new TownPerson { Tunic = "Leather", Trousers = "RoofSlateDark", Apron = "DarkWood", Skin = "SkinDark", Beard = true, Bald = true, Wide = true, Arms = false };
+            var look = new TownPerson { Tunic = "Leather", Trousers = "RoofSlateDark", Apron = "DarkWood", Skin = "SkinDark", LongHair = true, Wide = true, Arms = false };
             room.Host = Person(room.Root, "Smith", palette, meshes, new Vector3(-1.5f, 0f, 1.2f), 0f, 1.12f, look);
             var left = new TownKit();
             left.At(0f, 0f, 0f);

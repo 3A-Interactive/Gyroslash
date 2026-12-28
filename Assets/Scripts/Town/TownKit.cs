@@ -297,6 +297,11 @@ namespace Gyroslash.Town
             }
             if (!p.Bald)
                 Turn(p.Hair, new Vector3(0f, y + 0.10f, 0.025f), Quaternion.Euler(14f, 0f, 0f), 8, 0.135f, 0f, 0.15f, 0.12f, 0.11f, 0.22f, 0f, 0.25f);
+            if (p.LongHair)
+            {
+                Turn(p.Hair, new Vector3(0f, y - 0.10f, 0.07f), Quaternion.identity, 8, 0.10f, 0f, 0.15f, 0.08f, 0.15f, 0.26f, 0.10f, 0.34f);
+                Turn(p.Hair, new Vector3(0f, y + 0.24f, 0.13f), Quaternion.identity, 7, 0f, 0f, 0.075f, 0.05f, 0.075f, 0.10f, 0f, 0.15f);
+            }
             if (p.Beard)
                 Turn(p.Hair, new Vector3(0f, y - 0.10f, -0.065f), Quaternion.identity, 7, 0f, 0f, 0.075f, 0.08f, 0.105f, 0.19f, 0.09f, 0.205f);
         }
@@ -329,6 +334,7 @@ namespace Gyroslash.Town
         public string Hair = "Hair";
         public string Apron;
         public bool Beard;
+        public bool LongHair;
         public bool Bald;
         public bool Hood;
         public bool Wide;
