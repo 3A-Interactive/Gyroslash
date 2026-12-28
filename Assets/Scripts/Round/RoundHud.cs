@@ -558,7 +558,7 @@ namespace Gyroslash.Round
             var totals = run.Totals;
             var attempts = totals.Hits + totals.Blocks + totals.Misses;
             var accuracy = attempts > 0 ? $" · Doğruluk %{100f * totals.Hits / attempts:0}" : string.Empty;
-            _endTitle.text = $"Koşu bitti · Raunt {run.RoundReached}";
+            _endTitle.text = $"Öldün · Raunt {run.RoundReached}";
             var rank = run.RankedUp ? $"Terfi: {Career.RankNameOf(run.RankAfter)}!" : Career.RankNameOf(run.RankAfter);
             var mission = run.CompletedMission != null ? " · Görev tamam!" : string.Empty;
             _endDetail.text = $"{totals.Defeats} düşman · {totals.BossKills} boss · en yüksek kombo x{run.BestCombo}\nSavuşturma {totals.Parries}{accuracy}\n+{run.GloryGained} şan · {rank}{mission}";
@@ -829,11 +829,13 @@ namespace Gyroslash.Round
 
             if (!active) return;
 
-            var urgent = _telegraph.CounterProgress > 0.68f;
-            _parryCompactText.text = _telegraph.CounterDirectionLabel.ToUpper(Culture);
-            _parryCompactText.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
+            var urgent = _telegraph.CounterProgress > EnemyCombatTelegraph.PerfectParryProgress;
+            var covering = _telegraph.IsPlayerCovering;
+            var label = _telegraph.CounterDirectionLabel.ToUpper(Culture);
+            _parryCompactText.text = _telegraph.IsHeavyAttack ? $"AĞIR · {label}" : label;
+            _parryCompactText.color = covering ? GuardColor : urgent ? HudStyle.Ruby : HudStyle.Gold;
             _parryCompactBar.fillAmount = 1f - _telegraph.CounterProgress;
-            _parryCompactBar.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
+            _parryCompactBar.color = covering ? GuardColor : urgent ? HudStyle.Ruby : HudStyle.Gold;
             _parryCompactGroup.transform.localScale = Vector3.one * (1f + 0.045f * Mathf.Sin(Time.unscaledTime * 11f));
         }
 
@@ -851,7 +853,9 @@ namespace Gyroslash.Round
                 _parryGuideRoot.anchoredPosition = new Vector2(0f, -55f);
                 _parryGuideGroup.alpha = Mathf.MoveTowards(_parryGuideGroup.alpha, 1f, 14f * dt);
 
-                var tint = _telegraph.CounterProgress > 0.68f ? HudStyle.Ruby : HudStyle.Gold;
+                // Mavi: kılıç doğru yerde, blok hazır. Kırmızı: şimdi savurursan kusursuz.
+                var tint = _telegraph.IsPlayerCovering ? GuardColor
+                    : _telegraph.CounterProgress > EnemyCombatTelegraph.PerfectParryProgress ? HudStyle.Ruby : HudStyle.Gold;
                 _parryGuideGlow.color = tint;
                 _parryGuideCore.color = HudStyle.Cream;
                 _parryGuideCore.fillAmount = 1f;
@@ -898,7 +902,7 @@ namespace Gyroslash.Round
             if (!stunned) return;
 
             var remaining = round.PlayerStunRemaining;
-            _stunText.text = $"SERSEMLEDİN · {remaining.ToString("0.0", Culture)} sn";
+            _stunText.text = "KRİTİK YEDİN!";
             _stunBar.fillAmount = Mathf.Clamp01(remaining / RoundManager.PlayerStunDuration);
         }
 
