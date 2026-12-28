@@ -81,7 +81,7 @@ namespace Gyroslash.Round
         {
             var story = StorySession.Current;
             Show("Öldün", "Hikâye burada bitmez",
-                $"Seni hana taşımışlar. {story.Day}. güne dönüyorsun: {story.Gold} altın, {story.Health}/{story.MaxHealth} can.\n" +
+                $"Seni hana taşımışlar, {story.Day}. güne döndün.\nKesende {story.Gold} altın var, canın {story.Health}/{story.MaxHealth}.\n" +
                 "Dövüşten önce handa uyu, demirciye de bir uğra.",
                 "Handa Uyan", _flow.RetryFromCheckpoint);
         }

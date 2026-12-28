@@ -441,12 +441,13 @@ namespace Gyroslash.Round
 
             var scroll = HudStyle.MakeSprite(_bannerRect, "Scroll", "scroll_seal");
             HudStyle.Stretch(scroll.rectTransform);
-            _bannerText = Label(_bannerRect, "BannerText", 92, HudStyle.Ink, 0.36f, 0.22f, 0.90f, 0.78f);
+            _bannerText = Label(_bannerRect, "BannerText", 60, HudStyle.Ink, 0.36f, 0.22f, 0.90f, 0.78f);
             // Dövüş adları uzun olabilir: gerekirse iki satıra insin, küçülsün.
             _bannerText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _bannerText.resizeTextForBestFit = true;
             _bannerText.resizeTextMinSize = 30;
-            _bannerText.resizeTextMaxSize = 92;
+            _bannerText.resizeTextMaxSize = 60;
+            _bannerText.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private void BuildParryCallout()
