@@ -10,6 +10,7 @@ namespace Gyroslash.Round
         private const string HudSizeKey = "Gyroslash.HudSize";
         private const string SwordPointerKey = "Gyroslash.SwordPointer";
         private const string TutorialSeenKey = "Gyroslash.TutorialSeen";
+        private const string LessonsKey = "Gyroslash.Lessons";
 
         private static readonly float[] HudScales = { 1f, 1.1f, 1.2f };
         private static readonly string[] HudLabels = { "Normal", "Büyük", "Çok Büyük" };
@@ -18,6 +19,7 @@ namespace Gyroslash.Round
         private static int _hudSize;
         private static bool _swordPointer = true;
         private static bool _tutorialSeen;
+        private static int _lessons;
 
         public static event Action Changed;
 
@@ -29,6 +31,16 @@ namespace Gyroslash.Round
         public static bool SwordPointer { get { EnsureLoaded(); return _swordPointer; } }
 
         public static bool TutorialSeen { get { EnsureLoaded(); return _tutorialSeen; } }
+
+        /// <summary>Dövüşte öğrenilen hareketler, bkz. FightLessons.Learned.</summary>
+        public static int Lessons { get { EnsureLoaded(); return _lessons; } }
+
+        public static void SaveLessons(int learned)
+        {
+            if (Lessons == learned) return;
+            _lessons = learned;
+            Save();
+        }
 
         public static void StepHudSize(int delta)
         {
@@ -70,6 +82,7 @@ namespace Gyroslash.Round
             _hudSize = Mathf.Clamp(PlayerPrefs.GetInt(HudSizeKey, 0), 0, HudScales.Length - 1);
             _swordPointer = PlayerPrefs.GetInt(SwordPointerKey, 1) != 0;
             _tutorialSeen = PlayerPrefs.GetInt(TutorialSeenKey, 0) != 0;
+            _lessons = PlayerPrefs.GetInt(LessonsKey, 0);
         }
 
         private static void Save()
@@ -77,6 +90,7 @@ namespace Gyroslash.Round
             PlayerPrefs.SetInt(HudSizeKey, _hudSize);
             PlayerPrefs.SetInt(SwordPointerKey, _swordPointer ? 1 : 0);
             PlayerPrefs.SetInt(TutorialSeenKey, _tutorialSeen ? 1 : 0);
+            PlayerPrefs.SetInt(LessonsKey, _lessons);
             PlayerPrefs.Save();
             Changed?.Invoke();
         }

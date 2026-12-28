@@ -81,7 +81,7 @@ namespace Gyroslash.Round
             _detector = FindAnyObjectByType<AttackDetector>();
 
             CombatInputGate.Ensure(gameObject);
-            if (GetComponent<RunStatusHud>() == null) gameObject.AddComponent<RunStatusHud>();
+            FightMessageHud.Ensure(gameObject);
             if (GetComponent<PlayerVitalsHud>() == null) gameObject.AddComponent<PlayerVitalsHud>();
             if (GetComponent<RewardScreen>() == null) gameObject.AddComponent<RewardScreen>();
             ArenaCameraDirector.Ensure(gameObject);

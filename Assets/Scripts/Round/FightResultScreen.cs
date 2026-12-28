@@ -69,6 +69,8 @@ namespace Gyroslash.Round
             var body = new StringBuilder();
             body.Append($"Ödül {outcome.BaseGold} altın");
             if (outcome.StyleGold > 0) body.Append($", gösteri payı {outcome.StyleGold} altın");
+            var report = _flow.Report;
+            body.Append($"\nSavuşturma {report.Parries}, en iyi kombo x{report.BestCombo}");
             body.Append($"\nCanın {story.Health}/{story.MaxHealth}. Yaralar uyuyunca geçer.");
             foreach (var quest in outcome.ReadyQuests)
                 body.Append($"\n\"{quest.Title}\" görevi tamam, handa teslim et.");
