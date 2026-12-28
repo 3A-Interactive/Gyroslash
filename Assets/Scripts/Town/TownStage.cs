@@ -52,7 +52,7 @@ namespace Gyroslash.Town
         private readonly List<Walker> _walkers = new List<Walker>();
         private readonly List<Flame> _flames = new List<Flame>();
         private readonly Dictionary<TownView, TownInteriorBuilder.Room> _rooms = new Dictionary<TownView, TownInteriorBuilder.Room>();
-        private readonly Dictionary<Camera, int> _hiddenCameras = new Dictionary<Camera, int>();
+        private readonly List<Camera> _hiddenCameras = new List<Camera>();
 
         private TownPalette _palette;
         private Transform _root;
@@ -101,7 +101,7 @@ namespace Gyroslash.Town
             if (!IsOpen) return;
             _root.gameObject.SetActive(false);
             foreach (var hidden in _hiddenCameras)
-                if (hidden.Key != null) hidden.Key.cullingMask = hidden.Value;
+                if (hidden != null) hidden.enabled = true;
             _hiddenCameras.Clear();
             var arena = FindAnyObjectByType<ArenaEnvironment>();
             if (arena != null) arena.ReapplyTimeOfDay();
@@ -293,13 +293,14 @@ namespace Gyroslash.Town
             ps.Play();
         }
 
+        /// <summary>Kapatılır, yalnızca maskesi sıfırlanmaz: boş çizen kamera da gölge, SSAO ve kenar yumuşatma bedeli öder.</summary>
         private void HideOtherCameras()
         {
             foreach (var other in FindObjectsByType<Camera>(FindObjectsInactive.Include))
             {
-                if (other == _camera || _hiddenCameras.ContainsKey(other)) continue;
-                _hiddenCameras[other] = other.cullingMask;
-                other.cullingMask = 0;
+                if (other == _camera || !other.enabled || _hiddenCameras.Contains(other)) continue;
+                _hiddenCameras.Add(other);
+                other.enabled = false;
             }
         }
 

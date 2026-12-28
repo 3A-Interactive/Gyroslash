@@ -41,7 +41,7 @@ namespace Gyroslash.Combat
         public AttackDetectorConfig config;
 
         [Tooltip("Her olayı Console'a yaz (eşik ayarlarken işe yarar).")]
-        public bool logEvents = true;
+        public bool logEvents;
 
         /// <summary>Her AttackEvent'te tetiklenir (Started / Active / Ended / Cancelled).</summary>
         public event Action<AttackEvent> AttackEmitted;
