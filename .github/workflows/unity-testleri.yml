@@ -63,10 +63,11 @@ jobs:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          # Action'ın coverageEnabled girdisi v4.4.1'de CLI'ı "Unknown argument" diye düşürüyor, o yüzden env ile kapatıyoruz.
+          GAME_CI_COVERAGE_ENABLED: 'false'
         with:
           cliVersion: v0.1.86
           testMode: editmode
-          coverageEnabled: false
           checkName: Unity test sonuçları
 
       - uses: actions/upload-artifact@v7
