@@ -6,16 +6,14 @@ namespace Gyroslash.Round
 {
     /// <summary>
     /// Oyuncunun can ve gard çubukları, ekranın altında ortada: göz düşmandayken de görünsün.
-    /// Gard kırılınca çubuk yanıp söner, yenen her vuruşun sonucu üstünde yazar.
+    /// Gard kırılınca çubuk yanıp söner. Vuruşun sonucunu FightMessageHud yazar.
     /// </summary>
     public sealed class PlayerVitalsHud : MonoBehaviour
     {
         private const float Width = 640f;
-        private const float CalloutSeconds = 1.1f;
         private const float LowHealth = 0.3f;
 
         private static readonly Color GuardColor = new Color(0.27f, 0.48f, 0.72f);
-        private static readonly Color BlockTextColor = new Color(0.62f, 0.82f, 1f);
         private static readonly Color HealthColor = new Color(0.80f, 0.20f, 0.17f);
         private static readonly Color Back = new Color(0.08f, 0.05f, 0.03f, 0.78f);
         private static readonly Color Outline = new Color(0.16f, 0.06f, 0.05f, 0.9f);
@@ -33,11 +31,9 @@ namespace Gyroslash.Round
         private Image _guard;
         private Text _healthText;
         private Text _guardText;
-        private Text _callout;
         private float _shownHealth = 1f;
         private float _trailHealth = 1f;
         private float _trailHold;
-        private float _calloutLeft;
         private float _punch;
         private int _shownStart = -1;
 
@@ -60,32 +56,7 @@ namespace Gyroslash.Round
         private void OnStruck(StrikeReport report)
         {
             if (report.Damage > 0) _trailHold = 0.35f;
-            switch (report.Result)
-            {
-                // Kritiğin yazısını RoundHud'ın sersemlik tabelası gösteriyor.
-                case StrikeResult.Hit:
-                case StrikeResult.Critical:
-                    Callout($"-{report.Damage}", HudStyle.Ruby, report.Result == StrikeResult.Critical ? 1f : 0.7f);
-                    break;
-                case StrikeResult.GuardBroken:
-                    Callout("GARDIN KIRILDI!", HudStyle.Gold, 1f);
-                    break;
-                case StrikeResult.Blocked:
-                    Callout(report.Damage > 0 ? $"Blok -{report.Damage}" : "Blok!", BlockTextColor, 0.35f);
-                    break;
-                case StrikeResult.Evaded:
-                    Callout("Kaçtın!", HudStyle.Gold, 0.35f);
-                    break;
-                // Savuşturmayı RoundHud ortada büyükçe yazıyor.
-            }
-        }
-
-        private void Callout(string message, Color color, float punch)
-        {
-            _callout.text = message;
-            _callout.color = color;
-            _calloutLeft = CalloutSeconds;
-            _punch = punch;
+            if (report.Landed) _punch = 1f;
         }
 
         private void Update()
@@ -101,7 +72,6 @@ namespace Gyroslash.Round
             {
                 _shownStart = model.StartCount;
                 _shownHealth = _trailHealth = player.HealthFraction;
-                _calloutLeft = 0f;
             }
 
             _shownHealth = Mathf.Lerp(_shownHealth, player.HealthFraction, 1f - Mathf.Exp(-16f * dt));
@@ -123,9 +93,6 @@ namespace Gyroslash.Round
 
             _punch = Mathf.MoveTowards(_punch, 0f, 3f * dt);
             _group.localScale = Vector3.one * (1f + 0.12f * _punch);
-            _calloutLeft = Mathf.Max(0f, _calloutLeft - dt);
-            _callout.color = HudStyle.WithAlpha(_callout.color, Mathf.Clamp01(_calloutLeft * 3f));
-            _callout.rectTransform.localScale = Vector3.one * (1f + 0.35f * _punch);
         }
 
         private static void SetFill(Image image, float fraction) =>
@@ -156,10 +123,6 @@ namespace Gyroslash.Round
             var guard = Bar("Guard", -23f, 24f);
             _guard = Fill(guard, "Fill", GuardColor);
             _guardText = BarText(guard, 19);
-
-            _callout = HudStyle.MakeText(_root.transform, "Callout", 54, HudStyle.Ruby, TextAnchor.MiddleCenter);
-            HudStyle.Place(_callout.rectTransform, Bottom, Middle, new Vector2(0f, 142f), new Vector2(1000f, 76f));
-            HudStyle.AddOutline(_callout, Outline, 3f);
             _root.SetActive(false);
         }
 

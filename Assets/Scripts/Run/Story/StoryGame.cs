@@ -185,6 +185,10 @@ namespace Gyroslash.Story
             }
         }
 
+        /// <summary>Kasaba tek tek açılır: ilk dövüşten önce yalnızca arena, han ve talim var. Ölen oyuncu demirciyi beklemez.</summary>
+        public bool SmithOpen => Data.fightsWon >= 1 || Data.deaths > 0 || Data.chapter > 0 || Data.cycle > 0;
+        public bool OracleOpen => Data.fightsWon >= 2 || Data.chapter > 0 || Data.cycle > 0;
+
         private void Notify() => Changed?.Invoke();
 
         // ---- Hikâye sahneleri
