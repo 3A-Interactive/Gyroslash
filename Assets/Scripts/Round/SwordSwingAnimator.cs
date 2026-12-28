@@ -221,7 +221,9 @@ namespace Gyroslash.Round
                     {
                         // Tam vuruş pozunda dur: vuruş duraklaması bıçağı düşmanın üstünde dondursun.
                         ApplySwing(0f, 1f);
-                        _contact.ReportContact(_attackId, _target);
+                        // Oyuncu uzaktaysa savuruş boşluğu keser.
+                        if (PlayerMovement.Instance == null || PlayerMovement.Instance.PlayerInSwingRange)
+                            _contact.ReportContact(_attackId, _target);
                         BeginStep(_blocked ? Step.Bounce : Step.Follow);
                         return;
                     }

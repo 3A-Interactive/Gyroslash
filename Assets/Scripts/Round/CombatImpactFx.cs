@@ -119,7 +119,8 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
             _round.ParryResolved += OnParry;
-            _round.LivesChanged += OnLives;
+            _round.HealthChanged += OnHealth;
+            _round.PlayerStruck += OnStruck;
         }
 
         private void OnDestroy()
@@ -130,7 +131,8 @@ namespace Gyroslash.Round
                 _round.SpecialHitTriggered -= OnSpecialHit;
                 _round.ResultApplied -= OnResult;
                 _round.ParryResolved -= OnParry;
-                _round.LivesChanged -= OnLives;
+                _round.HealthChanged -= OnHealth;
+                _round.PlayerStruck -= OnStruck;
             }
             if (_telegraph != null)
             {
@@ -212,10 +214,23 @@ namespace Gyroslash.Round
         /// <summary>Düşman aldattı, yön değişti: küçük bir irkilme.</summary>
         private void OnRedirect(string _) => Kick(new Vector2(0f, 0.9f));
 
-        private void OnLives(int lives, int change)
+        private void OnHealth(int health, int change)
         {
             // Darbe yiyince OnParry zaten sallıyor; burası süre dolunca giden can için.
             if (change < 0 && _kick.sqrMagnitude < 1f) Kick(new Vector2(0f, -2.4f));
+        }
+
+        /// <summary>Blok ve kırılan gard. Temiz yenen vuruş ve savuşturma OnParry'de.</summary>
+        private void OnStruck(StrikeReport report)
+        {
+            if (report.Result != StrikeResult.Blocked && report.Result != StrikeResult.GuardBroken) return;
+            var broken = report.Result == StrikeResult.GuardBroken;
+            var from = Direction(report.Strike.Side);
+            Stop(broken ? 0.12f : 0.05f);
+            Kick(-from * (broken ? 4f : report.Strike.Heavy ? 2.6f : 1.5f));
+            var clash = Vector3.Lerp(BodyPoint(), _camera != null ? _camera.position : BodyPoint(), 0.45f);
+            Burst(clash, from, broken ? 44 : 26, broken ? new Color(1f, 0.45f, 0.25f) : new Color(0.70f, 0.88f, 1f));
+            if (broken) ShowRing(clash, new Color(1f, 0.5f, 0.3f));
         }
 
         private void OnResult(CombatResult result, int points, bool defeated)

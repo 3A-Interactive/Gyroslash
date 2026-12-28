@@ -12,8 +12,13 @@ namespace Gyroslash.Round
 {
     public class RoundManager : MonoBehaviour
     {
-        public const float PlayerStunDuration = 2.2f;
+        /// <summary>Kritik yiyince geçen sersemlik; bu sırada düşman yeni saldırı başlatmaz.</summary>
+        public const float PlayerStunDuration = 1f;
+        /// <summary>Kalkana çarpan her savuruşun oyuncu gardına maliyeti: boşa sallamak bedava olmasın.</summary>
+        private const float BlockedSwingStrain = 6f;
         private const int GuardBreakPoints = 250;
+        /// <summary>Düşman vurmaya hazırlanırken araya sokulan darbe sıyırır: savunmak yerine sallamak kazandırmasın.</summary>
+        private const float TradeDamageScale = 0.5f;
         /// <summary>Gardı kırık düşmana inen her darbenin ek hasarı.</summary>
         private const int OpenGuardDamage = 10;
 
@@ -31,12 +36,28 @@ namespace Gyroslash.Round
         private SwingJudge _swingJudge;
         private EnemyCombatTelegraph _telegraph;
         private long _suppressedAttackId = -1;
-        private bool _stunActive;
         private float _clearDelay;
         private bool _runRecorded = true;
         private IReadOnlyList<PerkDefinition> _offer = Array.Empty<PerkDefinition>();
 
+        [SerializeField] private PlayerCombatStats playerStats = new PlayerCombatStats();
+
         public RoundModel Model { get; private set; }
+        /// <summary>
+        /// Oyuncunun canı, gardı, hasarı ve zırhı. Dükkan/ekipman sistemi koşu başlamadan (Restart'tan önce) verir.
+        /// Hasar hemen, geri kalanı sonraki koşuda işler.
+        /// </summary>
+        public PlayerCombatStats PlayerStats
+        {
+            get => playerStats;
+            set
+            {
+                playerStats = value ?? new PlayerCombatStats();
+                if (Model != null) Model.Stats = playerStats;
+            }
+        }
+        /// <summary>Oyuncunun o anki canı ve gardı.</summary>
+        public PlayerVitals Player => Model.Player;
         public float PlayerStunRemaining { get; private set; }
         public bool IsPlayerStunned => PlayerStunRemaining > 0f;
         public RoundPlan Plan => Model.Plan;
@@ -54,8 +75,12 @@ namespace Gyroslash.Round
         public event Action<CombatResult, int, bool> ResultApplied;
         /// <summary>Raunt kapandı; hedef tuttu ya da koşu bitti. Ayrıntı için RoundCleared / RunEnded.</summary>
         public event Action RoundFinished;
-        /// <summary>Can değişti: yeni can, fark (-1 kayıp, + kazanç).</summary>
-        public event Action<int, int> LivesChanged;
+        /// <summary>Oyuncunun canı değişti: yeni can, fark (- kayıp, + kazanç).</summary>
+        public event Action<int, int> HealthChanged;
+        /// <summary>Düşmanın vuruşu sonuçlandı: yedi, blokladı, gardı kırıldı ya da savuşturdu.</summary>
+        public event Action<StrikeReport> PlayerStruck;
+        /// <summary>Dövüş bitti: kazandı mı, öldü mü, kaç canı kaldı. Raunt geçilince de ölünce de tam bir kez gelir.</summary>
+        public event Action<FightResult> FightEnded;
         /// <summary>Süre doldu ama can kaldı: raunt uzatmaya girdi.</summary>
         public event Action OvertimeStarted;
         public event Action<RoundClearInfo> RoundCleared;
@@ -75,6 +100,7 @@ namespace Gyroslash.Round
 
             CombatInputGate.Ensure(gameObject);
             if (GetComponent<RunStatusHud>() == null) gameObject.AddComponent<RunStatusHud>();
+            if (GetComponent<PlayerVitalsHud>() == null) gameObject.AddComponent<PlayerVitalsHud>();
             if (GetComponent<RewardScreen>() == null) gameObject.AddComponent<RewardScreen>();
             ArenaCameraDirector.Ensure(gameObject);
             if (FindAnyObjectByType<RoundAudio>() == null) gameObject.AddComponent<RoundAudio>();
@@ -87,12 +113,15 @@ namespace Gyroslash.Round
             CombatImpactFx.Ensure(gameObject);
             PhoneHaptics.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
+            PlayerMovement.Ensure(gameObject);
+            PhoneHandSync.Ensure(gameObject);
+            EnemySteps.Ensure(gameObject);
 
             GamePreferences.ApplyTo(settings);
             GamePreferences.ApplyDifficultyToDefense(defense, 0f);
             GamePreferences.ApplyMouseSensitivity();
             GamePreferences.ApplySwordHand();
-            Model = new RoundModel(settings);
+            Model = new RoundModel(settings, playerStats);
         }
 
         private void OnEnable()
@@ -142,6 +171,7 @@ namespace Gyroslash.Round
 
             if (Model.State == RoundState.Running)
             {
+                Model.Player.Tick(Time.deltaTime);
                 if (Model.TargetReached)
                 {
                     _clearDelay -= Time.deltaTime;
@@ -192,9 +222,9 @@ namespace Gyroslash.Round
             if (index < 0 || index >= _offer.Count) return;
             var perk = _offer[index];
             _offer = Array.Empty<PerkDefinition>();
-            var livesBefore = Model.Lives;
+            var healthBefore = Model.Player.Health;
             Model.TakePerk(perk.Id);
-            NotifyLives(livesBefore);
+            NotifyHealth(healthBefore);
             PerkChosen?.Invoke(perk);
             Debug.Log($"[RoundManager] Yükseltme alındı: {perk.Name}");
             NextRound();
@@ -216,7 +246,7 @@ namespace Gyroslash.Round
         {
             if (attackId > 0) _suppressedAttackId = attackId;
             var scoreBefore = Model.Score;
-            var livesBefore = Model.Lives;
+            var healthBefore = Model.Player.Health;
             var defeated = Model.ApplyParrySuccess(bonusDamage, bonusPoints);
             var gained = Model.Score - scoreBefore;
             ParryResolved?.Invoke(true, gained, defeated);
@@ -224,30 +254,28 @@ namespace Gyroslash.Round
             if (defeated)
             {
                 Debug.Log("[RoundManager] Düşman savuşturmayla düştü");
-                OnEnemyDefeated(livesBefore);
+                OnEnemyDefeated(healthBefore);
             }
             return defeated;
         }
 
-        /// <summary>Düşman oyuncuya vurdu: bir can gider, oyuncu sersemler.</summary>
-        public void ApplyParryFailure(float stunSeconds = PlayerStunDuration)
+        /// <summary>
+        /// Düşmanın vuruşu ulaştı; response oyuncunun o andaki savunması. Savuşturmanın düşmana etkisi için
+        /// ayrıca ApplyParrySuccess çağrılır.
+        /// </summary>
+        public StrikeReport TakeStrike(EnemyStrike strike, StrikeResponse response)
         {
-            var livesBefore = Model.Lives;
-            var dead = Model.LoseLife(LifeLossReason.EnemyStrike);
-            NotifyLives(livesBefore);
-            _recentHitSectors.Clear();
-            if (Model.State == RoundState.Running)
-            {
-                PlayerStunRemaining = Mathf.Max(0f, stunSeconds);
-                if (PlayerStunRemaining > 0f)
-                {
-                    _stunActive = true;
-                    CombatInputGate.Suspend("player_stun", true);
-                }
-            }
-            ParryResolved?.Invoke(false, 0, false);
-            Debug.Log($"[RoundManager] Karşı saldırı isabet etti: can={Model.Lives}, {PlayerStunRemaining:0.0} sn sersemlik");
-            if (dead) EndRun();
+            var healthBefore = Model.Player.Health;
+            if (!Model.TryTakeStrike(strike, response, out var report)) return report;
+            if (report.Landed) _recentHitSectors.Clear();
+            if (report.Result == StrikeResult.Critical && !report.Died) PlayerStunRemaining = PlayerStunDuration;
+
+            PlayerStruck?.Invoke(report);
+            NotifyHealth(healthBefore);
+            if (report.Landed) ParryResolved?.Invoke(false, 0, false);
+            Debug.Log($"[RoundManager] Düşman vurdu: {report.Result}, hasar={report.Damage}, can={Model.Player.Health}/{Model.Player.MaxHealth}, gard={Model.Player.Guard:0}");
+            if (report.Died) EndRun();
+            return report;
         }
 
         /// <summary>Gard savuşturmayla kırıldı; efekt ve HUD isabetle kırılmadaki gibi tepki versin.</summary>
@@ -256,9 +284,6 @@ namespace Gyroslash.Round
         private void ClearPlayerStun()
         {
             PlayerStunRemaining = 0f;
-            if (!_stunActive) return;
-            _stunActive = false;
-            CombatInputGate.Release("player_stun");
         }
 
         private bool RestartPressed()
@@ -286,31 +311,32 @@ namespace Gyroslash.Round
             GamePreferences.ApplyMouseSensitivity();
             GamePreferences.ApplySwordHand();
             defense.Coordinator.StartRound();
-            Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} başladı: hedef={Plan.TargetDefeats}{(Plan.IsBoss ? " (boss)" : string.Empty)}, {Model.TimeRemaining:0} sn, düşman canı={Model.EnemyMaxHealth}, can={Model.Lives}");
+            Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} başladı: hedef={Plan.TargetDefeats}{(Plan.IsBoss ? " (boss)" : string.Empty)}, {Model.TimeRemaining:0} sn, düşman canı={Model.EnemyMaxHealth}, can={Model.Player.Health}");
         }
 
         private void OnTimeUp()
         {
-            var livesBefore = Model.Lives;
-            var dead = Model.LoseLife(LifeLossReason.TimeUp);
-            NotifyLives(livesBefore);
+            var healthBefore = Model.Player.Health;
+            var dead = Model.TimeUp();
+            NotifyHealth(healthBefore);
             if (dead)
             {
                 EndRun();
                 return;
             }
             OvertimeStarted?.Invoke();
-            Debug.Log($"[RoundManager] Süre doldu, uzatma: can={Model.Lives}");
+            Debug.Log($"[RoundManager] Süre doldu, uzatma: can={Model.Player.Health}");
         }
 
         private void ClearRound()
         {
-            var livesBefore = Model.Lives;
+            var healthBefore = Model.Player.Health;
             LastClear = Model.Clear();
             StopFight();
-            NotifyLives(livesBefore);
+            NotifyHealth(healthBefore);
             _offer = PerkCatalog.Offer(Model.Perks, Career.Rank, 3, n => UnityEngine.Random.Range(0, n));
             RoundFinished?.Invoke();
+            FightEnded?.Invoke(new FightResult(true, Model));
             RoundCleared?.Invoke(LastClear);
             RewardsOffered?.Invoke(_offer);
             Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} geçildi: skor={Model.Score}, süre bonusu={LastClear.TimeBonus}");
@@ -321,6 +347,7 @@ namespace Gyroslash.Round
             StopFight();
             RecordRun();
             RoundFinished?.Invoke();
+            FightEnded?.Invoke(new FightResult(false, Model));
             RunEnded?.Invoke(LastRun);
             Debug.Log($"[RoundManager] Koşu bitti: skor={Model.Score}, raunt={Model.RoundNumber}, düşürülen={Model.Totals.Defeats}. Yeni koşu için {restartKey}.");
         }
@@ -340,15 +367,15 @@ namespace Gyroslash.Round
             LastRun = GamePreferences.RecordRun(Model);
         }
 
-        private void OnEnemyDefeated(int livesBefore)
+        private void OnEnemyDefeated(int healthBefore)
         {
-            NotifyLives(livesBefore);
+            NotifyHealth(healthBefore);
             defense.Coordinator.OnKnockedOut();
         }
 
-        private void NotifyLives(int before)
+        private void NotifyHealth(int before)
         {
-            if (Model.Lives != before) LivesChanged?.Invoke(Model.Lives, Model.Lives - before);
+            if (Model.Player.Health != before) HealthChanged?.Invoke(Model.Player.Health, Model.Player.Health - before);
         }
 
         private void OnAttackEmitted(AttackEvent e)
@@ -395,6 +422,7 @@ namespace Gyroslash.Round
                 else
                 {
                     isPower = false;
+                    Model.Player.Strain(BlockedSwingStrain);
                 }
             }
 
@@ -425,8 +453,9 @@ namespace Gyroslash.Round
             }
 
             var scoreBefore = Model.Score;
-            var livesBefore = Model.Lives;
-            var defeated = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints);
+            var healthBefore = Model.Player.Health;
+            var trading = _telegraph != null && _telegraph.IsCounterActive;
+            var defeated = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints, trading ? TradeDamageScale : 1f);
             if (isPower || isGuardBreak)
                 SpecialHitTriggered?.Invoke(isPower, isGuardBreak);
             ResultApplied?.Invoke(effectiveResult, Model.Score - scoreBefore, defeated);
@@ -434,7 +463,7 @@ namespace Gyroslash.Round
             if (defeated)
             {
                 Debug.Log("[RoundManager] Düşman düştü");
-                OnEnemyDefeated(livesBefore);
+                OnEnemyDefeated(healthBefore);
             }
         }
 

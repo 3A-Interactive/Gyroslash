@@ -15,6 +15,11 @@ namespace EnemyDefense.Tests.Combatants
                 Assert.That(profile.PreparedRatioFor(1f), Is.LessThanOrEqualTo(EnemyProfile.PreparedRatioCeiling));
                 Assert.That(profile.GuardMax, Is.GreaterThan(0f));
                 Assert.That(profile.GuardBreakSeconds, Is.GreaterThan(0f));
+                Assert.That(profile.AttackInterval, Is.GreaterThan(0f));
+                Assert.That(profile.HeavyDamage, Is.GreaterThan(profile.LightDamage));
+                Assert.That(profile.HeavyGuardCost, Is.GreaterThan(profile.LightGuardCost));
+                Assert.That(profile.WindupFor(false, 0.1f), Is.EqualTo(EnemyProfile.MinWindupSeconds), "Hazırlık tepki verilemeyecek kadar kısalmasın.");
+                Assert.That(profile.WindupFor(true, 1f), Is.GreaterThan(profile.WindupFor(false, 1f)));
             }
             Assert.That(EnemyProfile.WaveReactionScale(1000), Is.EqualTo(0.8f));
             Assert.That(EnemyProfile.WaveReactionScale(0), Is.EqualTo(1f));

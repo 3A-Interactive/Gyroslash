@@ -318,40 +318,15 @@ namespace Gyroslash.Round
             }
         }
 
-        public static float ParryWindowSeconds(int roundNumber)
+        /// <summary>
+        /// Düşman saldırılarının temposu: hazırlık süresinin ve saldırı arasının çarpanı. Küçüldükçe zorlaşır.
+        /// pressure 0 = koşunun başı, 1 = en zor hali.
+        /// </summary>
+        public static float EnemyAttackPace(float pressure)
         {
             EnsureLoaded();
-            var step = Mathf.Max(0, roundNumber - 1) * 0.05f;
-            switch (Difficulty)
-            {
-                case DifficultyPreset.Apprentice: return Mathf.Max(1.40f, 1.85f - step);
-                case DifficultyPreset.Champion: return Mathf.Max(1.05f, 1.35f - step);
-                default: return Mathf.Max(1.20f, 1.60f - step);
-            }
-        }
-
-        public static float ParryCooldownSeconds(int roundNumber)
-        {
-            EnsureLoaded();
-            var step = Mathf.Max(0, roundNumber - 1) * 0.15f;
-            switch (Difficulty)
-            {
-                case DifficultyPreset.Apprentice: return Mathf.Max(3.6f, 5.8f - step);
-                case DifficultyPreset.Champion: return Mathf.Max(2.8f, 3.6f - step);
-                default: return Mathf.Max(3.2f, 4.6f - step);
-            }
-        }
-
-        public static float ParryPeriodicSeconds(int roundNumber)
-        {
-            EnsureLoaded();
-            var step = Mathf.Max(0, roundNumber - 1) * 0.25f;
-            switch (Difficulty)
-            {
-                case DifficultyPreset.Apprentice: return Mathf.Max(6.2f, 9.5f - step);
-                case DifficultyPreset.Champion: return Mathf.Max(4.8f, 6.5f - step);
-                default: return Mathf.Max(5.2f, 8.0f - step);
-            }
+            var pace = Difficulty == DifficultyPreset.Apprentice ? 1.3f : Difficulty == DifficultyPreset.Champion ? 0.85f : 1f;
+            return pace * Mathf.Lerp(1f, 0.78f, pressure);
         }
 
         public static void ApplyMouseSensitivity()
@@ -402,17 +377,17 @@ namespace Gyroslash.Round
             {
                 case DifficultyPreset.Apprentice:
                     settings.enemyMaxHealth = 80;
-                    settings.startLives = 5;
+                    settings.enemyDamageScale = 0.75f;
                     settings.enemyMaxHealthCap = 160;
                     break;
                 case DifficultyPreset.Champion:
                     settings.enemyMaxHealth = 140;
-                    settings.startLives = 3;
+                    settings.enemyDamageScale = 1.3f;
                     settings.enemyMaxHealthCap = 240;
                     break;
                 default:
                     settings.enemyMaxHealth = 100;
-                    settings.startLives = 4;
+                    settings.enemyDamageScale = 1f;
                     settings.enemyMaxHealthCap = 200;
                     break;
             }
