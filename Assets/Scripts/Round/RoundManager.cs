@@ -6,7 +6,6 @@ using EnemyDefense.FSM;
 using Gyroslash.Combat;
 using Gyroslash.Phone;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace Gyroslash.Round
 {
@@ -22,7 +21,6 @@ namespace Gyroslash.Round
 
         public EnemyDefenseLink defense;
         public RoundSettings settings = new RoundSettings();
-        public Key restartKey = Key.Enter;
         [Tooltip("Son düşman düştükten sonra raunt kapanmadan beklenen süre; düşüş görünsün.")]
         public float clearDelaySeconds = 1.2f;
 
@@ -35,8 +33,6 @@ namespace Gyroslash.Round
         private EnemyCombatTelegraph _telegraph;
         private long _suppressedAttackId = -1;
         private float _clearDelay;
-        private bool _runRecorded = true;
-        private IReadOnlyList<PerkDefinition> _offer = Array.Empty<PerkDefinition>();
 
         [SerializeField] private PlayerCombatStats playerStats = new PlayerCombatStats();
 
@@ -59,19 +55,10 @@ namespace Gyroslash.Round
         public float PlayerStunRemaining { get; private set; }
         public bool IsPlayerStunned => PlayerStunRemaining > 0f;
         public RoundPlan Plan => Model.Plan;
-        /// <summary>Kalıcı ilerleme: rütbe, şan, görev, rekor.</summary>
-        public Career Career => GamePreferences.Career;
-        /// <summary>Son biten koşu; hiç koşu bitmediyse null.</summary>
-        public RunSummary LastRun { get; private set; }
-        public RoundClearInfo LastClear { get; private set; }
-        /// <summary>Seçim bekleyen ödüller; seçim yoksa boş.</summary>
-        public IReadOnlyList<PerkDefinition> Offer => _offer;
-        public string EnemyTitle => Plan.IsBoss
-            ? RunDirector.BossName(Model.RoundNumber)
-            : _telegraph != null ? _telegraph.CurrentEnemyTitle : string.Empty;
+        public string EnemyTitle => Plan.EnemyName ?? (_telegraph != null ? _telegraph.CurrentEnemyTitle : string.Empty);
 
         public event Action<CombatResult, int, bool> ResultApplied;
-        /// <summary>Raunt kapandı; hedef tuttu ya da koşu bitti. Ayrıntı için RoundCleared / RunEnded.</summary>
+        /// <summary>Dövüş kapandı; kazanıldı ya da oyuncu öldü. Ayrıntı için FightEnded.</summary>
         public event Action RoundFinished;
         /// <summary>Oyuncunun canı değişti: yeni can, fark (- kayıp, + kazanç).</summary>
         public event Action<int, int> HealthChanged;
@@ -81,11 +68,6 @@ namespace Gyroslash.Round
         public event Action<FightResult> FightEnded;
         /// <summary>Süre doldu ama can kaldı: raunt uzatmaya girdi.</summary>
         public event Action OvertimeStarted;
-        public event Action<RoundClearInfo> RoundCleared;
-        public event Action<IReadOnlyList<PerkDefinition>> RewardsOffered;
-        public event Action<PerkDefinition> PerkChosen;
-        /// <summary>Koşu bitti ve kaydedildi (yenilgi).</summary>
-        public event Action<RunSummary> RunEnded;
         public event Action WeakSwingRejected;
         public event Action<bool, bool> SpecialHitTriggered;
         public event Action<bool, int, bool> ParryResolved;
@@ -136,11 +118,7 @@ namespace Gyroslash.Round
         private void Start()
         {
             defense.Fsm.Transitioned += OnTransitioned;
-            if (FindAnyObjectByType<MainMenu>() == null)
-                BeginRun();
         }
-
-        private void OnApplicationQuit() => RecordRun();
 
         private void OnDestroy()
         {
@@ -177,59 +155,11 @@ namespace Gyroslash.Round
                     OnTimeUp();
                 }
             }
-            else if (Model.State == RoundState.Finished && Model.Outcome == RoundOutcome.Defeated && RestartPressed())
-            {
-                CombatInputGate.Release("round_end");
-                Restart();
-            }
-        }
-
-        public void StartNewGame()
-        {
-            Restart();
-        }
-
-        /// <summary>Yeni koşu başlatır. Yarım kalan koşunun kazancı kaydedilir.</summary>
-        public void Restart()
-        {
-            RecordRun();
-            defense.Coordinator.EndRound();
-            GamePreferences.ApplyTo(settings);
-            BeginRun();
-        }
-
-        /// <summary>Sonraki raunda geçer; koşu bittiyse yenisini başlatır. Ödül seçimi bekliyorsa bir şey yapmaz.</summary>
-        public void NextRound()
-        {
-            if (_offer.Count > 0) return;
-            if (Model.Outcome != RoundOutcome.Cleared)
-            {
-                Restart();
-                return;
-            }
-            Model.StartNextRound(RunDirector.PlanFor(Model.RoundNumber + 1, settings));
-            BeginFight();
-        }
-
-        /// <summary>Sunulan ödüllerden birini alır ve sonraki rauntu başlatır.</summary>
-        public void ChoosePerk(int index)
-        {
-            if (index < 0 || index >= _offer.Count) return;
-            var perk = _offer[index];
-            _offer = Array.Empty<PerkDefinition>();
-            var healthBefore = Model.Player.Health;
-            Model.TakePerk(perk.Id);
-            NotifyHealth(healthBefore);
-            PerkChosen?.Invoke(perk);
-            Debug.Log($"[RoundManager] Yükseltme alındı: {perk.Name}");
-            NextRound();
         }
 
         public void ReturnToMenu()
         {
-            RecordRun();
             ClearPlayerStun();
-            _offer = Array.Empty<PerkDefinition>();
             defense.Coordinator.EndRound();
             _recentHitSectors.Clear();
             _suppressedAttackId = -1;
@@ -281,11 +211,6 @@ namespace Gyroslash.Round
             PlayerStunRemaining = 0f;
         }
 
-        private bool RestartPressed()
-        {
-            return Keyboard.current != null && Keyboard.current[restartKey].wasPressedThisFrame;
-        }
-
         /// <summary>Hikâye dövüşünü başlatır. PlayerStats önceden verilmiş olmalı; bitince FightEnded gelir.</summary>
         public void StartFight(RoundPlan plan, IEnumerable<PerkId> perks)
         {
@@ -294,17 +219,9 @@ namespace Gyroslash.Round
             BeginFight();
         }
 
-        private void BeginRun()
-        {
-            _runRecorded = false;
-            Model.StartRun(RunDirector.PlanFor(1, settings));
-            BeginFight();
-        }
-
         private void BeginFight()
         {
             ClearPlayerStun();
-            _offer = Array.Empty<PerkDefinition>();
             _clearDelay = clearDelaySeconds;
             if (_telegraph != null) _telegraph.BossRound = Plan.IsBoss;
             _recentHitSectors.Clear();
@@ -314,7 +231,7 @@ namespace Gyroslash.Round
             GamePreferences.ApplyMouseSensitivity();
             GamePreferences.ApplySwordHand();
             defense.Coordinator.StartRound();
-            Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} başladı: hedef={Plan.TargetDefeats}{(Plan.IsBoss ? " (boss)" : string.Empty)}, {Model.TimeRemaining:0} sn, düşman canı={Model.EnemyMaxHealth}, can={Model.Player.Health}");
+            Debug.Log($"[RoundManager] {Plan.Title} başladı: hedef={Plan.TargetDefeats}{(Plan.IsBoss ? " (boss)" : string.Empty)}, süre={Plan.DurationSeconds:0}, düşman canı={Model.EnemyMaxHealth}, can={Model.Player.Health}");
         }
 
         private void OnTimeUp()
@@ -333,41 +250,25 @@ namespace Gyroslash.Round
 
         private void ClearRound()
         {
-            var healthBefore = Model.Player.Health;
-            LastClear = Model.Clear();
+            Model.Clear();
             StopFight();
-            NotifyHealth(healthBefore);
-            _offer = PerkCatalog.Offer(Model.Perks, Career.Rank, 3, n => UnityEngine.Random.Range(0, n));
             RoundFinished?.Invoke();
             FightEnded?.Invoke(new FightResult(true, Model));
-            RoundCleared?.Invoke(LastClear);
-            RewardsOffered?.Invoke(_offer);
-            Debug.Log($"[RoundManager] Raunt {Model.RoundNumber} geçildi: skor={Model.Score}, süre bonusu={LastClear.TimeBonus}");
+            Debug.Log($"[RoundManager] Dövüş kazanıldı: skor={Model.Score}");
         }
 
         private void EndRun()
         {
             StopFight();
-            RecordRun();
             RoundFinished?.Invoke();
             FightEnded?.Invoke(new FightResult(false, Model));
-            RunEnded?.Invoke(LastRun);
-            Debug.Log($"[RoundManager] Koşu bitti: skor={Model.Score}, raunt={Model.RoundNumber}, düşürülen={Model.Totals.Defeats}. Yeni koşu için {restartKey}.");
+            Debug.Log($"[RoundManager] Oyuncu düştü: skor={Model.Score}, düşürülen={Model.Defeats}");
         }
 
         private void StopFight()
         {
             ClearPlayerStun();
             defense.Coordinator.EndRound();
-        }
-
-        /// <summary>Koşunun kazancını bir kez kaydeder.</summary>
-        private void RecordRun()
-        {
-            if (_runRecorded) return;
-            _runRecorded = true;
-            if (Model.Score == 0 && Model.Outcome != RoundOutcome.Defeated) return;
-            LastRun = GamePreferences.RecordRun(Model);
         }
 
         private void OnEnemyDefeated(int healthBefore)

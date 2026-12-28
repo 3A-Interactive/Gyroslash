@@ -1,4 +1,5 @@
 using System;
+using Gyroslash.Phone;
 using Gyroslash.Story;
 using UnityEngine;
 
@@ -11,6 +12,8 @@ namespace Gyroslash.Round
         Town,
         /// <summary>Kamera arenaya iniyor ya da dövüş sürüyor.</summary>
         Fight,
+        /// <summary>Kasabadan eğitime girildi.</summary>
+        Training,
         /// <summary>Dövüş kazanıldı, sonuç ekranı açık.</summary>
         Result,
         GameOver,
@@ -24,8 +27,11 @@ namespace Gyroslash.Round
     /// </summary>
     public sealed class GameFlow : MonoBehaviour
     {
+        /// <summary>Dövüş ve eğitim dışında kılıç girdisini kapatan neden.</summary>
+        public const string Blocker = "flow";
+
         private RoundManager _round;
-        private ArenaCameraDirector _camera;
+        private PhoneReceiver _receiver;
         private FightReport _report;
         private bool _queueShown;
 
@@ -33,6 +39,18 @@ namespace Gyroslash.Round
         /// <summary>Kasabanın üstünde sahne ya da yetenek seçimi açık; kasaba girdi almamalı.</summary>
         public bool TownBusy { get; private set; }
         public FightDefinition CurrentFight { get; private set; }
+        /// <summary>Süren dövüşün o ana kadarki dökümü.</summary>
+        public FightReport Report
+        {
+            get
+            {
+                var report = _report;
+                report.Defeats = _round.Model.Defeats;
+                report.Parries = _round.Model.Parries;
+                report.BestCombo = _round.Model.BestCombo;
+                return report;
+            }
+        }
         /// <summary>Son biten dövüşün hikâyeye etkisi.</summary>
         public FightOutcome LastOutcome { get; private set; }
 
@@ -60,11 +78,17 @@ namespace Gyroslash.Round
         private void Awake()
         {
             _round = FindAnyObjectByType<RoundManager>();
+            _receiver = FindAnyObjectByType<PhoneReceiver>();
+            CombatInputGate.Ensure(gameObject);
+            CombatInputGate.Suspend(Blocker);
             _round.FightEnded += OnFightEnded;
             _round.HealthChanged += OnHealthChanged;
             _round.PlayerStruck += OnPlayerStruck;
             _round.SpecialHitTriggered += OnSpecialHit;
         }
+
+        /// <summary>Dövüşün ortasında kapatmak yaraları silmesin.</summary>
+        private void OnApplicationQuit() => KeepWounds();
 
         private void OnDestroy()
         {
@@ -95,6 +119,7 @@ namespace Gyroslash.Round
         public void ReturnToMenu()
         {
             var wasTown = State == FlowState.Town;
+            KeepWounds();
             _round.ReturnToMenu();
             CurrentFight = null;
             TownBusy = false;
@@ -111,6 +136,12 @@ namespace Gyroslash.Round
             _round.ReturnToMenu();
             CurrentFight = null;
             _queueShown = false;
+            if (StorySession.Current.IsFinished && StorySession.Current.PendingScene == null)
+            {
+                SetState(FlowState.Epilogue);
+                return;
+            }
+            ArenaCameraDirector.Ensure(gameObject).EnterOrbitImmediate();
             SetState(FlowState.Town);
             TownOpened?.Invoke();
             StepQueue();
@@ -125,6 +156,13 @@ namespace Gyroslash.Round
         public void FinishPerk(PerkId id)
         {
             StorySession.Current.TakePerk(id);
+            StepQueue();
+        }
+
+        /// <summary>Alınacak yetenek kalmadı.</summary>
+        public void SkipPerk()
+        {
+            StorySession.Current.SkipPerk();
             StepQueue();
         }
 
@@ -155,6 +193,13 @@ namespace Gyroslash.Round
                 TownClosed?.Invoke();
                 return;
             }
+            if (TownOpened == null)
+            {
+                Debug.LogWarning("[GameFlow] Kasaba ekranı yok: ahırda uyuyup sıradaki dövüşe geçiliyor.");
+                if (story.Health < story.MaxHealth) StorySession.Sleep(Bed.Stable);
+                EnterFight(story.StoryFight);
+                return;
+            }
             TownReady?.Invoke();
         }
 
@@ -164,30 +209,77 @@ namespace Gyroslash.Round
         public bool EnterFight(FightDefinition fight)
         {
             if (fight == null || State != FlowState.Town || TownBusy) return false;
+            if (AskForSword(() => EnterFight(fight))) return true;
             CurrentFight = fight;
-            SetState(FlowState.Fight);
+            LeaveTownFor(FlowState.Fight, BeginFight);
+            return true;
+        }
+
+        /// <summary>Eğitimi açar; bitince ya da atlanınca kasabaya döner. Şartı EnterFight ile aynı.</summary>
+        public bool EnterTraining()
+        {
+            if (State != FlowState.Town || TownBusy) return false;
+            if (AskForSword(() => EnterTraining())) return true;
+            LeaveTownFor(FlowState.Training, () =>
+            {
+                CombatInputGate.Release(Blocker);
+                TutorialScreen.Ensure(gameObject).Open(result =>
+                {
+                    if (result != TutorialResult.PhoneLost) UiPreferences.MarkTutorialSeen();
+                    OpenTown();
+                });
+            });
+            return true;
+        }
+
+        /// <summary>Elinde kılıç yoksa önce telefon ya da fare seçtirir. Ekran açıldıysa true.</summary>
+        private bool AskForSword(Action next)
+        {
+            if ((_receiver != null && _receiver.HasRealPhone) || CombatInputGate.IsFakePhoneActiveOrRestorable) return false;
+            TownBusy = true;
+            PhoneSetupScreen.Ensure(gameObject).Open(result =>
+            {
+                TownBusy = false;
+                if (result == PhoneSetupResult.UseMouse) CombatInputGate.SetFakePhone(true);
+                if (result != PhoneSetupResult.Cancelled) next();
+            });
+            return true;
+        }
+
+        private void LeaveTownFor(FlowState state, Action arrived)
+        {
+            SetState(state);
             TownClosed?.Invoke();
             RoundAudio.PlayCameraSwoop();
-            _camera = ArenaCameraDirector.Ensure(gameObject);
-            _camera.EnterOrbitImmediate();
-            _camera.BeginDescent(BeginFight);
-            return true;
+            var director = ArenaCameraDirector.Ensure(gameObject);
+            director.EnterOrbitImmediate();
+            director.BeginDescent(() =>
+            {
+                if (State == state) arrived();
+            });
         }
 
         private void BeginFight()
         {
-            if (State != FlowState.Fight) return;
             var story = StorySession.Current;
             _report = default;
+            GamePreferences.ApplyTo(_round.settings);
             _round.PlayerStats = StoryPlan.StatsOf(story.Fighter);
             _round.StartFight(StoryPlan.For(story, CurrentFight, _round.settings), story.Data.perks);
+            CombatInputGate.Release(Blocker);
+        }
+
+        private void KeepWounds()
+        {
+            if (State == FlowState.Fight && _round.Model.State == RoundState.Running)
+                StorySession.Current.Flee(_round.Player.Health);
         }
 
         /// <summary>Dövüşten kaçar: ödül yok, yaralar kalır, dövüş yerinde bekler.</summary>
         public void Flee()
         {
             if (State != FlowState.Fight) return;
-            if (_round.Model.State == RoundState.Running) StorySession.Current.Flee(_round.Player.Health);
+            KeepWounds();
             OpenTown();
         }
 
@@ -226,12 +318,10 @@ namespace Gyroslash.Round
                 return;
             }
 
-            _report.Won = true;
-            _report.HealthLeft = result.Health;
-            _report.Defeats = result.Defeats;
-            _report.Parries = _round.Model.Parries;
-            _report.BestCombo = _round.Model.BestCombo;
-            LastOutcome = StorySession.Current.CompleteFight(CurrentFight, _report);
+            var report = Report;
+            report.Won = true;
+            report.HealthLeft = result.Health;
+            LastOutcome = StorySession.Current.CompleteFight(CurrentFight, report);
             SetState(FlowState.Result);
             FightWon?.Invoke(LastOutcome);
         }
@@ -239,6 +329,7 @@ namespace Gyroslash.Round
         private void SetState(FlowState state)
         {
             State = state;
+            if (state != FlowState.Fight && state != FlowState.Training) CombatInputGate.Suspend(Blocker);
             Debug.Log($"[GameFlow] {state}");
             StateChanged?.Invoke(state);
         }

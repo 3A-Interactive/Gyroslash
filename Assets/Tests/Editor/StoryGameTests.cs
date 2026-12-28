@@ -45,6 +45,29 @@ namespace Gyroslash.Tests
         }
 
         [Test]
+        public void Recover_LiftsHealthToHalf_ButNeverLowersIt()
+        {
+            var game = NewGame();
+            game.Data.health = 5;
+            game.Recover();
+            Assert.AreEqual(50, game.Health);
+            game.Data.health = 80;
+            game.Recover();
+            Assert.AreEqual(80, game.Health);
+        }
+
+        [Test]
+        public void Progress_GoesFromZeroToOne()
+        {
+            var game = NewGame();
+            Assert.AreEqual(0f, game.Progress);
+            WinChapter(game);
+            Assert.AreEqual(0.2f, game.Progress, 0.001f);
+            while (!game.IsFinished) game.CompleteFight(game.StoryFight, CleanWin);
+            Assert.AreEqual(1f, game.Progress);
+        }
+
+        [Test]
         public void Flee_KeepsWounds_AndFight()
         {
             var game = NewGame();

@@ -11,7 +11,7 @@ namespace Gyroslash.Round
         Finished
     }
 
-    /// <summary>Raunt nasıl bitti? Cleared: koşu sürer, ödül seçilir. Defeated: koşu biter.</summary>
+    /// <summary>Dövüş nasıl bitti? Cleared: kazanıldı. Defeated: oyuncu öldü.</summary>
     public enum RoundOutcome
     {
         None,
@@ -22,25 +22,20 @@ namespace Gyroslash.Round
     [Serializable]
     public sealed class RoundSettings
     {
-        public float durationSeconds = 60f;
         public int enemyMaxHealth = 100;
         public int pointsPerHit = 100;
         public int maxComboMultiplier = 5;
         public int defeatBonus = 500;
-        public int enemyHealthStepPerRound = 10;
-        public int enemyMaxHealthCap = 200;
 
-        [UnityEngine.Header("Koşu")]
+        [UnityEngine.Header("Dövüş")]
         [UnityEngine.Tooltip("Düşmanın vuruş hasarının zorluk çarpanı.")]
         public float enemyDamageScale = 1f;
         [UnityEngine.Tooltip("Süre dolunca giden can, en fazla canın oranı.")]
         public float timeUpHealthShare = 0.25f;
         public float overtimeSeconds = 20f;
-        public int pointsPerSecondLeft = 20;
-        public int flawlessBonus = 500;
     }
 
-    /// <summary>Bir koşunun kuralları: can, skor, kombo, raunt hedefi, süre.</summary>
+    /// <summary>Bir dövüşün kuralları: can, skor, kombo, hedef, süre.</summary>
     public sealed class RoundModel
     {
         private readonly RoundSettings _settings;
@@ -64,10 +59,10 @@ namespace Gyroslash.Round
         /// <summary>Her raunt başlangıcında artar.</summary>
         public int StartCount { get; private set; }
 
-        /// <summary>Koşunun toplam skoru.</summary>
+        /// <summary>Bu dövüşün skoru.</summary>
         public int Score { get; private set; }
         public int Combo { get; private set; }
-        /// <summary>Koşunun en yüksek kombosu.</summary>
+        /// <summary>Bu dövüşün en yüksek kombosu.</summary>
         public int BestCombo { get; private set; }
         /// <summary>Ekipmandan gelen değerler. Can ve gard koşu başlarken okunur, hasar her vuruşta.</summary>
         public PlayerCombatStats Stats { get; set; }
@@ -83,9 +78,6 @@ namespace Gyroslash.Round
         /// <summary>Bu rauntta savunulamayan vuruş ve dolan süre sayısı.</summary>
         public int HitsTaken { get; private set; }
 
-        /// <summary>Koşunun başından beri biriken sayaçlar.</summary>
-        public RunTotals Totals { get; private set; }
-
         public int EnemyHealth { get; private set; }
         public int EnemyMaxHealth { get; private set; }
         public float TimeRemaining { get; private set; }
@@ -100,17 +92,11 @@ namespace Gyroslash.Round
             Perks = new RunPerks();
             if (perks != null)
                 foreach (var perk in perks) Perks.Add(perk);
-            Totals = new RunTotals();
             Score = 0;
             Combo = 0;
             BestCombo = 0;
             _killsSinceHeal = 0;
             Player.Configure(Stats);
-            BeginRound(plan);
-        }
-
-        public void StartNextRound(RoundPlan plan)
-        {
             BeginRound(plan);
         }
 
@@ -125,7 +111,7 @@ namespace Gyroslash.Round
             ClearRoundCounters();
             EnemyMaxHealth = Math.Max(1, plan.EnemyHealth);
             EnemyHealth = EnemyMaxHealth;
-            TimeRemaining = plan.HasTimeLimit ? plan.DurationSeconds + Perks.Modifiers.ExtraSeconds : 0f;
+            TimeRemaining = Math.Max(0f, plan.DurationSeconds);
         }
 
         public void ResetToMenu()
@@ -133,7 +119,6 @@ namespace Gyroslash.Round
             State = RoundState.NotStarted;
             Outcome = RoundOutcome.None;
             Plan = default;
-            Totals = new RunTotals();
             RoundNumber = 0;
             Score = 0;
             Combo = 0;
@@ -142,7 +127,7 @@ namespace Gyroslash.Round
             ClearRoundCounters();
             EnemyMaxHealth = _settings.enemyMaxHealth;
             EnemyHealth = EnemyMaxHealth;
-            TimeRemaining = _settings.durationSeconds;
+            TimeRemaining = 0f;
         }
 
         private void ClearRoundCounters()
@@ -164,8 +149,8 @@ namespace Gyroslash.Round
 
             if (outcome != CombatOutcome.Hit)
             {
-                if (outcome == CombatOutcome.Blocked) { Blocks++; Totals.Blocks++; }
-                else if (outcome == CombatOutcome.Missed) { Misses++; Totals.Misses++; }
+                if (outcome == CombatOutcome.Blocked) Blocks++;
+                else if (outcome == CombatOutcome.Missed) Misses++;
 
                 // Düşman öğrendikçe blok kaçınılmaz: komboyu öldürmesin, yarıya indirsin.
                 if (Perks.Modifiers.ForgiveFirstBlock && !_blockForgiven && Combo > 0)
@@ -176,7 +161,6 @@ namespace Gyroslash.Round
             }
 
             Hits++;
-            Totals.Hits++;
             RaiseCombo();
             Score += _settings.pointsPerHit * Math.Min(Combo, MaxComboMultiplier) + Math.Max(0, bonusPoints);
             var damage = Stats.damage + Perks.Modifiers.BonusDamage + Math.Max(0, bonusDamage);
@@ -189,7 +173,6 @@ namespace Gyroslash.Round
                 return false;
 
             Parries++;
-            Totals.Parries++;
             RaiseCombo();
             Score += Math.Max(0, bonusPoints);
             return Damage(Math.Max(0, bonusDamage) + Stats.parryBonusDamage + Perks.Modifiers.ParryBonusDamage);
@@ -208,9 +191,7 @@ namespace Gyroslash.Round
                 return false;
 
             Defeats++;
-            Totals.Defeats++;
             Score += _settings.defeatBonus * (Plan.IsBoss ? 3 : 1);
-            TimeRemaining += Perks.Modifiers.SecondsPerKill;
 
             var every = Perks.Modifiers.HealEveryKills;
             if (every > 0 && ++_killsSinceHeal >= every)
@@ -257,7 +238,6 @@ namespace Gyroslash.Round
         private void CountHitTaken()
         {
             HitsTaken++;
-            Totals.HitsTaken++;
             Combo = 0;
         }
 
@@ -274,39 +254,12 @@ namespace Gyroslash.Round
             return false;
         }
 
-        /// <summary>Hedef tutunca rauntu kapatır, bonusları yazar.</summary>
-        public RoundClearInfo Clear()
+        /// <summary>Hedef tutunca dövüşü kazanılmış olarak kapatır.</summary>
+        public void Clear()
         {
-            if (!TargetReached)
-                return default;
-
-            var timeBonus = (int)Math.Ceiling(TimeRemaining) * _settings.pointsPerSecondLeft;
-            var flawless = HitsTaken == 0;
-            var flawlessBonus = flawless ? _settings.flawlessBonus : 0;
-            Score += timeBonus + flawlessBonus;
-            Totals.RoundsCleared++;
-            if (Plan.IsBoss) Totals.BossKills++;
-            if (flawless) Totals.FlawlessRounds++;
-            var healed = 0;
+            if (!TargetReached) return;
             State = RoundState.Finished;
             Outcome = RoundOutcome.Cleared;
-            return new RoundClearInfo(RoundNumber, Plan.IsBoss, timeBonus, flawlessBonus, healed);
-        }
-
-        /// <summary>Ödül seçimi. Anlık etkiler (can, puan) hemen işler.</summary>
-        public void TakePerk(PerkId id)
-        {
-            Perks.Add(id);
-            switch (id)
-            {
-                case PerkId.Vitality:
-                    Player.RaiseMaxHealth(PerkCatalog.VitalityMaxHealth);
-                    Player.Heal(PerkCatalog.VitalityHeal);
-                    break;
-                case PerkId.GloryPurse:
-                    Score += PerkCatalog.GloryPursePoints;
-                    break;
-            }
         }
 
         public void Respawn()
@@ -324,37 +277,5 @@ namespace Gyroslash.Round
             TimeRemaining = Math.Max(0f, TimeRemaining - deltaSeconds);
             return TimeRemaining <= 0f;
         }
-    }
-
-    /// <summary>Koşu boyunca biriken sayaçlar.</summary>
-    public sealed class RunTotals
-    {
-        public int Defeats;
-        public int Hits;
-        public int Blocks;
-        public int Misses;
-        public int Parries;
-        public int HitsTaken;
-        public int RoundsCleared;
-        public int BossKills;
-        public int FlawlessRounds;
-    }
-
-    public readonly struct RoundClearInfo
-    {
-        public RoundClearInfo(int roundNumber, bool wasBoss, int timeBonus, int flawlessBonus, int healthHealed)
-        {
-            RoundNumber = roundNumber;
-            WasBoss = wasBoss;
-            TimeBonus = timeBonus;
-            FlawlessBonus = flawlessBonus;
-            HealthHealed = healthHealed;
-        }
-
-        public int RoundNumber { get; }
-        public bool WasBoss { get; }
-        public int TimeBonus { get; }
-        public int FlawlessBonus { get; }
-        public int HealthHealed { get; }
     }
 }

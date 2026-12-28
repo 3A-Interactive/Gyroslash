@@ -114,7 +114,6 @@ namespace Gyroslash.Round
             round.WeakSwingRejected += OnWeakSwing;
             round.HealthChanged += OnHealth;
             round.OvertimeStarted += OnOvertime;
-            round.PerkChosen += OnPerk;
         }
 
         private void Update()
@@ -177,7 +176,6 @@ namespace Gyroslash.Round
             round.WeakSwingRejected -= OnWeakSwing;
             round.HealthChanged -= OnHealth;
             round.OvertimeStarted -= OnOvertime;
-            round.PerkChosen -= OnPerk;
         }
 
         /// <summary>Tribün uğultusu coşkuyla kabarır; ağır çekimde ve sersemken geri çekilir.</summary>
@@ -306,8 +304,6 @@ namespace Gyroslash.Round
             Play(_impactSource, _gong, 0.8f);
             Crowd(_crowdGasp, 0.7f);
         }
-
-        private void OnPerk(PerkDefinition _) => PlayBladeFlame(true);
 
         // ParryResolved'dan hemen önce gelir.
         private void OnPerfectParry() => _perfectFrame = Time.frameCount;

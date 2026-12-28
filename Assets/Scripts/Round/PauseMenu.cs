@@ -1,4 +1,3 @@
-using System.Globalization;
 using Gyroslash.Phone;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,8 +15,6 @@ namespace Gyroslash.Round
         private const float LostAfterMs = 1500f;
         private const float CountdownSeconds = 3f;
 
-        private static readonly CultureInfo Culture = new CultureInfo("tr-TR");
-
         public RoundManager round;
         public Key pauseKey = Key.Escape;
 
@@ -30,7 +27,7 @@ namespace Gyroslash.Round
         private Text _countdownText;
         private MenuButton _swordModeButton;
         private SettingsPanel _settings;
-        private MainMenu _mainMenu;
+        private GameFlow _flow;
         private PhoneReceiver _receiver;
         private PhoneSetupScreen _phoneSetup;
         private bool _playingWithPhone;
@@ -50,7 +47,7 @@ namespace Gyroslash.Round
         {
             AudioPreferences.EnsureLoaded();
             if (round == null) round = FindAnyObjectByType<RoundManager>();
-            _mainMenu = FindAnyObjectByType<MainMenu>();
+            _flow = GameFlow.Ensure(gameObject);
             _receiver = FindAnyObjectByType<PhoneReceiver>();
             _phoneSetup = PhoneSetupScreen.Ensure(gameObject);
             HudStyle.EnsureEventSystem();
@@ -125,7 +122,7 @@ namespace Gyroslash.Round
             AudioListener.pause = true;
             CombatInputGate.Suspend(Blocker);
             var m = round.Model;
-            _statusText.text = $"Raunt {Mathf.Max(1, m.RoundNumber)}  ·  {m.Score.ToString("N0", Culture)} puan";
+            _statusText.text = $"{m.Plan.Title}  ·  Can {m.Player.Health}/{m.Player.MaxHealth}";
             _root.SetActive(true);
             _group.alpha = 0.05f;
             ShowPanel();
@@ -183,19 +180,17 @@ namespace Gyroslash.Round
             CombatInputGate.Release(Blocker);
         }
 
-        private void Restart()
+        /// <summary>Dövüşten kaçar: ödül yok, yaralar kalır.</summary>
+        private void Flee()
         {
-            // Raunt numarası ve skor sıfırlansın, geri sayım yeni raundun başında işlesin.
-            round.Restart();
-            Resume();
+            Unpause();
+            _flow.Flee();
         }
 
         private void ReturnToMenu()
         {
-            CombatInputGate.Suspend("main_menu");
             Unpause();
-            round.ReturnToMenu();
-            if (_mainMenu != null) _mainMenu.Open();
+            _flow.ReturnToMenu();
         }
 
         private void OpenSettings()
@@ -243,7 +238,7 @@ namespace Gyroslash.Round
             UiKit.Button(panel, "Devam", UiKit.Center, new Vector2(0f, 170f), 330f, "Devam Et", 38, Resume);
             AddPair(panel, 79f, "Kalibrasyon", OpenPhoneSetup, "Ayarlar", OpenSettings);
             _swordModeButton = AddPair(panel, -4f, "Nasıl Oynanır", ShowHowTo, string.Empty, GamePreferences.ToggleSwordMode);
-            AddPair(panel, -87f, "Baştan Başla", Restart, "Ana Menü", ReturnToMenu);
+            AddPair(panel, -87f, "Kasabaya Kaç", Flee, "Ana Menü", ReturnToMenu);
             RefreshSwordMode();
 
             _howTo = HowToCards.Create(canvas, ShowPanel).gameObject;
