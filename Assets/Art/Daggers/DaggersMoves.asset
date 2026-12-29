@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15b3d2e977fa3c3408cd67a67f838206, type: 3}
+  m_Name: DaggersMoves
+  m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Enemy.EnemyMoveSet
+  idle: {fileID: -623603649343465320, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  walk: {fileID: -1609281748187839663, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  walkSpeed: 1
+  guardLeft: {fileID: 7896679309779607623, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  guardRight: {fileID: -3545652582204683642, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  guardUp: {fileID: -7653847362332097697, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  dodge: {fileID: 8195394017938382407, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  stagger: {fileID: 5336171071401514536, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  daze: {fileID: 5703688115460763318, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  knockOut: {fileID: 6651284380104590841, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+  knockOutKnees: 0.5
+  strikes:
+  - side: 0
+    clip: {fileID: 723096430288179899, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 45
+    clip: {fileID: 1963079803359675471, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 135
+    clip: {fileID: -626948583029366203, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 180
+    clip: {fileID: -8206857311389296499, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 225
+    clip: {fileID: -4885119122951247324, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 270
+    clip: {fileID: -4807389317913785953, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 315
+    clip: {fileID: -3206263651483497662, guid: 7fd696697f73c50a890480d5d845ba17, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97

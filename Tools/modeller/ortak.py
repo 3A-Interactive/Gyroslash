@@ -33,6 +33,13 @@ MATS = {
     "ten_koyu":   ((0.74, 0.47, 0.34), 0.00, 0.30, 0.10, 0.10),
     "dudak":      ((0.62, 0.32, 0.25), 0.00, 0.40, 0.10, 0.08),
     "sac":        ((0.17, 0.10, 0.07), 0.00, 0.36, 0.45, 0.18),
+    "post":       ((0.40, 0.29, 0.20), 0.00, 0.10, 0.60, 0.30),
+    "post_koyu":  ((0.17, 0.14, 0.14), 0.00, 0.10, 0.60, 0.30),
+    "gece":       ((0.13, 0.14, 0.18), 0.85, 0.66, 0.90, 0.14),
+    "tuy":        ((0.72, 0.09, 0.07), 0.00, 0.20, 0.35, 0.25),
+    "tuy_mavi":   ((0.13, 0.27, 0.50), 0.00, 0.20, 0.35, 0.25),
+    "kemik":      ((0.80, 0.72, 0.56), 0.00, 0.45, 0.25, 0.30),
+    "pantolon":   ((0.27, 0.24, 0.22), 0.00, 0.10, 0.20, 0.25),
     "goz_ak":     ((0.90, 0.87, 0.80), 0.00, 0.70, 0.00, 0.02),
     "goz":        ((0.10, 0.06, 0.04), 0.00, 0.85, 0.00, 0.00),
 }
@@ -210,6 +217,41 @@ def fix_normals(obj):
     obj.data.polygons.foreach_set("use_smooth", [False] * len(obj.data.polygons))
 
 
+def crisp(obj, width=0.0018, angle=38):
+    """Sert parça: köşelere ince pah, geri kalanı yumuşak gölge. Işık köşede parlar, yüzey kırık görünmez."""
+    activate([obj])
+    mod = obj.modifiers.new("Pah", "BEVEL")
+    mod.width, mod.segments, mod.limit_method, mod.angle_limit = width, 1, "ANGLE", math.radians(angle)
+    mod.harden_normals = False
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+    obj.data.set_sharp_from_angle(angle=math.radians(angle + 8))
+
+
+def field_normals(obj, field, nudge=0.22, h=0.0012):
+    """Gölgelemeyi üçgenlerden değil alanın kendisinden al: az üçgenle pürüzsüz yüzey, kesik yerler keskin kalır."""
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    co = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    vi = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get("vertex_index", vi)
+    at = np.empty((len(mesh.loops), 3), dtype=np.float32)
+    flat = np.empty_like(at)
+    for p in mesh.polygons:
+        for k in p.loop_indices:
+            at[k] = p.center
+            flat[k] = p.normal
+    p = co[vi] * (1 - nudge) + at * nudge
+    g = np.stack([field(p + np.eye(3, dtype=np.float32)[i] * h) - field(p - np.eye(3, dtype=np.float32)[i] * h) for i in range(3)], -1)
+    g /= np.linalg.norm(g, axis=-1, keepdims=True) + 1e-9
+    bad = (g * flat).sum(-1) < 0.35
+    g[bad] = flat[bad]
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    mesh.normals_split_custom_set(g.tolist())
+
+
 def activate(objs):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -302,13 +344,14 @@ def finish(objs, name, path):
     return m
 
 
-def export(objs, path):
+def export(objs, path, animated=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     activate(objs)
     bpy.ops.export_scene.fbx(
         filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
         object_types={"MESH", "ARMATURE", "EMPTY"}, use_mesh_modifiers=True, mesh_smooth_type="FACE",
-        add_leaf_bones=False, bake_anim=False, path_mode="STRIP", primary_bone_axis="Y", secondary_bone_axis="X")
+        add_leaf_bones=False, bake_anim=animated, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True,
+        bake_anim_step=1, bake_anim_simplify_factor=0, path_mode="STRIP", primary_bone_axis="Y", secondary_bone_axis="X")
     print(os.path.relpath(path, ROOT), tris([o for o in objs if o.type == "MESH"]), "üçgen")
 
 
