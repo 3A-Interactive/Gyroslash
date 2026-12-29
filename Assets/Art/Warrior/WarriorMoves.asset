@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Gyroslash.Enemy.EnemyMoveSet
   idle: {fileID: -623603649343465320, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
   walk: {fileID: -1609281748187839663, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-  walkSpeed: 1.15
+  walkSpeed: 1
   guardLeft: {fileID: -3545652582204683642, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
   guardRight: {fileID: -7653847362332097697, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
   guardUp: {fileID: 8195394017938382407, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
@@ -24,43 +24,43 @@ MonoBehaviour:
   knockOut: {fileID: 837255572769927147, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
   knockOutKnees: 0.5
   strikes:
-  - side: 0
+  - side: 145
     clip: {fileID: 723096430288179899, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
-  - side: 35
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 180
     clip: {fileID: 1963079803359675471, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
   - side: 90
     clip: {fileID: -626948583029366203, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
-  - side: 145
-    clip: {fileID: -8206857311389296499, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
-  - side: 180
-    clip: {fileID: -4885119122951247324, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
   - side: 215
-    clip: {fileID: -4807389317913785953, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
+    clip: {fileID: -8206857311389296499, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
   - side: 270
-    clip: {fileID: -3206263651483497662, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
+    clip: {fileID: -4885119122951247324, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 0
+    clip: {fileID: -4807389317913785953, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
   - side: 325
+    clip: {fileID: -3206263651483497662, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
+  - side: 35
     clip: {fileID: 7896679309779607623, guid: 32f5a441b9cc6f53db0082f6aa2810b8, type: 3}
-    raised: 0.46
-    release: 0.84
-    contact: 1.06
+    raised: 0.42
+    release: 0.8
+    contact: 0.97
