@@ -8,7 +8,7 @@ import os
 import numpy as np
 from mathutils import Quaternion, Vector
 
-from spartali import ease, layer, mix, turn
+from spartali import ease, face, layer, mix, turn, upright
 
 RAISED, RELEASE, CONTACT, LENGTH = 0.42, 0.80, 0.97, 1.95
 
@@ -32,7 +32,9 @@ def clips(lib):
     loop = lib.length("Sword_Idle")
 
     def idle(t):
-        return lib.at("Sword_Idle", t % loop)
+        """Kaynak fazla çömelik; bacakları yarı yarıya ayakta duruşla karıştır, gövde dik kalsın."""
+        low = lib.at("Sword_Idle", t % loop)
+        return face(upright(layer(mix(low, lib.at("Idle_Shield_Loop", 0), .6), low), 10), .5)
 
     def stay(pose, side=.5, ahead=.30):
         """Hazır vuruşlar metrelerce ilerliyor; oyunda düşman yerinde durur, yalnızca bir adım üstüne gelir."""
@@ -47,11 +49,12 @@ def clips(lib):
             lean = ease(t / RAISED) * (1 - ease((t - CONTACT - .1) / .5))
             now = stay(lib.at(source, float(np.interp(t, *knots))))
             if source.startswith("Sword_Regular"):      # çok çömeliyor; oyuncunun göz hizasında kalsın
-                now = layer(mix(idle(t), now, .40), now)
+                now = layer(mix(idle(t), now, .25), now)
                 pitch = -20
             else:
                 pitch = 0
             pose = turn(now, roll=roll * lean, pitch=pitch * lean, legs=.25)
+            pose = face(upright(pose, 26), .6)      # iki büklüm olmasın, gözü oyuncuda kalsın
             k = ease(t / (RAISED * .8)) * (1 - ease((t - 1.32) / (LENGTH - 1.32)))
             return mix(idle(t), pose, k)
         return sample

@@ -296,6 +296,24 @@ def turn(pose, roll=0.0, yaw=0.0, pitch=0.0, legs=0.0):
     return hip, out
 
 
+def upright(pose, limit):
+    """Gövde dikeyden limit dereceden fazla yatıyorsa fazlasını geri al; kollar ve silah da birlikte doğrulur."""
+    hip, rot = pose
+    up = rot["Spine1"] @ Vector((0, 0, 1))
+    tilt = math.degrees(up.angle(Vector((0, 0, 1))))
+    if tilt <= limit:
+        return pose
+    # sert kesme yerine yumuşak: sınırın üstü beşte bire iner
+    back = Quaternion().slerp(up.rotation_difference(Vector((0, 0, 1))), 1 - (limit + (tilt - limit) * .2) / tilt)
+    return hip, {n: back @ r if bare(n) in UPPER else r for n, r in rot.items()}
+
+
+def face(pose, k):
+    """Başı oyuncuya çevir."""
+    hip, rot = pose
+    return hip, {n: r.slerp(Quaternion(), k if n == "Head" else k * .5) if n in ("Head", "Neck") else r for n, r in rot.items()}
+
+
 def main():
     import spartali_hareket
     ortak.reset()
@@ -408,7 +426,9 @@ def textures(o):
     im = np.where(b, np.clip(lum[..., None] * np.array([2.35, 1.62, .82], np.float32), 0, 1), im)
     greave = ((yy > 430) & (yy < 650) & (xx > 515) & (xx < 800)) | ((yy > 195) & (yy < 365) & (xx > 745) & (xx < 890))
     im = np.where(greave[..., None], np.clip(lum[..., None] * np.array([2.0, 1.45, .85], np.float32), 0, 1), im)
-    metal = np.where(bronze | greave, .75, 0.0)
+    im = np.clip(im, 0, 1) ** .74 * 1.04       # arena ışığı arkadan geliyor, ön yüz karanlıkta kalıyor
+    im = np.clip(im, 0, 1)
+    metal = np.where(bronze | greave, .55, 0.0)
     smooth = np.where(bronze | greave, .30 + lum * .5, np.where(skin, .28, .12))
     Image.fromarray((im * 255).astype(np.uint8)).save(OUT + "_D.png")
     mask = np.zeros((h, w, 4), np.uint8)

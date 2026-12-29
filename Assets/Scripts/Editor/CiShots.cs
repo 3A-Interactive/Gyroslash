@@ -108,9 +108,10 @@ namespace Gyroslash.EditorTools
                 var visual = Find<EnemyVisual>();
                 Debug.Log($"CIK {name} model={visual.Model?.name} poz={pose.enabled}");
                 if (!boss)
-                    for (var i = 0; i < 270; i++) { Film(); yield return 0; }
+                    for (var i = 0; i < 200; i++) { Film(); yield return 0; }
                 pose.enabled = false;
-                Find<EnemyCombatTelegraph>().HoldAttacks = true;
+                var brain = Find<EnemyCombatTelegraph>();
+                brain.enabled = false;
                 for (var i = 0; i < 30; i++) yield return 1;
                 Shot(name + "_bekle");
                 foreach (var side in boss ? new[] { 180f } : new[] { 180f, 0f, 90f, 35f, 215f, 270f })
@@ -127,6 +128,7 @@ namespace Gyroslash.EditorTools
                 for (var i = 0; i < 50; i++) { visual.KnockOut(i / 30f, true); if (!boss) Film(); yield return 1; }
                 Shot(name + "_dus", 640, 360, 80);
                 pose.enabled = true;
+                brain.enabled = true;
                 flow.ReturnToMenu();
                 yield return 10;
             }
