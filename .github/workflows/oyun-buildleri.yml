@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: oyun-buildleri-${{ github.ref }}
+  group: deneme-buildi-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -31,12 +31,11 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { ad: macOS, hedef: StandaloneOSX }
-          - { ad: Linux, hedef: StandaloneLinux64 }
           - { ad: Windows, hedef: StandaloneWindows64 }
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: 3f73ceaf4ebbe46d036187783340a54d6f18d8e8 # GEÇİCİ: PR 24 deneme build'i
           lfs: true
           persist-credentials: false
 
@@ -119,6 +118,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
+          archive: false
           name: ham-${{ matrix.ad }}
           path: Gyroslash-${{ matrix.ad }}.zip
           retention-days: 7
@@ -128,6 +128,7 @@ jobs:
   mac-imza:
     name: macOS imzası
     needs: build
+    if: false
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
