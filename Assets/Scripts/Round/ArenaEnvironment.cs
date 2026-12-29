@@ -294,7 +294,7 @@ namespace Gyroslash.Round
             BuildBraziers();
             BuildWallTorches();
             BuildProps();
-            PolishFighters();
+            PoseEnemy();
             BuildCrowd();
             BuildParticles();
             CaptureReflections();
@@ -396,24 +396,12 @@ namespace Gyroslash.Round
             _reflections = probe;
         }
 
-        /// <summary>
-        /// Asset Store modellerinin materyalleri repoda olmadığı için ayarları burada, çalışma anındaki kopyada yapılır.
-        /// Kılıcın modeline, pivotuna ve ölçüsüne dokunulmaz.
-        /// </summary>
-        private static void PolishFighters()
+        /// <summary>Düşmana dövüş duruşu verir.</summary>
+        private static void PoseEnemy()
         {
             var enemy = FindAnyObjectByType<EnemyVisual>();
             if (enemy != null && enemy.GetComponent<EnemyStance>() == null)
                 enemy.gameObject.AddComponent<EnemyStance>();
-
-            var sword = FindAnyObjectByType<Gyroslash.Phone.SwordController>();
-            var model = sword != null ? sword.transform.Find("SwordModel") : null;
-            if (model == null) return;
-            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                r.material.SetFloat("_Metallic", 0.55f);
-                r.material.SetFloat("_Smoothness", 0.62f);
-            }
         }
 
         private void BuildColosseum()

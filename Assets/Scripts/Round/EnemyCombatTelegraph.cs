@@ -192,7 +192,6 @@ namespace Gyroslash.Round
                 _rLower = anim.GetBoneTransform(HumanBodyBones.RightLowerArm);
                 _rHand = anim.GetBoneTransform(HumanBodyBones.RightHand);
                 _spine = anim.GetBoneTransform(HumanBodyBones.Spine);
-                ApplyEnemyMaterialFinish(anim.transform);
             }
 
             if (enemyVisual != null && enemyVisual.shield != null)
@@ -589,7 +588,8 @@ namespace Gyroslash.Round
             Guard.Configure(Profile.GuardMax, Profile.GuardBreakSeconds);
             _pressure.Reset();
             if (defense != null) defense.ApplyProfile(Profile, wave);
-            ApplyArmorTier(tier, wave);
+            // Savaşçı tahta, gladyatör mavi, şampiyon dikdörtgen, patron kırmızı-krem kalkan taşır.
+            ApplyArmorTier(tier, BossRound ? 1 : tier == 1 ? 0 : tier);
             if (enemyVisual != null && enemyVisual.animator != null)
                 enemyVisual.animator.transform.localScale = _bodyBaseScale * (BossRound ? BossScale : 1f);
             EnemyChanged?.Invoke(Profile);
@@ -606,43 +606,16 @@ namespace Gyroslash.Round
                 {
                     var part = parts[i];
                     var n = part.name;
-                    if (n.StartsWith("A1_"))
+                    var isTier = n.StartsWith("A1_") || n.StartsWith("A2_") || n.StartsWith("A3_");
+                    if (isTier)
                     {
-                        var on = _armorTier == 1;
+                        var on = n[1] - '0' == _armorTier;
                         part.gameObject.SetActive(on);
                         if (on) activated++;
-                    }
-                    else if (n.StartsWith("A2_"))
-                    {
-                        var on = _armorTier == 2;
-                        part.gameObject.SetActive(on);
-                        if (on) activated++;
-                    }
-                    else if (n.StartsWith("A3_"))
-                    {
-                        var on = _armorTier == 3;
-                        part.gameObject.SetActive(on);
-                        if (on) activated++;
-                    }
-                    else if (n == "Full_Helmets")
-                    {
-                        part.gameObject.SetActive(_armorTier == 2);
-                    }
-                    else if (n == "Hoods")
-                    {
-                        part.gameObject.SetActive(_armorTier == 3);
-                    }
-                    else if (n == "Hair")
-                    {
-                        part.gameObject.SetActive(_armorTier == 1);
                     }
                     else if (n == "Beard")
                     {
-                        part.gameObject.SetActive(_armorTier != 2);
-                    }
-                    else if (n == "Head_Equipments" || n == "Body_Equipments" || n == "Leg_Equipments" || n == "Hand_Equipments")
-                    {
-                        part.gameObject.SetActive(true);
+                        part.gameObject.SetActive(_armorTier != 2); // kapalı miğferin içinde kalmasın
                     }
                 }
             }
@@ -675,17 +648,10 @@ namespace Gyroslash.Round
             var tint = _armorTier == 1
                 ? Color.white
                 : _armorTier == 2
-                    ? new Color(0.60f, 0.65f, 0.74f)
+                    ? new Color(0.82f, 0.87f, 0.95f)
                     : BossRound
-                        ? new Color(0.95f, 0.76f, 0.28f)
-                        : new Color(0.92f, 0.45f, 0.34f);
-            var metallic = _armorTier == 1 ? 0.1f : _armorTier == 2 ? 0.55f : 0.65f;
-            for (var i = 0; i < _shieldMaterials.Count; i++)
-            {
-                var mat = _shieldMaterials[i];
-                if (mat == null) continue;
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
-            }
+                        ? new Color(1f, 0.86f, 0.52f)
+                        : new Color(1f, 0.84f, 0.76f);
             _shieldTint = tint;
             _shownGuard = -1f;
         }
@@ -703,20 +669,6 @@ namespace Gyroslash.Round
                 if (mat == null) continue;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
                 if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
-            }
-        }
-
-        private void ApplyEnemyMaterialFinish(Transform root)
-        {
-            var renderers = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            for (var i = 0; i < renderers.Length; i++)
-            {
-                var smr = renderers[i];
-                var mat = smr.material;
-                if (mat == null) continue;
-                _createdMaterials.Add(mat);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.36f);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.44f);
             }
         }
 
