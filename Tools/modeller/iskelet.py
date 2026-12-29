@@ -1,27 +1,20 @@
-"""Spartalı düşman: OpenGameArt'taki CC0 modele iskelet takar, Quaternius'un CC0 animasyonlarını ona aktarır.
+"""Dövüşçülerin iskeleti ve hareket aktarımı.
 
-python spartali.py <kaynak klasörü>
-Kaynak klasöründe: mesh.obj ve texture.png (opengameart.org/content/achilles-spartan-greek-warrior, gamekorp),
-UAL1.glb ve UAL2.glb (opengameart.org/content/universal-animation-library ve -2, Quaternius). Hepsi CC0.
-Ortam: BLEND=dosya önizleme için .blend de kaydeder.
+Quaternius'un CC0 animasyonları (UAL1.glb, UAL2.glb; bkz. Assets/Art/KAYNAKLAR.md) okunur, kemiklerin dinlenmeye göre
+dönüşü olarak bizim iskelete geçer. Body.hold iki eli silaha oturtur, böylece silahın yolu klipten bağımsız çizilebilir.
+Blender koordinatı: +Z yukarı, -Y ileri, +X düşmanın solu (oyuncunun ekranında sağ).
 """
-import json
 import math
 import os
-import sys
-
-import numpy as np
 
 import ortak
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-SRC = os.path.abspath(sys.argv[1])
-OUT = os.path.join(ortak.ART, "Warrior", "Warrior")
 FPS = 30
-SCALE = 0.0168 * 1.055          # tepeliksiz 1.82 m
+S = 1.055                       # J ölçüsünden metreye: tepeliksiz 1.82 m
 
-# ---------- İskelet: (baş, son), modelin kendi ölçüsünde; y öne doğru eksi ----------
+# ---------- İskelet: (baş, son, üst kemik) ----------
 J = {
     "Hips": ((0, .010, .950), (0, .010, 1.050), None),
     "Spine": ((0, .010, 1.050), (0, .010, 1.160), "Hips"),
@@ -45,9 +38,6 @@ SIDE = {
 for n, (a, b, p) in SIDE.items():
     for s, k in (("Left", 1), ("Right", -1)):
         J[s + n] = ((a[0] * k, *a[1:]), (b[0] * k, *b[1:]), s + p if p in SIDE else p)
-RADIUS = {"Hips": .15, "Spine": .15, "Spine1": .15, "Chest": .16, "Neck": .06, "Head": .10, "Shoulder": .07, "UpperArm": .062, "LowerArm": .05,
-          "Hand": .045, "Fingers": .035, "FingerTips": .03, "UpperLeg": .09, "LowerLeg": .065, "Foot": .06, "Toes": .05}
-
 # Kaynak kemikler
 U = {"Hips": "hips", "Spine": "spine.001", "Spine1": "spine.002", "Chest": "spine.003", "Neck": "neck", "Head": "head"}
 for s, k in (("Left", "L"), ("Right", "R")):
@@ -56,98 +46,8 @@ for s, k in (("Left", "L"), ("Right", "R")):
 ALIGN = {"UpperArm": "LowerArm", "LowerArm": "Hand", "UpperLeg": "LowerLeg", "LowerLeg": "Foot"}
 
 
-def build_mesh():
-    bpy.ops.wm.obj_import(filepath=os.path.join(SRC, "mesh.obj"))
-    o = next(x for x in bpy.data.objects if x.type == "MESH")
-    o.data.transform(o.matrix_world)
-    o.matrix_world = Matrix()
-    co = np.array([v.co for v in o.data.vertices])
-    co = (co - [(co[:, 0].min() + co[:, 0].max()) / 2, 0, co[:, 2].min()]) * 0.0168
-    o.data.vertices.foreach_set("co", co.ravel())
-    o.name = "Body"
-    return o, co
-
-
-def components(mesh, n):
-    par = list(range(n))
-
-    def find(a):
-        while par[a] != a:
-            par[a] = par[par[a]]
-            a = par[a]
-        return a
-    for e in mesh.edges:
-        par[find(e.vertices[0])] = find(e.vertices[1])
-    groups = {}
-    for i in range(n):
-        groups.setdefault(find(i), []).append(i)
-    return [np.array(g) for g in groups.values()]
-
-
-def weights(o, co):
-    names = list(J)
-    W = np.zeros((len(co), len(names)))
-    dist = np.zeros_like(W)
-    for j, n in enumerate(names):
-        a, b = np.array(J[n][0]), np.array(J[n][1])
-        t = np.clip(((co - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-        dist[:, j] = np.linalg.norm(co - (a + t[:, None] * (b - a)), axis=1) / RADIUS[n.replace("Left", "").replace("Right", "")]
-        if n.startswith("Left"):
-            dist[co[:, 0] < -0.005, j] = 99
-        if n.startswith("Right"):
-            dist[co[:, 0] > 0.005, j] = 99
-    W = 1 / np.maximum(dist, 0.05) ** 5
-    idx = {n: i for i, n in enumerate(names)}
-    arms = [idx[s + n] for s in ("Left", "Right") for n in ("UpperArm", "LowerArm", "Hand", "Fingers", "FingerTips")]
-    legs = [idx[s + n] for s in ("Left", "Right") for n in ("UpperLeg", "LowerLeg", "Foot", "Toes")]
-    low = co[:, 2] < 0.95
-    W[np.ix_(low & (np.abs(co[:, 0]) < 0.33), arms)] = 0        # kollar yanda dururken bacağı çekmesin
-    W[np.ix_(co[:, 2] > 1.02, legs)] = 0
-
-    def only(v, **share):
-        W[v] = 0
-        for n, x in share.items():
-            W[v, idx[n]] = x
-    for v in components(o.data, len(co)):
-        lo, hi = co[v].min(0), co[v].max(0)
-        side = "Left" if lo[0] > 0 else "Right"
-        if lo[2] > 1.45:
-            only(v, Head=1)                                                     # miğfer, tepelik
-        elif hi[0] - lo[0] < .20 and lo[2] > 1.04 and hi[2] < 1.22 and abs(lo[0] + hi[0]) > .5:
-            only(v, **{side + "LowerArm": 1})                                   # bileklik
-        elif lo[2] > .12 and hi[2] < .44:
-            only(v, **{side + "LowerLeg": 1})                                   # baldırlık
-        elif hi[2] < .10:
-            t = np.clip((-.055 - co[v, 1]) / .05, 0, 1)                         # sandalet
-            only(v, **{side + "Foot": 1 - t, side + "Toes": t})
-        elif lo[1] > .11 and hi[2] > 1.3 and lo[2] < .8:                        # pelerin
-            t = np.clip((1.36 - co[v, 2]) / .6, 0, 1)
-            only(v, Chest=(1 - t) ** 2, Spine1=2 * t * (1 - t), Hips=t ** 2)
-        elif hi[2] < 1.0 and lo[2] > .5:                                        # etek ve kayışlar
-            z, x = co[v, 2], co[v, 0]
-            t = np.clip((.93 - z) / .36, 0, 1) * .85
-            left = np.clip(.5 + x / .16, 0, 1)
-            only(v, Hips=1 - t, LeftUpperLeg=t * left, RightUpperLeg=t * (1 - left))
-        elif hi[2] - lo[2] < .24 and lo[2] > 1.18 and hi[0] - lo[0] < .25:      # kol kumaşı
-            W[np.ix_(v, [idx["Spine"], idx["Spine1"], idx["Hips"]])] = 0
-        elif len(v) < 200 and lo[2] > .80 and hi[2] < 1.45:                     # göğüs zırhı, kemer: kolla esnemesin
-            W[np.ix_(v, arms)] = 0
-            W[np.ix_(v, legs)] = 0
-            if lo[2] > 1.15 and hi[0] - lo[0] > .4:                             # omuzluk
-                t = np.clip((np.abs(co[v, 0]) - .13) / .10, 0, 1) * .55
-                for s, m in (("Left", co[v, 0] > 0), ("Right", co[v, 0] < 0)):
-                    W[v] = np.where(m[:, None], W[v] / W[v].sum(1, keepdims=True) * (1 - t)[:, None], W[v])
-                    W[v, idx[s + "UpperArm"]] = np.where(m, t, W[v, idx[s + "UpperArm"]])
-    drop = np.argsort(-W, axis=1)[:, 4:]
-    np.put_along_axis(W, drop, 0, 1)
-    W /= W.sum(1, keepdims=True)
-    for j, n in enumerate(names):
-        g = o.vertex_groups.new(name=n)
-        for i in np.nonzero(W[:, j] > .01)[0]:
-            g.add([int(i)], float(W[i, j]), "REPLACE")
-
-
-def skeleton():
+def skeleton(tip=.62):
+    """tip: silahın ucu tutma noktasından kaç metre ileride."""
     rig = bpy.data.objects.new("Rig", bpy.data.armatures.new("Rig"))
     bpy.context.collection.objects.link(rig)
     ortak.activate([rig])
@@ -155,18 +55,22 @@ def skeleton():
     eb = rig.data.edit_bones
     for n, (a, b, p) in J.items():
         e = eb.new(n)
-        e.head, e.tail = Vector(a) * 1.055, Vector(b) * 1.055
+        e.head, e.tail = Vector(a) * S, Vector(b) * S
         if p:
             e.parent = eb[p]
     for s in ("Left", "Right"):
         palm = grip_point(s)
         for n in ("WeaponMount",) if s == "Right" else ("ShieldMount",):
             e = eb.new(n)
-            at = palm if s == "Right" else (Vector(J[s + "LowerArm"][1]) * 1.055).lerp(palm, .1) + back_of_hand(s) * .075
+            at = palm if s == "Right" else (Vector(J[s + "LowerArm"][1]) * S).lerp(palm, .1) + back_of_hand(s) * .075
             e.head, e.tail = at, at + Vector((0, 0, .05))
             e.parent = eb[s + "Hand"]
+    e = eb.new("OffhandMount")
+    e.head = grip_point("Left")
+    e.tail = e.head + Vector((0, 0, .05))
+    e.parent = eb["LeftHand"]
     e = eb.new("WeaponTip")
-    e.head = grip_point("Right") + THUMB["Right"] * .62
+    e.head = grip_point("Right") + THUMB["Right"] * tip
     e.tail = e.head + Vector((0, 0, .05))
     e.parent = eb["RightHand"]
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -194,7 +98,7 @@ def back_of_hand(s):
 
 def grip_point(s):
     along, thumb, back = hand_axes(s)
-    return Vector(J[s + "Fingers"][0]) * 1.055 - back * .032
+    return Vector(J[s + "Fingers"][0]) * S - back * .032
 
 
 # ---------- Hazır animasyonları okuma ----------
@@ -202,11 +106,11 @@ def grip_point(s):
 class Library:
     """Kaynak klipler: her kare için kemiklerin dinlenmeye göre dönüşü ve kalçanın yeri."""
 
-    def __init__(self):
+    def __init__(self, folder):
         self.clips = {}
         for f in ("UAL1.glb", "UAL2.glb"):
             before, acts = set(bpy.data.objects), set(bpy.data.actions)
-            bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, f))
+            bpy.ops.import_scene.gltf(filepath=os.path.join(folder, f))
             new = [o for o in bpy.data.objects if o not in before]
             rig = next(o for o in new if o.type == "ARMATURE")
             pre = "DEF-" if "DEF-hips" in rig.data.bones else ""
@@ -314,39 +218,117 @@ def face(pose, k):
     return hip, {n: r.slerp(Quaternion(), k if n == "Head" else k * .5) if n in ("Head", "Neck") else r for n, r in rot.items()}
 
 
-def main():
-    import spartali_hareket
-    ortak.reset()
-    lib = Library()
-    if "LISTE" in os.environ:
-        print({k: round(lib.length(k), 2) for k in lib.clips})
-    o, co = build_mesh()
-    weights(o, co)
-    o.data.transform(Matrix.Scale(1.055, 4))
-    rig = skeleton()
-    m = o.modifiers.new("Armature", "ARMATURE")
-    m.object = rig
-    o.parent = rig
-    ortak.activate([o])
-    bpy.ops.object.shade_auto_smooth(angle=math.radians(50)) if False else o.data.shade_smooth()
-    textures(o)
-    table = bake(rig, lib, spartali_hareket.clips(lib))
-    if os.environ.get("BLEND"):
-        bpy.ops.file.pack_all()
-        bpy.ops.wm.save_as_mainfile(filepath=os.environ["BLEND"])
-    ortak.export([rig, o], OUT + ".fbx", animated=True)
-    info(rig, table)
+def reflect(pose):
+    """Pozun aynadaki hali: sağ el sol olur."""
+    hip, rot = pose
+    swap = {n: n.replace("Left", "Right") if "Left" in n else n.replace("Right", "Left") for n in rot}
+    return Vector((-hip.x, hip.y, hip.z)), {n: Quaternion((rot[m].w, rot[m].x, -rot[m].y, -rot[m].z)) for n, m in swap.items()}
 
 
-def bake(rig, lib, clips):
+class Body:
+    """Pozu kemik yerlerine çevirir ve elleri silaha oturtur."""
+
+    def __init__(self, lib):
+        self.align = {}
+        for n in U:
+            q = Quaternion()
+            if n in lib.dirs:
+                tail = J[side(n) + ALIGN[bare(n)]][0] if bare(n) in ALIGN else J[n][1]
+                q = (Vector(tail) - Vector(J[n][0])).normalized().rotation_difference(lib.dirs[n])
+            self.align[n] = q
+        self.height = J["Hips"][0][2] * S / lib.hip.z
+        self.at = {n: Vector(J[n][0]) * S for n in J}
+
+    def solve(self, pose):
+        """Kemiklerin dünya dönüşü (dinlenmeye göre) ve başlarının yeri."""
+        hip, rot = pose
+        turn_, place = {}, {}
+        for n in J:
+            if n not in U:
+                continue
+            turn_[n] = rot[n] @ self.align[n]
+            p = J[n][2]
+            place[n] = place[p] + turn_[p] @ (self.at[n] - self.at[p]) if p else self.at[n] + hip * self.height
+        return turn_, place
+
+    def reach(self, s):
+        up, low = self.at[s + "LowerArm"] - self.at[s + "UpperArm"], self.at[s + "Hand"] - self.at[s + "LowerArm"]
+        return up, low
+
+    def arm(self, s, turn_, place, grip, axis, elbow):
+        """Eli grip noktasına, başparmağı axis yönüne getiren üç kemiğin dönüşü. Yetişmezse None."""
+        up, low = self.reach(s)
+        a, b = up.length, low.length
+        root = place[s + "UpperArm"]
+        palm = grip_point(s) - self.at[s + "Hand"]
+        lower = turn_["Chest"].copy()
+        for _ in range(6):
+            hand = (lower @ THUMB[s]).rotation_difference(axis) @ lower
+            d = grip - hand @ palm - root
+            far = d.length
+            reachable = far < (a + b) * .995
+            c = min(max(far, abs(a - b) + .02), (a + b) * .995)
+            d = d.normalized()
+            pole = elbow - d * elbow.dot(d)
+            pole = pole.normalized() if pole.length > .01 else Vector((0, 0, -1))
+            k = (a * a + c * c - b * b) / (2 * a * c)
+            bend = d * k + pole * math.sqrt(max(0, 1 - k * k))
+            joint = root + bend * a
+            fore = (root + d * c - joint).normalized()
+            chest = turn_["Chest"]
+            upper = (chest @ up).rotation_difference(bend) @ chest
+            lower = (upper @ low).rotation_difference(fore) @ upper
+        return dict(zip((s + "UpperArm", s + "LowerArm", s + "Hand"), (upper, lower, hand))), reachable
+
+    def hold(self, pose, grip, axis, left=None, k=1.0, kl=None):
+        """Sağ el silahın tutma noktasında, sol el (varsa) sapın left metre ilerisinde.
+
+        grip göğüs kemiğine göre, dünya ekseninde. k: 0 klibin kendi kolu, 1 silahın yolu. kl: sol el için ayrı pay."""
+        kl = k if kl is None else kl
+        if k <= 0 and kl <= 0:
+            return pose
+        turn_, place = self.solve(pose)
+        axis = Vector(axis).normalized()
+        g = place["Chest"] + Vector(grip)
+        hands = {}
+        for i in range(12):         # yetişmiyorsa silahı omza doğru çek
+            hands, ok = self.arm("Right", turn_, place, g, axis, Vector((-.75, .15, -.7)))
+            if ok:
+                break
+            g = g.lerp(place["RightUpperArm"], .06)
+        share = {n: k for n in hands}
+        if left is not None:
+            for step in range(24):  # sol el sapın üstünde kayabilir
+                shift = (step + 1) // 2 * .025 * (1 if step % 2 else -1)
+                if left + shift < .12:
+                    continue
+                more, ok = self.arm("Left", turn_, place, g + axis * (left + shift), axis, Vector((.75, .15, -.7)))
+                if ok:
+                    break
+            hands.update(more)
+            share.update({n: kl for n in more})
+        out = dict(pose[1])
+        for n, q in hands.items():
+            out[n] = out[n].slerp(q @ self.align[n].inverted(), share[n])
+        return pose[0], out
+
+    def point(self, pose, axis, k=1.0):
+        """Yalnızca sağ bileği çevir: elde sarkan silah bu yöne uzansın."""
+        turn_, _ = self.solve(pose)
+        q = (turn_["RightHand"] @ THUMB["Right"]).rotation_difference(Vector(axis).normalized()) @ turn_["RightHand"]
+        out = dict(pose[1])
+        out["RightHand"] = out["RightHand"].slerp(q @ self.align["RightHand"].inverted(), k)
+        return pose[0], out
+
+    def tip(self, pose, length, s="Right"):
+        turn_, place = self.solve(pose)
+        h = s + "Hand"
+        return place[h] + turn_[h] @ (grip_point(s) - self.at[h] + THUMB[s] * length)
+
+
+def bake(rig, body, clips):
     rest = {b.name: b.matrix_local.to_quaternion() for b in rig.data.bones}
     parent = {b.name: b.parent.name if b.parent else None for b in rig.data.bones}
-    align = {}
-    for n in U:
-        if n in lib.dirs:
-            tail = J[side(n) + ALIGN[bare(n)]][0] if bare(n) in ALIGN else J[n][1]
-            align[n] = (Vector(tail) - Vector(J[n][0])).normalized().rotation_difference(lib.dirs[n])
-    height = J["Hips"][0][2] * 1.055 / lib.hip.z
     action = bpy.data.actions.new("Hareketler")
     rig.animation_data_create()
     rig.animation_data.action = action
@@ -366,7 +348,7 @@ def bake(rig, lib, clips):
             world = {}
             for n in J:
                 if n in U:
-                    world[n] = delta[n] @ align.get(n, Quaternion()) @ rest[n]
+                    world[n] = delta[n] @ body.align[n] @ rest[n]
                 else:
                     p = parent[n]
                     world[n] = world[p] @ rest[p].inverted() @ grip[n] @ rest[n]
@@ -379,7 +361,7 @@ def bake(rig, lib, clips):
                 b.rotation_quaternion = q
                 b.keyframe_insert("rotation_quaternion", frame=start + i)
                 if n == "Hips":
-                    b.location = rest[n].inverted() @ (hip * height)
+                    b.location = rest[n].inverted() @ (hip * body.height)
                     b.keyframe_insert("location", frame=start + i)
         table[name] = dict(first=start, last=start + count, loop=loop, **marks)
         start += count + 10
@@ -389,55 +371,17 @@ def bake(rig, lib, clips):
     return table
 
 
-def info(rig, table):
-    bpy.context.scene.frame_set(table.get("Idle", next(iter(table.values())))["first"])
+def grips(rig, table):
+    """Bekleme duruşunun ilk karesinde ellerin yönü, Unity ekseninde: silah ve kalkan buna göre takılır."""
+    bpy.context.scene.frame_set(table["Idle"]["first"])
     bpy.context.view_layer.update()
 
     def now(bone, v):
         b = rig.pose.bones[bone]
         d = b.matrix.to_quaternion() @ rig.data.bones[bone].matrix_local.to_quaternion().inverted() @ v
         return [-d.x, d.z, -d.y]                    # Unity: x düşmanın sağı, y yukarı, z ileri
-    al, th, bk = hand_axes("Right")
-    al2, th2, bk2 = hand_axes("Left")
-    data = dict(kind=1, normalOnly=[], bossOnly=[],
-                props=[dict(path="Assets/Art/Weapons/Sword", bone="WeaponMount", up=now("RightHand", th), forward=now("RightHand", al), scale=.82, guard=False),
-                       dict(path="Assets/Art/Weapons/Shields", bone="ShieldMount", up=now("LeftHand", th2), forward=now("LeftHand", bk2), scale=.92, guard=True,
-                            normal="ShieldVariant_1", boss="ShieldVariant_1")],
-                clips=[dict(name=n, **t) for n, t in table.items()])
-    with open(OUT + ".json", "w") as f:
-        json.dump(data, f, indent=1)
-
-
-def textures(o):
-    """Zeytin rengi teni düzelt, tuncu ısıt; metal ve parlaklık haritasını renkten çıkar."""
-    from PIL import Image
-    im = np.asarray(Image.open(os.path.join(SRC, "texture.png")).convert("RGB")).astype(np.float32) / 255
-    h, w, _ = im.shape
-    yy, xx = np.mgrid[0:h, 0:w]
-    yy, xx = yy / h * 1100, xx / w * 1100
-    lum = im @ np.array([.3, .59, .11], np.float32)
-    olive = np.clip((im[..., 1] - im[..., 2] - .06) / .10, 0, 1) * np.clip((im[..., 1] - im[..., 0] + .05) / .05, 0, 1)
-    skin = (yy < 780) & (xx < 560)
-    tan = np.stack([np.clip(lum * 1.62, 0, 1), np.clip(lum * 1.10, 0, 1), np.clip(lum * .80, 0, 1)], -1)
-    k = (olive * skin)[..., None]
-    im = im * (1 - k) + tan * k
-    bronze = ((yy > 750) & (xx < 400) & ~((yy < 890) & (xx > 145))) | ((yy > 800) & (yy < 985) & (xx > 400) & (xx < 650))
-    b = bronze[..., None]
-    im = np.where(b, np.clip(lum[..., None] * np.array([2.35, 1.62, .82], np.float32), 0, 1), im)
-    greave = ((yy > 430) & (yy < 650) & (xx > 515) & (xx < 800)) | ((yy > 195) & (yy < 365) & (xx > 745) & (xx < 890))
-    im = np.where(greave[..., None], np.clip(lum[..., None] * np.array([2.0, 1.45, .85], np.float32), 0, 1), im)
-    im = np.clip(im, 0, 1) ** .74 * 1.04       # arena ışığı arkadan geliyor, ön yüz karanlıkta kalıyor
-    im = np.clip(im, 0, 1)
-    metal = np.where(bronze | greave, .55, 0.0)
-    smooth = np.where(bronze | greave, .30 + lum * .5, np.where(skin, .28, .12))
-    Image.fromarray((im * 255).astype(np.uint8)).save(OUT + "_D.png")
-    mask = np.zeros((h, w, 4), np.uint8)
-    mask[..., 0] = metal * 255
-    mask[..., 3] = np.clip(smooth, 0, 1) * 255
-    Image.fromarray(mask).save(OUT + "_M.png")
-    o.data.materials.clear()
-    ortak.finish([o], "Warrior", OUT)
-
-
-if __name__ == "__main__":
-    main()
+    out = {}
+    for s in ("Left", "Right"):
+        along, thumb, back = hand_axes(s)
+        out[s] = dict(up=now(s + "Hand", thumb), forward=now(s + "Hand", along), back=now(s + "Hand", back))
+    return out

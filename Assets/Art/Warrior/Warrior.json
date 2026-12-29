@@ -1,7 +1,12 @@
 {
  "kind": 1,
- "normalOnly": [],
- "bossOnly": [],
+ "size": 1.0,
+ "normalOnly": [
+  "Body"
+ ],
+ "bossOnly": [
+  "Boss"
+ ],
  "props": [
   {
    "path": "Assets/Art/Weapons/Arms",
@@ -19,7 +24,7 @@
    "scale": 1.0,
    "guard": false,
    "normal": "Axe",
-   "boss": "Axe"
+   "boss": "GreatAxe"
   },
   {
    "path": "Assets/Art/Weapons/Arms",
@@ -37,7 +42,7 @@
    "scale": 1.0,
    "guard": true,
    "normal": "RoundShield",
-   "boss": "RoundShield"
+   "boss": "GoldShield"
   }
  ],
  "clips": [
@@ -55,7 +60,7 @@
    "speed": 1.0
   },
   {
-   "name": "Strike_145",
+   "name": "Strike_0",
    "first": 110,
    "last": 168,
    "loop": false,
@@ -64,7 +69,7 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_180",
+   "name": "Strike_45",
    "first": 178,
    "last": 236,
    "loop": false,
@@ -73,7 +78,7 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_90",
+   "name": "Strike_135",
    "first": 246,
    "last": 304,
    "loop": false,
@@ -82,7 +87,7 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_215",
+   "name": "Strike_180",
    "first": 314,
    "last": 372,
    "loop": false,
@@ -91,7 +96,7 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_270",
+   "name": "Strike_225",
    "first": 382,
    "last": 440,
    "loop": false,
@@ -100,7 +105,7 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_0",
+   "name": "Strike_270",
    "first": 450,
    "last": 508,
    "loop": false,
@@ -109,7 +114,7 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_325",
+   "name": "Strike_315",
    "first": 518,
    "last": 576,
    "loop": false,
@@ -118,54 +123,45 @@
    "contact": 0.97
   },
   {
-   "name": "Strike_35",
-   "first": 586,
-   "last": 644,
-   "loop": false,
-   "raised": 0.42,
-   "release": 0.8,
-   "contact": 0.97
-  },
-  {
    "name": "GuardLeft",
-   "first": 654,
-   "last": 675,
+   "first": 586,
+   "last": 607,
    "loop": false
   },
   {
    "name": "GuardRight",
-   "first": 685,
-   "last": 706,
+   "first": 617,
+   "last": 638,
    "loop": false
   },
   {
    "name": "GuardUp",
-   "first": 716,
-   "last": 737,
+   "first": 648,
+   "last": 669,
    "loop": false
   },
   {
    "name": "Dodge",
-   "first": 747,
-   "last": 763,
+   "first": 679,
+   "last": 695,
    "loop": false
   },
   {
    "name": "Stagger",
-   "first": 773,
-   "last": 818,
+   "first": 705,
+   "last": 750,
    "loop": false
   },
   {
    "name": "Daze",
-   "first": 828,
-   "last": 894,
+   "first": 760,
+   "last": 826,
    "loop": true
   },
   {
    "name": "KnockOut",
-   "first": 904,
-   "last": 955,
+   "first": 836,
+   "last": 887,
    "loop": false,
    "knees": 0.5
   }

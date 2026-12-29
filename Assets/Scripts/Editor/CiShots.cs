@@ -67,7 +67,7 @@ namespace Gyroslash.EditorTools
             foreach (var c in Camera.allCameras) if (c.cullingMask != 0) { Masks[c] = c.cullingMask; c.cullingMask = 0; }
             _ticks++;
             if (_ticks % 100 == 0) Debug.Log($"CIK tik {_ticks} {EditorApplication.timeSinceStartup:F0} sn");
-            if (EditorApplication.timeSinceStartup > 1500) { Debug.Log("CIK süre doldu"); EditorApplication.Exit(1); return; }
+            if (EditorApplication.timeSinceStartup > 1100) { Debug.Log("CIK süre doldu"); EditorApplication.Exit(1); return; }
             if (_wait-- > 0) return;
             _run ??= Script();
             try
@@ -95,31 +95,53 @@ namespace Gyroslash.EditorTools
             var flow = Find<GameFlow>();
             var round = Find<RoundManager>();
             StorySession.StartNew();
-            var fight = new FightDefinition("deneme", "Kapıdaki Adam", "", 10, EnemyKind.Warrior);
-            typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
-            Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
-            yield return 90;
-            for (var i = 0; i < 400 && round.Model.State != RoundState.Running; i++) yield return 1;
-            var pose = Find<EnemyPose>();
+            var qte = Find<QteRunner>();
+            var brain = Find<EnemyCombatTelegraph>();
             var visual = Find<EnemyVisual>();
-            yield return 150;       // yürüyüp yerine gelsin
-            pose.enabled = false;
-            Find<EnemyCombatTelegraph>().enabled = false;
-            foreach (var kind in new[] { 1, 2 })
-            {
-                visual.Show(kind, false, 1f);
-                Debug.Log($"CIK {kind} model={visual.Model?.name}");
-                for (var i = 0; i < 40; i++) yield return 0;
-                Shot($"tip{kind}_bekle", 1920, 1080, 90);
-                foreach (var side in new[] { 145f, 90f, 270f, 0f })
-                    for (var i = 0; i < 58; i++)
+            foreach (var boss in new[] { false, true })
+                for (var kind = 1; kind <= 5; kind++)
+                {
+                    StorySession.StartNew();
+                    var tag = (boss ? "patron" : "tip") + kind;
+                    var fight = new FightDefinition("deneme", "Deneme", "", 10, (EnemyKind)kind);
+                    typeof(FightDefinition).GetProperty("IsBoss").SetValue(fight, boss);
+                    typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
+                    Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
+                    yield return 60;
+                    for (var i = 0; i < 400 && round.Model.State != RoundState.Running; i++) yield return 1;
+                    Debug.Log($"CIK {tag} model={visual.Model?.name} tarz={brain.Kind} patron={brain.BossRound} durum={round.Model.State}");
+                    var shot = false;
+                    var prompts = 0;
+                    var open = false;
+                    for (var i = 0; i < 170; i++)
                     {
-                        visual.Attack(side, i / 30f, 1f);
-                        if (i is 16 or 27 or 29 or 31) Shot($"tip{kind}_v{side}_{i}", 960, 540, 85);
+                        if (qte.IsOpen && !open) prompts++;
+                        open = qte.IsOpen;
+                        if (open && !shot && qte.Progress > 0.55f)
+                        {
+                            shot = true;
+                            Debug.Log($"CIK {tag} ok={qte.Angle} yan={brain.StrikeSide} {qte.Label}");
+                            Shot(tag + "_ok", 1920, 1080, 90);
+                        }
+                        // ilk vuruş insin, sonrakileri oyuncu karşılasın
+                        if (open && prompts > 1 && qte.Progress > 0.7f) Call(brain, "OnPromptCut", QteKind.Attack, qte.Angle, (long)i);
+                        if (!boss || i > 60) Film();
                         yield return 0;
                     }
-                for (var i = 0; i < 20; i++) yield return 0;
-            }
+                    if (kind == 2)
+                    {
+                        brain.Guard.Drain(9999f);
+                        Call(brain, "OpenGuard");
+                        round.AnnounceGuardBreak();
+                        for (var i = 0; i < 16; i++) { Film(); yield return 0; }
+                        Shot(tag + "_gard", 1920, 1080, 90);
+                    }
+                    if (!boss && kind == 5)
+                        for (var i = 0; i < 50; i++) { Find<EnemyPose>().enabled = false; visual.KnockOut(i / 30f, false); Film(); yield return 0; }
+                    Find<EnemyPose>().enabled = true;
+                    flow.ReturnToMenu();
+                    yield return 40;
+                }
         }
 
         static int _film;

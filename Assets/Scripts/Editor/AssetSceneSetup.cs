@@ -88,6 +88,7 @@ namespace Gyroslash.EditorTools
         sealed class EnemyInfo
         {
             public int kind;
+            public float size = 1f;
             public string[] normalOnly, bossOnly;
             public PropInfo[] props;
             public ClipInfo[] clips;
@@ -152,12 +153,13 @@ namespace Gyroslash.EditorTools
             model.normalOnly = normal.Except(boss).ToArray();
             model.bossOnly = boss.Except(normal).ToArray();
             foreach (var part in model.bossOnly) part.SetActive(false);
+            body.transform.localScale *= info.size;     // silah da gövdeyle büyür, eller sapta kalır
         }
 
         static Vector3 Vector(float[] v) => new Vector3(v[0], v[1], v[2]);
 
         static List<GameObject> Parts(Transform body, string[] prefixes) =>
-            body.Cast<Transform>().Where(t => prefixes.Any(p => t.name.StartsWith(p))).Select(t => t.gameObject).ToList();
+            body.GetComponentsInChildren<Transform>(true).Where(t => prefixes.Any(p => t.name.StartsWith(p))).Select(t => t.gameObject).ToList();
 
         static EnemyMoveSet Moves(string path, ClipInfo[] infos)
         {
