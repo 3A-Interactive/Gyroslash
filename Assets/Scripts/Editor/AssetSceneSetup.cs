@@ -24,14 +24,14 @@ namespace Gyroslash.EditorTools
     {
         // Her düşmanın FBX'i yanında klip listesiyle (.json) gelir. İlki yoksa sahnede düşman olmaz, ötekiler eksik olabilir.
         static readonly string[] Enemies = { "Warrior", "Gladiator", "Spearman", "Daggers", "Hammerer" };
-        const string Shields = "Assets/Art/Weapons/Shields";
+        const string Arms = "Assets/Art/Weapons/Arms";     // düşmanların silah ve kalkanları
         const string Sword = "Assets/Art/Weapons/Sword";
         const string Sounds = "Assets/Audio/Sword/sword_";
 
         [MenuItem("Gyroslash/Dövüşçü Asset'lerini Sahneye Tak")]
         public static void Setup()
         {
-            ImportModel(Shields);
+            ImportModel(Arms);
             ImportModel(Sword);
 
             var visual = Object.FindAnyObjectByType<EnemyVisual>();
@@ -142,6 +142,7 @@ namespace Gyroslash.EditorTools
                 if (!string.IsNullOrEmpty(p.normal))
                     foreach (Transform variant in prop)
                     {
+                        variant.localPosition = Vector3.zero;
                         variant.gameObject.SetActive(variant.name == p.normal);
                         if (variant.name == p.normal) normal.Add(variant.gameObject);
                         if (variant.name == p.boss) boss.Add(variant.gameObject);

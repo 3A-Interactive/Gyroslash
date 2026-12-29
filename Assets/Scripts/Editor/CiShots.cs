@@ -95,42 +95,30 @@ namespace Gyroslash.EditorTools
             var flow = Find<GameFlow>();
             var round = Find<RoundManager>();
             StorySession.StartNew();
-            foreach (var boss in new[] { false, true })
+            var fight = new FightDefinition("deneme", "Kapıdaki Adam", "", 10, EnemyKind.Warrior);
+            typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
+            Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
+            yield return 90;
+            for (var i = 0; i < 400 && round.Model.State != RoundState.Running; i++) yield return 1;
+            var pose = Find<EnemyPose>();
+            var visual = Find<EnemyVisual>();
+            yield return 150;       // yürüyüp yerine gelsin
+            pose.enabled = false;
+            Find<EnemyCombatTelegraph>().enabled = false;
+            foreach (var kind in new[] { 1, 2 })
             {
-                var name = boss ? "patron" : "savasci";
-                var fight = new FightDefinition("deneme", "Kapıdaki Adam", "", 10, EnemyKind.Warrior);
-                typeof(FightDefinition).GetProperty("IsBoss").SetValue(fight, boss);
-                typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
-                Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
-                yield return 90;
-                for (var i = 0; i < 400 && round.Model.State != RoundState.Running; i++) yield return 1;
-                var pose = Find<EnemyPose>();
-                var visual = Find<EnemyVisual>();
-                Debug.Log($"CIK {name} model={visual.Model?.name} poz={pose.enabled}");
-                if (!boss)
-                    for (var i = 0; i < 200; i++) { Film(); yield return 0; }
-                pose.enabled = false;
-                var brain = Find<EnemyCombatTelegraph>();
-                brain.enabled = false;
-                for (var i = 0; i < 30; i++) yield return 1;
-                Shot(name + "_bekle");
-                foreach (var side in boss ? new[] { 180f } : new[] { 180f, 0f, 90f, 35f, 215f, 270f })
+                visual.Show(kind, false, 1f);
+                Debug.Log($"CIK {kind} model={visual.Model?.name}");
+                for (var i = 0; i < 40; i++) yield return 0;
+                Shot($"tip{kind}_bekle", 1920, 1080, 90);
+                foreach (var side in new[] { 145f, 90f, 270f, 0f })
                     for (var i = 0; i < 58; i++)
                     {
                         visual.Attack(side, i / 30f, 1f);
-                        if (!boss) Film();
-                        if (i is 22 or 28 or 31) Shot($"{name}_v{side}_{i}", 640, 360, 80);
-                        yield return 1;
+                        if (i is 16 or 27 or 29 or 31) Shot($"tip{kind}_v{side}_{i}", 960, 540, 85);
+                        yield return 0;
                     }
-                for (var i = 0; i < 42; i++) { visual.Stagger(i / 30f, 1.5f); if (!boss) Film(); if (i == 15) Shot(name + "_sendele", 640, 360, 80); yield return 1; }
-                for (var i = 0; i < 50; i++) { visual.Daze(i / 30f); if (!boss) Film(); yield return 1; }
-                Shot(name + "_diz", 640, 360, 80);
-                for (var i = 0; i < 50; i++) { visual.KnockOut(i / 30f, true); if (!boss) Film(); yield return 1; }
-                Shot(name + "_dus", 640, 360, 80);
-                pose.enabled = true;
-                brain.enabled = true;
-                flow.ReturnToMenu();
-                yield return 10;
+                for (var i = 0; i < 20; i++) yield return 0;
             }
         }
 

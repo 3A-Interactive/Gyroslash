@@ -4,7 +4,7 @@
  "bossOnly": [],
  "props": [
   {
-   "path": "Assets/Art/Weapons/Sword",
+   "path": "Assets/Art/Weapons/Arms",
    "bone": "WeaponMount",
    "up": [
     0.795756459236145,
@@ -16,11 +16,13 @@
     -0.7710462212562561,
     -0.30728065967559814
    ],
-   "scale": 0.82,
-   "guard": false
+   "scale": 1.0,
+   "guard": false,
+   "normal": "Axe",
+   "boss": "Axe"
   },
   {
-   "path": "Assets/Art/Weapons/Shields",
+   "path": "Assets/Art/Weapons/Arms",
    "bone": "ShieldMount",
    "up": [
     0.6487978100776672,
@@ -32,10 +34,10 @@
     0.4883301854133606,
     0.4356198310852051
    ],
-   "scale": 0.92,
+   "scale": 1.0,
    "guard": true,
-   "normal": "ShieldVariant_1",
-   "boss": "ShieldVariant_1"
+   "normal": "RoundShield",
+   "boss": "RoundShield"
   }
  ],
  "clips": [
