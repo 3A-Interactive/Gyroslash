@@ -2,7 +2,7 @@
 
 **A first-person sword-fighting game where your phone is the sword.**
 
-[Türkçe](README.tr.md) · [Phone app](https://github.com/3A-Interactive/mobile-v2) · [Architecture](docs/ARCHITECTURE.md)
+[Türkçe](README.tr.md) · [Download](https://github.com/3A-Interactive/Gyroslash/releases/latest) · [Phone app](https://github.com/3A-Interactive/mobile-v2) · [Architecture](docs/ARCHITECTURE.md)
 
 ![Unity 6.6](https://img.shields.io/badge/Unity-6000.6.10f1-black?logo=unity)
 [![Tests](https://github.com/3A-Interactive/Gyroslash/actions/workflows/unity-testleri.yml/badge.svg?branch=main)](https://github.com/3A-Interactive/Gyroslash/actions/workflows/unity-testleri.yml)
@@ -67,11 +67,9 @@ flowchart LR
 
 ## Play
 
-Ready-made builds of the current version are not published yet. The builds under Releases are an early prototype without
-the story or the town, so for now run the game [from source](#build-from-source).
-
-1. Open the project in Unity and press Play.
-2. Install the [phone app](https://github.com/3A-Interactive/mobile-v2) on an Android 8.0+ phone.
+1. Download the game for Windows, macOS or Linux from the [latest release](https://github.com/3A-Interactive/Gyroslash/releases/latest). The release notes explain how to
+   install it on each system.
+2. Install the Android APK from the same release on a phone with Android 8.0 or newer.
 3. Put both on the same Wi-Fi or phone hotspot, and allow the game through the firewall if asked.
 4. Press **Kalibrasyon** (Calibration) in the game, point the phone forward like a sword, then press **Kalibrasyon** on the phone.
 

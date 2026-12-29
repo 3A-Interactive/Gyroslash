@@ -2,7 +2,7 @@
 
 **Telefonunu kılıç gibi tutup savurduğun birinci şahıs dövüş oyunu.**
 
-[English](README.md) · [Telefon uygulaması](https://github.com/3A-Interactive/mobile-v2) · [Mimari](docs/ARCHITECTURE.md)
+[English](README.md) · [İndir](https://github.com/3A-Interactive/Gyroslash/releases/latest) · [Telefon uygulaması](https://github.com/3A-Interactive/mobile-v2) · [Mimari](docs/ARCHITECTURE.md)
 
 ![Son patron saldırıyor, ok hangi yöne savuracağını gösteriyor](docs/images/arena-boss.jpg)
 
@@ -43,11 +43,9 @@ bir dizi gelir, hepsini tutturursan ayağa kalkarsın.
 
 ## Oyna
 
-Güncel sürümün hazır build'i henüz yayınlanmadı. Releases altındakiler hikâyesi ve kasabası olmayan eski bir
-prototip. Şimdilik oyunu [kaynaktan](#kaynaktan-derleme) çalıştır.
-
-1. Projeyi Unity'de aç, Play'e bas.
-2. [Telefon uygulamasını](https://github.com/3A-Interactive/mobile-v2) Android 8.0 veya üstü bir telefona kur.
+1. Oyunun Windows, macOS ya da Linux sürümünü [son release'ten](https://github.com/3A-Interactive/Gyroslash/releases/latest) indir. Her sistem için
+   kurulum adımları release notlarında.
+2. Aynı release'teki Android APK'sını Android 8.0 veya üstü bir telefona kur.
 3. İkisini aynı Wi-Fi'a ya da telefon hotspot'una bağla. Güvenlik duvarı sorarsa izin ver.
 4. Oyunda **Kalibrasyon**'a bas, telefonu kılıç gibi ileri tut, telefonda da **Kalibrasyon**'a bas.
 
