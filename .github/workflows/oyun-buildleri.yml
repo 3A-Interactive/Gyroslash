@@ -163,6 +163,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: '*-*'
@@ -173,14 +177,7 @@ jobs:
         run: |
           mkdir cikti
           mv indir/ham-Windows/Gyroslash-Windows.zip indir/ham-Linux/Gyroslash-Linux.zip indir/imzali-macOS/Gyroslash-macOS.zip cikti/
-          (cd cikti && sha256sum ./*.zip > SHA256SUMS.txt)
-          cat > not.md <<'NOT'
-          **Windows:** zip'i aç, `Gyroslash.exe`. SmartScreen uyarırsa "Ek bilgi > Yine de çalıştır". Güvenlik duvarında özel ağa izin ver, telefon UDP 9000'den bağlanıyor.
-
-          **macOS:** zip'i aç, `Gyroslash.app`. Apple onaylı imza yok; ilk açılışta Sistem Ayarları > Gizlilik ve Güvenlik > "Yine de Aç".
-
-          **Linux:** zip'i aç, `./Gyroslash.x86_64`.
-
-          **Telefon uygulaması (Android):** https://github.com/3A-Interactive/mobile-v2/releases/latest
-          NOT
-          gh release create "$GITHUB_REF_NAME" cikti/* --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file not.md --generate-notes
+          # Telefon uygulaması da aynı sayfadan insin, oyuncuya tek link yetsin. Önce mobile-v2 sürümü çıkmış olmalı.
+          gh release download --repo 3A-Interactive/mobile-v2 --pattern Gyroslash-Android.apk --dir cikti
+          (cd cikti && sha256sum *.zip *.apk > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" cikti/* --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file .github/surum-notu.md --latest
