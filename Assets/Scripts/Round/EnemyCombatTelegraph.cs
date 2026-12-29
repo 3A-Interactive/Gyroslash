@@ -53,7 +53,7 @@ namespace Gyroslash.Round
         /// <summary>Ok, oyuncunun sürmekte olan savuruşunun üstüne çıkmasın.</summary>
         private const float SwingClearSeconds = 0.25f;
         private const float RiposteDelay = 0.25f;
-        private const float FirstAttackDelay = 0.9f;
+        private const float FirstAttackDelay = 0.5f;
         private const float AfterReviveDelay = 1.5f;
         private const int CutDamage = 20;
         private const int BrokenComboDamage = 10;
@@ -82,6 +82,8 @@ namespace Gyroslash.Round
         private int _direction;
         private bool _promptShown;
         private bool _comboBroken;
+        private bool _punishing;
+        private bool _staged;
         private float _cooldown;
         private float _readyFor;
         private bool _riposteReady;
@@ -101,7 +103,7 @@ namespace Gyroslash.Round
         public float SecondsToImpact => _phase == Phase.Windup ? Mathf.Max(0f, _lead + _prompt - _timer) : float.PositiveInfinity;
         /// <summary>Vuruşun geldiği taraf, ekranda derece: 0 sağ, 90 üst, 180 sol. Kesilecek yön de budur.</summary>
         public float StrikeSide => QteDirections.AngleOf(_direction);
-        public bool IsHeavy => _move.Heavy;
+        public bool IsHeavy => _move.Heavy || _punishing;
         /// <summary>Düşman vurmaya hazırlanıyor; ok daha çıkmamış olabilir.</summary>
         public bool IsAttacking => _phase == Phase.Windup;
         public float AttackProgress => IsAttacking ? Mathf.Clamp01(_timer / (_lead + _prompt)) : 0f;
@@ -115,8 +117,8 @@ namespace Gyroslash.Round
         public string BossName => BossRound && round != null && round.Model != null ? round.Plan.EnemyName : null;
         /// <summary>Şu anki dövüş tarzı.</summary>
         public EnemyProfile Profile { get; private set; } = EnemyProfile.Warrior;
-        /// <summary>Oyuncu yeni bir hareketi deniyor: düşman saldırı başlatmasın.</summary>
-        public bool HoldAttacks { get; set; }
+        /// <summary>Oyuncu durmadan sallıyor: savuruşları garda çarpar.</summary>
+        public bool IsFlurry => _pressure.IsFlurry && !IsStaggered && !IsGuardBroken;
         /// <summary>Gard dayanıklılığı. Gösterge için Guard.Fraction (0-1) ve Guard.IsBroken yeter.</summary>
         public GuardStamina Guard { get; } = new GuardStamina(EnemyProfile.Warrior.GuardMax, EnemyProfile.Warrior.GuardBreakSeconds);
         public bool IsGuardBroken => Guard.IsBroken;
@@ -150,7 +152,9 @@ namespace Gyroslash.Round
             BringEnemy();
             if (round != null) round.ResultApplied += OnResultApplied;
             if (_detector != null) _detector.AttackEmitted += OnAttackEmitted;
-            if (_qte != null) _qte.Cut += OnPromptCut;
+            if (_qte == null) return;
+            _qte.Cut += OnPromptCut;
+            _qte.WrongWay += OnWrongWay;
         }
 
         private void OnDestroy()
@@ -158,7 +162,9 @@ namespace Gyroslash.Round
             if (defense != null) defense.DefensePaused = false;
             if (round != null) round.ResultApplied -= OnResultApplied;
             if (_detector != null) _detector.AttackEmitted -= OnAttackEmitted;
-            if (_qte != null) _qte.Cut -= OnPromptCut;
+            if (_qte == null) return;
+            _qte.Cut -= OnPromptCut;
+            _qte.WrongWay -= OnWrongWay;
         }
 
         private void Update()
@@ -174,7 +180,9 @@ namespace Gyroslash.Round
                 _wasFallen = false;
                 _planner.Reset();
                 StandDown(FirstAttackDelay);
-                if (model.State == RoundState.Running) BringEnemy();
+                if (model.State == RoundState.Running && !_staged) BringEnemy();
+                if (model.State == RoundState.Running) ReadyEnemy();
+                _staged = false;
             }
 
             if (model.State != RoundState.Running)
@@ -228,7 +236,8 @@ namespace Gyroslash.Round
             {
                 case Phase.Idle:
                     CheckBossPhase();
-                    if (HoldAttacks || (_approach != null && !_approach.InPlace)) break;
+                    if (_approach != null && !_approach.InPlace) break;
+                    if (_pressure.IsFlurry) _cooldown = Mathf.Min(_cooldown, RiposteDelay);
                     _cooldown = Mathf.Max(0f, _cooldown - dt);
                     if (_cooldown > 0f)
                     {
@@ -279,6 +288,7 @@ namespace Gyroslash.Round
             _direction = _move.Direction;
             _blow = 0;
             _comboBroken = false;
+            _punishing = _pressure.IsFlurry;
             _readyFor = 0f;
             _riposteReady = false;
             BeginBlow(Profile.LeadFor(Pace, Roll()));
@@ -299,6 +309,7 @@ namespace Gyroslash.Round
         {
             if (kind != QteKind.Attack || _phase != Phase.Windup) return;
             _planner.Record(_direction, true);
+            _pressure.Reset();
             _promptShown = false;
             CutTaken?.Invoke(angle);
 
@@ -322,7 +333,13 @@ namespace Gyroslash.Round
             round.AnnounceGuardBreak();
         }
 
-        /// <summary>Okun süresi doldu, vuruş indi.</summary>
+        /// <summary>Oyuncu ok açıkken başka yöne savurdu: vuruş beklemeden iner.</summary>
+        private void OnWrongWay(QteKind kind)
+        {
+            if (kind == QteKind.Attack && _phase == Phase.Windup) Land();
+        }
+
+        /// <summary>Okun süresi doldu ya da oyuncu yanlış yöne savurdu: vuruş indi.</summary>
         private void Land()
         {
             _promptShown = false;
@@ -333,7 +350,7 @@ namespace Gyroslash.Round
             _cooldown = NextInterval();
             if (IsLastBlow) Enter(Phase.Recover, EnemyAct.Strike, RecoverSeconds);
             else Enter(Phase.ComboPause, EnemyAct.Strike, _pause);
-            round.TakeStrike(new EnemyStrike(_move.Heavy ? Profile.HeavyDamage : Profile.LightDamage, _move.Heavy, StrikeSide));
+            round.TakeStrike(new EnemyStrike(IsHeavy ? Profile.HeavyDamage : Profile.LightDamage, IsHeavy, StrikeSide));
         }
 
         private void Rest() => Enter(Phase.Idle, EnemyAct.Ready, 0f);
@@ -378,7 +395,8 @@ namespace Gyroslash.Round
         {
             if (e.Phase == AttackPhase.Cancelled) return;
             _lastSwingAt = Time.time;
-            _pressure.OnSwing(Time.time);
+            if (e.Phase == AttackPhase.Started) _pressure.OnSwingStarted(Time.time);
+            else _pressure.OnSwing(Time.time);
         }
 
         private void OnResultApplied(CombatResult result, int points)
@@ -441,15 +459,34 @@ namespace Gyroslash.Round
         {
             var model = round != null ? round.Model : null;
             var kind = model != null ? model.Plan.EnemyAt(model.Defeats) : null;
-            Kind = kind.HasValue ? (int)kind.Value : 1;
+            Show(kind.HasValue ? (int)kind.Value : 1);
+            ReadyEnemy();
+        }
+
+        /// <summary>Dövüşün ilk düşmanını, dövüş başlamadan ve arena daha görünmezken yerine koyar; oyuncu değişimi görmez.</summary>
+        public void Stage(int kind, bool boss)
+        {
+            BossRound = boss;
+            Show(kind);
+            _staged = true;
+        }
+
+        private void Show(int kind)
+        {
+            Kind = kind;
             Profile = BossRound ? EnemyProfile.BossOf(Kind) : EnemyProfile.For(Kind);
-            _bossPhase = 0;
             Guard.Configure(Profile.GuardMax, Profile.GuardBreakSeconds);
+            Rest();
+            EnemyChanged?.Invoke(Profile);
+        }
+
+        /// <summary>Düşmanın savunması ve sayaçları sıfırdan başlar.</summary>
+        private void ReadyEnemy()
+        {
+            _bossPhase = 0;
             _pressure.Reset();
             _cooldown = FirstAttackDelay;
             if (defense != null) defense.ApplyProfile(Profile, Wave);
-            Rest();
-            EnemyChanged?.Invoke(Profile);
         }
 
         /// <summary>Kaçıncı düşman, 0'dan başlar; sonrakiler biraz daha hızlı tepki verir.</summary>

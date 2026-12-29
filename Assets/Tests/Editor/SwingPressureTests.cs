@@ -47,5 +47,36 @@ namespace Gyroslash.Tests
             p.Reset();
             Assert.IsFalse(p.IsAlert);
         }
+
+        private static SwingPressure Flailing()
+        {
+            var p = new SwingPressure();
+            for (var i = 0; i < SwingPressure.SwingsToFlurry; i++) p.OnSwingStarted(1f + i * 0.3f);
+            return p;
+        }
+
+        [Test]
+        public void NonStopSwinging_IsFlurry_AndMeasuredSwingingIsNot()
+        {
+            Assert.IsTrue(Flailing().IsFlurry);
+            var calm = new SwingPressure();
+            for (var i = 0; i < 10; i++) calm.OnSwingStarted(i * (SwingPressure.FlurryGapSeconds + 0.05f));
+            Assert.IsFalse(calm.IsFlurry);
+        }
+
+        [Test]
+        public void Flurry_EndsOnlyWhenPlayerStops_OrEnemyOpensUp()
+        {
+            var p = Flailing();
+            p.OnSwingStarted(2.4f);
+            p.Step(2.5f);
+            Assert.IsTrue(p.IsFlurry, "Arayı biraz açmak yetmez.");
+            p.Step(2.4f + SwingPressure.CalmSeconds);
+            Assert.IsFalse(p.IsFlurry);
+
+            p = Flailing();
+            p.Reset();
+            Assert.IsFalse(p.IsFlurry);
+        }
     }
 }

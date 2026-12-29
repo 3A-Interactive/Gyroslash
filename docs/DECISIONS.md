@@ -23,3 +23,4 @@ Choices that shaped the project, including the ones we reversed. Code comments r
 | K17 | 2026-12-29 | Enemy attacks are directional prompts instead of block and parry. Prompts never change direction. | Holding the right angle in time did not work well with a phone, and feints looked like a bug. |
 | K18 | 2026-12-29 | The player stands still. The phone joystick and walking are gone, and the enemy closes the distance. | One hand on the sword is enough to control. |
 | K19 | 2026-12-29 | Five enemy types with their own pace, damage and prompt time. | Every fight felt the same. |
+| K20 | 2026-12-29 | One try per prompt, and swinging non-stop only hits the guard. | Random fast swinging won every fight. |

@@ -6,7 +6,7 @@ namespace Gyroslash.Enemy
 {
     /// <summary>
     /// Yeni düşman birkaç metre öteden yürüyerek gelir ve sahnedeki yerinde durur; kılıcın menzili o yere göre ayarlıdır.
-    /// Oyuncu yürümez. Yalnızca kök nesneyi taşır, adımları görüntü tarafı atar.
+    /// Dövüşün ilk düşmanı kamera arenaya inerken yürür, dövüş başlayınca yerindedir. Oyuncu yürümez. Yalnızca kök nesneyi taşır, adımları görüntü tarafı atar.
     /// </summary>
     public sealed class EnemyApproach : MonoBehaviour
     {
@@ -52,7 +52,6 @@ namespace Gyroslash.Enemy
 
         private void OnEnemyChanged(EnemyDefense.Combatants.EnemyProfile profile)
         {
-            if (_round.Model == null || _round.Model.State != RoundState.Running) return;
             _left = StartDistance;
             Place();
         }
@@ -60,8 +59,7 @@ namespace Gyroslash.Enemy
         private void Update()
         {
             if (InPlace) return;
-            var fighting = _round.Model != null && _round.Model.State == RoundState.Running;
-            _left = fighting ? Mathf.Max(0f, _left - WalkSpeed * Time.deltaTime) : 0f;
+            _left = Mathf.Max(0f, _left - WalkSpeed * Time.deltaTime);
             Place();
         }
 

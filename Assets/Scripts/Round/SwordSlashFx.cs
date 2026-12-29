@@ -75,7 +75,6 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied += OnResult;
-                round.PromptCut += OnPromptCut;
             }
         }
 
@@ -84,7 +83,6 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied -= OnResult;
-                round.PromptCut -= OnPromptCut;
             }
             if (_trailMaterial != null) Destroy(_trailMaterial);
             if (_trailMesh != null) Destroy(_trailMesh);
@@ -96,7 +94,8 @@ namespace Gyroslash.Round
 
             if (_swordModel == null) return;
 
-            var dt = Time.deltaTime;
+            // Gerçek süre: vuruş duraklaması kılıcı elden kaymış yerde dondurmasın.
+            var dt = Time.unscaledDeltaTime;
             if (_recoilOffset.sqrMagnitude > 0.000001f)
             {
                 _recoilOffset = Vector3.Lerp(_recoilOffset, Vector3.zero, 1f - Mathf.Exp(-18f * dt));
@@ -198,15 +197,6 @@ namespace Gyroslash.Round
             {
                 _recoilOffset = new Vector3(0f, -0.025f, -0.09f);
                 _recoilEuler = new Vector3(-14f, 8f, -18f);
-            }
-        }
-
-        private void OnPromptCut(QteKind kind, float angle, int points)
-        {
-            if (_swordModel != null)
-            {
-                _recoilOffset = new Vector3(0f, 0.045f, -0.15f);
-                _recoilEuler = new Vector3(-22f, -12f, 24f);
             }
         }
 

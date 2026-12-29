@@ -52,7 +52,9 @@ namespace Gyroslash.Round
         public event Action Opened;
         /// <summary>Ok tuttu: tür, savuruşun yönü, savuruşun numarası.</summary>
         public event Action<QteKind, float, long> Cut;
-        /// <summary>Dizideki bir okun süresi doldu.</summary>
+        /// <summary>Ok açıkken yanlış yöne savruldu, ok yandı. Dizide hemen ardından Missed de gelir.</summary>
+        public event Action<QteKind> WrongWay;
+        /// <summary>Dizideki bir ok kaçtı.</summary>
         public event Action<QteKind> Missed;
         /// <summary>Dizi bitti: tür, tutan ok, hepsi tuttu mu.</summary>
         public event Action<QteKind, int, bool> SequenceEnded;
@@ -149,8 +151,23 @@ namespace Gyroslash.Round
 
         private void OnSwing(AttackEvent e)
         {
-            if (e.Phase == AttackPhase.Cancelled) return;
-            if (!_judge.OnSwing(e.AttackId, e.SwingAngle, e.Speed, e.Confidence, Time.time)) return;
+            if (e.Phase == AttackPhase.Cancelled)
+            {
+                _judge.OnCancelled(e.AttackId);
+                return;
+            }
+            switch (_judge.OnSwing(e.AttackId, e.SwingAngle, e.Speed, e.Confidence, Time.time, e.Phase == AttackPhase.Ended))
+            {
+                case QteVerdict.None:
+                    return;
+                case QteVerdict.Wrong:
+                    var inSequence = _sequence != null;
+                    _sequence?.Miss();
+                    IgnoreContacts();
+                    WrongWay?.Invoke(Kind);
+                    if (inSequence) Missed?.Invoke(Kind);
+                    return;
+            }
             _sequence?.Cut();
             IgnoreContacts();
             Cut?.Invoke(Kind, e.SwingAngle, e.AttackId);

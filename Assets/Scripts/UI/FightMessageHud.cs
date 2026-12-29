@@ -35,6 +35,7 @@ namespace Gyroslash.Round
         private int _startCount;
         private int _powerFrame = -1;
         private int _guardBreakFrame = -1;
+        private int _flurryFrame = -1;
         private float _nextWeakAt;
         private bool _lockTold;
 
@@ -66,6 +67,7 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
             _round.WeakSwingRejected += OnWeakSwing;
+            _round.FlurryBlocked += OnFlurry;
             _round.PromptCut += OnPromptCut;
             _round.EnemyDowned += OnEnemyDowned;
             _round.EnemyFell += OnEnemyFell;
@@ -84,6 +86,7 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered -= OnSpecialHit;
             _round.ResultApplied -= OnResult;
             _round.WeakSwingRejected -= OnWeakSwing;
+            _round.FlurryBlocked -= OnFlurry;
             _round.PromptCut -= OnPromptCut;
             _round.EnemyDowned -= OnEnemyDowned;
             _round.EnemyFell -= OnEnemyFell;
@@ -120,12 +123,19 @@ namespace Gyroslash.Round
                     }
                     break;
                 case CombatOutcome.Blocked:
-                    _queue.Post("Gardına çarptı", MessageTone.Guard, MessageKind.Result);
+                    if (_flurryFrame != Time.frameCount) _queue.Post("Gardına çarptı", MessageTone.Guard, MessageKind.Result);
                     break;
                 case CombatOutcome.Missed:
                     _queue.Post("Iskaladın", MessageTone.Neutral, MessageKind.Result);
                     break;
             }
+        }
+
+        // ResultApplied'dan önce gelir; "Gardına çarptı" bunun üstüne yazmasın.
+        private void OnFlurry()
+        {
+            _flurryFrame = Time.frameCount;
+            _queue.Post("Boşuna sallama, açığını bekle!", MessageTone.Bad, MessageKind.Result);
         }
 
         private void OnWeakSwing()
@@ -192,7 +202,6 @@ namespace Gyroslash.Round
             var paused = _pauseMenu != null && _pauseMenu.IsPaused;
             if (Fighting && !paused) StepFight(model);
             else if (!Fighting) _lessons.EndFight();
-            if (_telegraph != null) _telegraph.HoldAttacks = Fighting && _lessons.HoldsEnemy;
             if (visible) Draw();
         }
 

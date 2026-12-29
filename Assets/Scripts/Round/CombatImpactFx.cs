@@ -13,7 +13,7 @@ namespace Gyroslash.Round
     /// Vuruşun sonucunu ve yönünü hissettirir. Karar vermez, RoundManager'ın sonuçlarını dinler:
     ///   - Vuruş duraklaması: isabet, güçlü isabet, blok ve kesilen ok farklı uzunlukta durur.
     ///   - Ağır çekim: düşman düşünce; duraklamanın hemen ardından.
-    ///   - Yakınlaşma: vuruşta kısa bir sokulma, düşman karşı saldırıya hazırlanırken yavaş bir daralma.
+    ///   - Yakınlaşma: vuruşta kısa bir sokulma. Oklar sürerken yok: görüş daralınca kılıç ekranda elden kopuk kayıyor.
     ///   - Parlama: isabet alan düşman bir an aydınlanır; kesilen okta çelik halkası açılır, düşen düşman toz kaldırır.
     ///   - Kamera itmesi: isabette kesme yönüne, blokta ters yöne (kılıcın geri tepti).
     ///   - Kesik izi: düşmanın üstünde, tam savurma açısında.
@@ -73,7 +73,6 @@ namespace Gyroslash.Round
         private Camera _cameraLens;
         private float _fovRest;
         private float _zoomPunch;   // derece; anlık sokulma, söner
-        private float _tension;     // derece; karşı saldırı beklerken
         private bool _cameraKicked;
         private Vector2 _kick;      // derece: x sağa, y yukarı
         private float _kickRoll;
@@ -160,8 +159,6 @@ namespace Gyroslash.Round
             _kick *= decay;
             _kickRoll *= decay;
             _zoomPunch *= Mathf.Exp(-(IsSlowMotion ? 1.2f : 9f) * dt);
-            var counter = _telegraph != null && _telegraph.IsAttacking && GamePreferences.ImpactShakeEnabled;
-            _tension = Mathf.Lerp(_tension, counter ? 2f + 4f * _telegraph.AttackProgress : 0f, 1f - Mathf.Exp(-(counter ? 4f : 14f) * dt));
             AnimateMarks(dt);
             AnimateRing(dt);
             AnimateFlash(dt);
@@ -170,7 +167,7 @@ namespace Gyroslash.Round
         private void LateUpdate()
         {
             if (_camera == null) return;
-            var zoom = _zoomPunch + _tension;
+            var zoom = _zoomPunch;
             if (_kick.sqrMagnitude < 0.0004f && Mathf.Abs(_kickRoll) < 0.02f && zoom < 0.02f) return;
             _cameraRest = _camera.localRotation;
             _fovRest = _cameraLens.fieldOfView;
@@ -254,7 +251,6 @@ namespace Gyroslash.Round
             // Ok dizilerinin ritmi bozulmasın: ağır çekim yalnızca düşman sersemleyince.
             Stop(kind == QteKind.Attack ? 0.08f : 0.045f);
             Kick(direction * 2.2f);
-            Zoom(kind == QteKind.Attack ? 4f : 2f);
             ShowMark(at, angle, 1.6f, 0.14f, new Color(1f, 0.84f, 0.47f));
             Burst(at, direction, 34, new Color(1f, 0.86f, 0.5f));
             if (kind == QteKind.LastStand) return;

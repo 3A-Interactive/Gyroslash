@@ -6,6 +6,7 @@ using EnemyDefense.FSM;
 using Gyroslash.Combat;
 using Gyroslash.Enemy;
 using Gyroslash.Phone;
+using Gyroslash.Story;
 using UnityEngine;
 
 namespace Gyroslash.Round
@@ -78,6 +79,8 @@ namespace Gyroslash.Round
         /// <summary>Süre doldu ama can kaldı: raunt uzatmaya girdi.</summary>
         public event Action OvertimeStarted;
         public event Action WeakSwingRejected;
+        /// <summary>Oyuncu durmadan salladı, savuruşu garda çarptı.</summary>
+        public event Action FlurryBlocked;
         public event Action<bool, bool> SpecialHitTriggered;
 
         private void Awake()
@@ -233,6 +236,9 @@ namespace Gyroslash.Round
         /// <summary>Gard okla kırıldı; efekt ve HUD isabetle kırılmadaki gibi tepki versin.</summary>
         public void AnnounceGuardBreak() => SpecialHitTriggered?.Invoke(false, true);
 
+        /// <summary>Başlayacak dövüşün ilk düşmanını sahneye çıkarır.</summary>
+        public void StageEnemy(EnemyKind kind, bool boss) => _telegraph.Stage((int)kind, boss);
+
         /// <summary>Hikâye dövüşünü başlatır. PlayerStats önceden verilmiş olmalı; bitince FightEnded gelir.</summary>
         public void StartFight(RoundPlan plan, IEnumerable<PerkId> perks)
         {
@@ -311,6 +317,14 @@ namespace Gyroslash.Round
             if (_telegraph != null && _telegraph.IsStaggered && result.Outcome == CombatOutcome.Blocked)
                 effectiveResult = new CombatResult(result.AttackId, CombatOutcome.Hit);
 
+            // Durmadan sallayana gard kırılmaz, isabet yazmaz.
+            var flurry = _telegraph != null && _telegraph.IsFlurry && effectiveResult.Outcome != CombatOutcome.Missed;
+            if (flurry)
+            {
+                effectiveResult = new CombatResult(result.AttackId, CombatOutcome.Blocked);
+                FlurryBlocked?.Invoke();
+            }
+
             var isPower = false;
             var isGuardBreak = false;
             var bonusDamage = 0;
@@ -326,7 +340,7 @@ namespace Gyroslash.Round
             // Kalkana inen gerçek darbe gardı yıpratır (sallamak yıpratmaz). Gard kırılırsa darbe geçer.
             if (effectiveResult.Outcome == CombatOutcome.Blocked)
             {
-                if (verdict != SwingVerdict.WeakOrCircular && _telegraph != null &&
+                if (!flurry && verdict != SwingVerdict.WeakOrCircular && _telegraph != null &&
                     _telegraph.AbsorbBlock(SectorOf(effectiveResult.AttackId), isPower ? 1f : SpeedOf(effectiveResult.AttackId)))
                 {
                     isGuardBreak = true;
