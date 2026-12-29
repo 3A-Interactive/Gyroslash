@@ -31,12 +31,12 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { ad: Windows, hedef: StandaloneWindows64 }
+          - { ad: macOS, hedef: StandaloneOSX }
           - { ad: Linux, hedef: StandaloneLinux64 }
+          - { ad: Windows, hedef: StandaloneWindows64 }
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: claude/project-thread-dqd6yh # GEÇİCİ: PR 24 deneme build'i
           lfs: true
           persist-credentials: false
 
@@ -119,7 +119,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          archive: false
           name: ham-${{ matrix.ad }}
           path: Gyroslash-${{ matrix.ad }}.zip
           retention-days: 7
@@ -129,7 +128,6 @@ jobs:
   mac-imza:
     name: macOS imzası
     needs: build
-    if: false
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
