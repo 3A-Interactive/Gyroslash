@@ -347,7 +347,7 @@ namespace Gyroslash.Town
                 Accent = ready > 0 ? UiKit.Good : (Color?)null,
                 Clicked = OpenQuests,
             };
-            yield return ItemRow(ItemId.Stew, "Afiyet olsun. Dolu mide gardı ayakta tutar.");
+            yield return ItemRow(ItemId.Stew, "Afiyet olsun. Dolu midenin gözü açık olur.");
             yield return new TownPanel.Row
             {
                 Title = "Bilek Güreşi",

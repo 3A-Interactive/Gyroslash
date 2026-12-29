@@ -1,5 +1,6 @@
 using EnemyDefense.Domain;
 using Gyroslash.Combat;
+using Gyroslash.Enemy;
 using Gyroslash.Phone;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -61,6 +62,7 @@ namespace Gyroslash.Round
         private SwordContact _contact;
         private EnemyDefenseLink _defense;
         private SwordTarget _target;
+        private EnemyApproach _approach;
 
         private bool _modeOn;
         private Step _step;
@@ -101,6 +103,7 @@ namespace Gyroslash.Round
             _contact = FindAnyObjectByType<SwordContact>();
             _defense = FindAnyObjectByType<EnemyDefenseLink>();
             _target = FindAnyObjectByType<SwordTarget>();
+            _approach = FindAnyObjectByType<EnemyApproach>();
             _sword = _detector != null ? _detector.sword : null;
             if (_sword == null || _contact == null || _defense == null || _target == null)
             {
@@ -221,8 +224,8 @@ namespace Gyroslash.Round
                     {
                         // Tam vuruş pozunda dur: vuruş duraklaması bıçağı düşmanın üstünde dondursun.
                         ApplySwing(0f, 1f);
-                        // Oyuncu uzaktaysa savuruş boşluğu keser.
-                        if (PlayerMovement.Instance == null || PlayerMovement.Instance.PlayerInSwingRange)
+                        // Düşman daha yürüyorsa savuruş boşluğu keser.
+                        if (_approach == null || _approach.InPlace)
                             _contact.ReportContact(_attackId, _target);
                         BeginStep(_blocked ? Step.Bounce : Step.Follow);
                         return;

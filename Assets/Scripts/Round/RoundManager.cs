@@ -4,6 +4,7 @@ using EnemyDefense.Decision;
 using EnemyDefense.Domain;
 using EnemyDefense.FSM;
 using Gyroslash.Combat;
+using Gyroslash.Enemy;
 using Gyroslash.Phone;
 using UnityEngine;
 
@@ -11,13 +12,7 @@ namespace Gyroslash.Round
 {
     public class RoundManager : MonoBehaviour
     {
-        /// <summary>Kritik yiyince geçen sersemlik; bu sırada düşman yeni saldırı başlatmaz.</summary>
-        public const float PlayerStunDuration = 1f;
-        /// <summary>Kalkana çarpan her savuruşun oyuncu gardına maliyeti: boşa sallamak bedava olmasın.</summary>
-        private const float BlockedSwingStrain = 6f;
         private const int GuardBreakPoints = 250;
-        /// <summary>Düşman vurmaya hazırlanırken araya sokulan darbe sıyırır: savunmak yerine sallamak kazandırmasın.</summary>
-        private const float TradeDamageScale = 0.5f;
         /// <summary>Gardı kırık düşmana inen her darbenin ek hasarı.</summary>
         private const int OpenGuardDamage = 10;
 
@@ -33,14 +28,14 @@ namespace Gyroslash.Round
         private AttackDetector _detector;
         private SwingJudge _swingJudge;
         private EnemyCombatTelegraph _telegraph;
-        private long _suppressedAttackId = -1;
+        private QteRunner _qte;
         private float _clearDelay;
 
         [SerializeField] private PlayerCombatStats playerStats = new PlayerCombatStats();
 
         public RoundModel Model { get; private set; }
         /// <summary>
-        /// Oyuncunun canı, gardı, hasarı ve zırhı. Dükkan/ekipman sistemi koşu başlamadan (Restart'tan önce) verir.
+        /// Oyuncunun canı, hasarı, zırhı ve ok süresi. Dükkan/ekipman sistemi koşu başlamadan (Restart'tan önce) verir.
         /// Hasar hemen, geri kalanı sonraki koşuda işler.
         /// </summary>
         public PlayerCombatStats PlayerStats
@@ -52,27 +47,38 @@ namespace Gyroslash.Round
                 if (Model != null) Model.Stats = playerStats;
             }
         }
-        /// <summary>Oyuncunun o anki canı ve gardı.</summary>
+        /// <summary>Oyuncunun o anki canı.</summary>
         public PlayerVitals Player => Model.Player;
-        public float PlayerStunRemaining { get; private set; }
-        public bool IsPlayerStunned => PlayerStunRemaining > 0f;
         public RoundPlan Plan => Model.Plan;
-        public string EnemyTitle => Plan.EnemyName ?? (_telegraph != null ? _telegraph.CurrentEnemyTitle : string.Empty);
+        public string EnemyTitle => Plan.EnemyName ?? (_telegraph != null ? _telegraph.Profile.Title : string.Empty);
 
-        public event Action<CombatResult, int, bool> ResultApplied;
+        /// <summary>Ok süresinin çarpanı: zorluk, bölüm ve oyuncunun kolluğu.</summary>
+        public float PromptScale => GamePreferences.EnemyAttackPace(Plan.Pressure) * Model.Stats.promptTime;
+
+        /// <summary>Oyuncunun ok dışındaki savuruşu sonuçlandı: sonuç, kazanılan puan.</summary>
+        public event Action<CombatResult, int> ResultApplied;
         /// <summary>Dövüş kapandı; kazanıldı ya da oyuncu öldü. Ayrıntı için FightEnded.</summary>
         public event Action RoundFinished;
         /// <summary>Oyuncunun canı değişti: yeni can, fark (- kayıp, + kazanç).</summary>
         public event Action<int, int> HealthChanged;
-        /// <summary>Düşmanın vuruşu sonuçlandı: yedi, blokladı, gardı kırıldı ya da savuşturdu.</summary>
+        /// <summary>Oyuncu düşmanın vuruşunu yedi.</summary>
         public event Action<StrikeReport> PlayerStruck;
+        /// <summary>Bir ok tuttu: türü, savuruşun yönü, kazanılan puan.</summary>
+        public event Action<QteKind, float, int> PromptCut;
+        /// <summary>Düşmanın canı bitti, bitiriş okları başlıyor.</summary>
+        public event Action EnemyDowned;
+        /// <summary>Bitiriş bitti, düşman yere düştü.</summary>
+        public event Action EnemyFell;
+        /// <summary>Oyuncunun canı bitti, son şans okları başlıyor.</summary>
+        public event Action LastStandStarted;
+        /// <summary>Son şans bitti; true: oyuncu ayağa kalktı.</summary>
+        public event Action<bool> LastStandEnded;
         /// <summary>Dövüş bitti: kazandı mı, öldü mü, kaç canı kaldı. Raunt geçilince de ölünce de tam bir kez gelir.</summary>
         public event Action<FightResult> FightEnded;
         /// <summary>Süre doldu ama can kaldı: raunt uzatmaya girdi.</summary>
         public event Action OvertimeStarted;
         public event Action WeakSwingRejected;
         public event Action<bool, bool> SpecialHitTriggered;
-        public event Action<bool, int, bool> ParryResolved;
 
         private void Awake()
         {
@@ -94,10 +100,11 @@ namespace Gyroslash.Round
             SwordSlashFx.Ensure(gameObject);
             CombatImpactFx.Ensure(gameObject);
             PhoneHaptics.Ensure(gameObject);
+            _qte = QteRunner.Ensure(gameObject);
             _telegraph = EnemyCombatTelegraph.Ensure(gameObject);
-            PlayerMovement.Ensure(gameObject);
-            PhoneHandSync.Ensure(gameObject);
-            EnemySteps.Ensure(gameObject);
+            EnemyLook.Ensure(gameObject);
+            EnemyPose.Ensure(gameObject);
+            EnemyApproach.Ensure(gameObject);
 
             GamePreferences.ApplyTo(settings);
             GamePreferences.ApplyDifficultyToDefense(defense, 0f);
@@ -111,13 +118,17 @@ namespace Gyroslash.Round
             if (defense != null) defense.CombatResolved += OnCombatResolved;
             if (_detector == null) _detector = FindAnyObjectByType<AttackDetector>();
             if (_detector != null) _detector.AttackEmitted += OnAttackEmitted;
+            _qte.Cut += OnPromptCut;
+            _qte.SequenceEnded += OnSequenceEnded;
         }
 
         private void OnDisable()
         {
-            ClearPlayerStun();
             if (defense != null) defense.CombatResolved -= OnCombatResolved;
             if (_detector != null) _detector.AttackEmitted -= OnAttackEmitted;
+            if (_qte == null) return;
+            _qte.Cut -= OnPromptCut;
+            _qte.SequenceEnded -= OnSequenceEnded;
         }
 
         private void Start()
@@ -133,23 +144,8 @@ namespace Gyroslash.Round
 
         private void Update()
         {
-            if (PlayerStunRemaining > 0f)
-            {
-                if (Model.State != RoundState.Running)
-                {
-                    ClearPlayerStun();
-                }
-                else
-                {
-                    PlayerStunRemaining = Mathf.Max(0f, PlayerStunRemaining - Time.deltaTime);
-                    if (PlayerStunRemaining <= 0f)
-                        ClearPlayerStun();
-                }
-            }
-
             if (Model.State == RoundState.Running)
             {
-                Model.Player.Tick(Time.deltaTime);
                 if (Model.TargetReached)
                 {
                     _clearDelay -= Time.deltaTime;
@@ -164,61 +160,83 @@ namespace Gyroslash.Round
 
         public void ReturnToMenu()
         {
-            ClearPlayerStun();
+            _qte.StopAll();
             defense.Coordinator.EndRound();
             _recentHitSectors.Clear();
-            _suppressedAttackId = -1;
             if (_swingJudge != null) _swingJudge.ResetHistory();
             Model.ResetToMenu();
         }
 
-        public bool ApplyParrySuccess(int bonusDamage = 20, int bonusPoints = 300, long attackId = -1)
+        /// <summary>Düşmanın saldırısı okla karşılandı.</summary>
+        /// <param name="full">Tek vuruş ya da hiç kaçırılmamış zincirin sonu: ekipman ve yetenek hasarı eklenir.</param>
+        public void ApplyCut(int damage, int points, bool full, float angle)
         {
-            if (attackId > 0) _suppressedAttackId = attackId;
             var scoreBefore = Model.Score;
-            var healthBefore = Model.Player.Health;
-            var defeated = Model.ApplyParrySuccess(bonusDamage, bonusPoints);
-            var gained = Model.Score - scoreBefore;
-            ParryResolved?.Invoke(true, gained, defeated);
-            Debug.Log($"[RoundManager] Savuşturma başarılı! +{gained} skor={Model.Score} kombo={Model.Combo} can={Model.EnemyHealth}/{Model.EnemyMaxHealth}");
-            if (defeated)
-            {
-                Debug.Log("[RoundManager] Düşman savuşturmayla düştü");
-                OnEnemyDefeated(healthBefore);
-            }
-            return defeated;
+            var downed = Model.ApplyCut(damage, points, full);
+            PromptCut?.Invoke(QteKind.Attack, angle, Model.Score - scoreBefore);
+            Debug.Log($"[RoundManager] Ok tuttu: skor={Model.Score} kombo={Model.Combo} can={Model.EnemyHealth}/{Model.EnemyMaxHealth}");
+            if (downed) BeginFinisher();
         }
 
-        /// <summary>
-        /// Düşmanın vuruşu ulaştı; response oyuncunun o andaki savunması. Savuşturmanın düşmana etkisi için
-        /// ayrıca ApplyParrySuccess çağrılır.
-        /// </summary>
-        public StrikeReport TakeStrike(EnemyStrike strike, StrikeResponse response)
+        /// <summary>Düşmanın vuruşu indi.</summary>
+        public void TakeStrike(EnemyStrike strike)
         {
             var healthBefore = Model.Player.Health;
-            if (!Model.TryTakeStrike(strike, response, out var report)) return report;
-            if (report.Landed) _recentHitSectors.Clear();
-            if (report.Result == StrikeResult.Critical && !report.Died) PlayerStunRemaining = PlayerStunDuration;
-
+            if (!Model.TryTakeStrike(strike, out var report)) return;
+            _recentHitSectors.Clear();
             PlayerStruck?.Invoke(report);
             NotifyHealth(healthBefore);
-            if (report.Landed) ParryResolved?.Invoke(false, 0, false);
-            Debug.Log($"[RoundManager] Düşman vurdu: {report.Result}, hasar={report.Damage}, can={Model.Player.Health}/{Model.Player.MaxHealth}, gard={Model.Player.Guard:0}");
-            if (report.Died) EndRun();
-            return report;
+            Debug.Log($"[RoundManager] Düşman vurdu: hasar={report.Damage}, can={Model.Player.Health}/{Model.Player.MaxHealth}");
+            if (report.Downed) BeginLastStand();
         }
 
-        /// <summary>Gard savuşturmayla kırıldı; efekt ve HUD isabetle kırılmadaki gibi tepki versin.</summary>
-        public void AnnounceGuardBreak() => SpecialHitTriggered?.Invoke(false, true);
-
-        private void ClearPlayerStun()
+        private void BeginFinisher()
         {
-            PlayerStunRemaining = 0f;
+            _qte.BeginFinisher(Plan.IsBoss, PromptScale);
+            EnemyDowned?.Invoke();
         }
+
+        private void BeginLastStand()
+        {
+            _qte.BeginLastStand(Model.Revives, PromptScale);
+            LastStandStarted?.Invoke();
+            Debug.Log("[RoundManager] Can bitti, son şans");
+        }
+
+        private void OnPromptCut(QteKind kind, float angle, long attackId)
+        {
+            // Saldırı okunu telegraph sonuçlandırır, ApplyCut ile döner.
+            if (kind == QteKind.Attack) return;
+            var points = kind == QteKind.Finisher ? Model.ApplyFinisherCut() : 0;
+            PromptCut?.Invoke(kind, angle, points);
+        }
+
+        private void OnSequenceEnded(QteKind kind, int hits, bool allHit)
+        {
+            var healthBefore = Model.Player.Health;
+            if (kind == QteKind.Finisher)
+            {
+                Model.FinishEnemy(allHit);
+                EnemyFell?.Invoke();
+                NotifyHealth(healthBefore);
+                defense.Coordinator.OnKnockedOut();
+                Debug.Log($"[RoundManager] Düşman düştü, bitirişte tutan ok={hits}");
+                return;
+            }
+
+            Model.ResolveLastStand(allHit);
+            LastStandEnded?.Invoke(allHit);
+            NotifyHealth(healthBefore);
+            if (!allHit) EndRun();
+        }
+
+        /// <summary>Gard okla kırıldı; efekt ve HUD isabetle kırılmadaki gibi tepki versin.</summary>
+        public void AnnounceGuardBreak() => SpecialHitTriggered?.Invoke(false, true);
 
         /// <summary>Hikâye dövüşünü başlatır. PlayerStats önceden verilmiş olmalı; bitince FightEnded gelir.</summary>
         public void StartFight(RoundPlan plan, IEnumerable<PerkId> perks)
         {
+            _qte.StopAll();
             defense.Coordinator.EndRound();
             Model.StartRun(plan, perks);
             BeginFight();
@@ -226,11 +244,9 @@ namespace Gyroslash.Round
 
         private void BeginFight()
         {
-            ClearPlayerStun();
             _clearDelay = clearDelaySeconds;
             if (_telegraph != null) _telegraph.BossRound = Plan.IsBoss;
             _recentHitSectors.Clear();
-            _suppressedAttackId = -1;
             if (_swingJudge != null) _swingJudge.ResetHistory();
             GamePreferences.ApplyDifficultyToDefense(defense, Plan.Pressure);
             GamePreferences.ApplyMouseSensitivity();
@@ -242,11 +258,11 @@ namespace Gyroslash.Round
         private void OnTimeUp()
         {
             var healthBefore = Model.Player.Health;
-            var dead = Model.TimeUp();
+            var downed = Model.TimeUp();
             NotifyHealth(healthBefore);
-            if (dead)
+            if (downed)
             {
-                EndRun();
+                BeginLastStand();
                 return;
             }
             OvertimeStarted?.Invoke();
@@ -272,14 +288,8 @@ namespace Gyroslash.Round
 
         private void StopFight()
         {
-            ClearPlayerStun();
+            _qte.StopAll();
             defense.Coordinator.EndRound();
-        }
-
-        private void OnEnemyDefeated(int healthBefore)
-        {
-            NotifyHealth(healthBefore);
-            defense.Coordinator.OnKnockedOut();
         }
 
         private void NotifyHealth(int before)
@@ -297,12 +307,6 @@ namespace Gyroslash.Round
 
         private void OnCombatResolved(CombatResult result)
         {
-            if (result.AttackId > 0 && result.AttackId == _suppressedAttackId)
-            {
-                _suppressedAttackId = -1;
-                return;
-            }
-
             var effectiveResult = result;
             if (_telegraph != null && _telegraph.IsStaggered && result.Outcome == CombatOutcome.Blocked)
                 effectiveResult = new CombatResult(result.AttackId, CombatOutcome.Hit);
@@ -331,7 +335,6 @@ namespace Gyroslash.Round
                 else
                 {
                     isPower = false;
-                    Model.Player.Strain(BlockedSwingStrain);
                 }
             }
 
@@ -362,18 +365,12 @@ namespace Gyroslash.Round
             }
 
             var scoreBefore = Model.Score;
-            var healthBefore = Model.Player.Health;
-            var trading = _telegraph != null && _telegraph.IsCounterActive;
-            var defeated = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints, trading ? TradeDamageScale : 1f);
+            var downed = Model.Resolve(effectiveResult.Outcome, bonusDamage, bonusPoints);
             if (isPower || isGuardBreak)
                 SpecialHitTriggered?.Invoke(isPower, isGuardBreak);
-            ResultApplied?.Invoke(effectiveResult, Model.Score - scoreBefore, defeated);
+            ResultApplied?.Invoke(effectiveResult, Model.Score - scoreBefore);
             Debug.Log($"[RoundManager] {effectiveResult.Outcome} skor={Model.Score} kombo={Model.Combo} can={Model.EnemyHealth}/{Model.EnemyMaxHealth} süre={Model.TimeRemaining:0}");
-            if (defeated)
-            {
-                Debug.Log("[RoundManager] Düşman düştü");
-                OnEnemyDefeated(healthBefore);
-            }
+            if (downed) BeginFinisher();
         }
 
         private AttackDirectionSector? SectorOf(long attackId) =>

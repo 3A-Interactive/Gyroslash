@@ -21,7 +21,7 @@ namespace Gyroslash.Story
         }
 
         public string Name { get; }
-        /// <summary>Kılıçta hasar, zırhta can, kollukta gard, muskada savuşturma hasarı.</summary>
+        /// <summary>Kılıçta hasar, zırhta can, kollukta okların yüzde kaç uzun kaldığı, muskada ok hasarı.</summary>
         public int Value { get; }
         public int Price { get; }
     }
@@ -32,7 +32,7 @@ namespace Gyroslash.Story
         Herb,
         /// <summary>Sıradaki dövüşte hasar artar.</summary>
         Whetstone,
-        /// <summary>Sıradaki dövüşte gard artar.</summary>
+        /// <summary>Sıradaki dövüşte oklar ekranda uzun kalır.</summary>
         Stew
     }
 
@@ -56,7 +56,7 @@ namespace Gyroslash.Story
     {
         public const int HerbHeal = 50;
         public const int WhetstoneDamagePercent = 20;
-        public const int StewGuardPercent = 30;
+        public const int StewPromptPercent = 15;
 
         private static readonly GearLevel[] Swords =
         {
@@ -72,8 +72,8 @@ namespace Gyroslash.Story
 
         private static readonly GearLevel[] Bracers =
         {
-            new GearLevel("Bez Sargı", 100, 0), new GearLevel("Deri Kolluk", 120, 50), new GearLevel("Demir Kolluk", 145, 120),
-            new GearLevel("Çelik Kolluk", 175, 220), new GearLevel("Ejder Kolluk", 210, 350),
+            new GearLevel("Bez Sargı", 0, 0), new GearLevel("Deri Kolluk", 6, 50), new GearLevel("Demir Kolluk", 12, 120),
+            new GearLevel("Çelik Kolluk", 18, 220), new GearLevel("Ejder Kolluk", 25, 350),
         };
 
         private static readonly GearLevel[] Charms =
@@ -88,7 +88,7 @@ namespace Gyroslash.Story
         {
             new ItemDefinition(ItemId.Herb, "Şifalı Ot", $"Hemen {HerbHeal} can verir", 20),
             new ItemDefinition(ItemId.Whetstone, "Bileme Taşı", $"Sıradaki dövüşte hasar +%{WhetstoneDamagePercent}", 25),
-            new ItemDefinition(ItemId.Stew, "Safiye'nin Yahnisi", $"Sıradaki dövüşte gard +%{StewGuardPercent}", 25),
+            new ItemDefinition(ItemId.Stew, "Safiye'nin Yahnisi", $"Sıradaki dövüşte ok süresi +%{StewPromptPercent}", 25),
         };
 
         public static IReadOnlyList<GearLevel> Levels(GearSlot slot)
@@ -119,8 +119,8 @@ namespace Gyroslash.Story
             {
                 case GearSlot.Sword: return "hasar";
                 case GearSlot.Armor: return "can";
-                case GearSlot.Bracer: return "gard";
-                default: return "savuşturma hasarı";
+                case GearSlot.Bracer: return "ok süresi bonusu";
+                default: return "ok hasarı";
             }
         }
 

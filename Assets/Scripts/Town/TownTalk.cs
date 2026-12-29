@@ -25,7 +25,7 @@ namespace Gyroslash.Town
             },
             new[]
             {
-                "Savunmada kalırsan gardın erir. Bir noktada kılıcı karşıya savuracaksın.",
+                "Vuruş gelirken donup kalma. O kılıcı karşıya savuracaksın.",
                 "Tilki sağa bakar sola kaçar. Nerva da tilkidir.",
                 "Ustan iyi adamdı. İyiydi dedim, öldü demedim.",
             },
@@ -51,7 +51,9 @@ namespace Gyroslash.Town
             {
                 case EnemyKind.Warrior: return "Savaşçı";
                 case EnemyKind.Gladiator: return "Gladyatör";
-                case EnemyKind.Champion: return "Şampiyon";
+                case EnemyKind.Spearman: return "Mızrakçı";
+                case EnemyKind.Dagger: return "Hançerci";
+                case EnemyKind.Hammer: return "Balyozcu";
                 default: return "Patron";
             }
         }

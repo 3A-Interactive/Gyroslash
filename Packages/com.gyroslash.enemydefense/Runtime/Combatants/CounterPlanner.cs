@@ -2,30 +2,25 @@ using System;
 
 namespace EnemyDefense.Combatants
 {
-    /// <summary>Planlanmış tek karşı saldırı. Yönler, çağıranın yön tablosundaki sıra numaralarıdır.</summary>
+    /// <summary>Planlanmış saldırı. Yönler, çağıranın yön tablosundaki sıra numaralarıdır.</summary>
     public readonly struct CounterMove
     {
-        public CounterMove(int direction, int feintDirection, bool chained, bool heavy = false)
+        public CounterMove(int direction, int combo = 1, bool heavy = false)
         {
             Heavy = heavy;
             Direction = direction;
-            FeintDirection = feintDirection;
-            Chained = chained;
+            Combo = combo;
         }
 
-        /// <summary>Gerçek vuruşun yönü.</summary>
         public int Direction { get; }
-        /// <summary>Önce gösterilen sahte yön; aldatma yoksa -1.</summary>
-        public int FeintDirection { get; }
-        public bool IsFeint => FeintDirection >= 0;
-        /// <summary>Sonucu ne olursa olsun ardından ikinci vuruş gelir.</summary>
-        public bool Chained { get; }
+        /// <summary>Art arda kaç vuruş gelecek; ilki dahil.</summary>
+        public int Combo { get; }
         /// <summary>Yavaş ama ağır vuruş.</summary>
         public bool Heavy { get; }
     }
 
     /// <summary>
-    /// Karşı saldırının yönünü ve biçimini seçer. Oyuncunun savuşturamadığı yönleri öğrenip daha sık dener,
+    /// Karşı saldırının yönünü ve biçimini seçer. Oyuncunun kaçırdığı yönleri öğrenip daha sık dener,
     /// ama aynı yönü üst üste seçmez ve öğrenmenin ağırlığı sınırlıdır: tahmin edilebilir hale gelmez.
     /// </summary>
     public sealed class CounterPlanner
@@ -36,11 +31,14 @@ namespace EnemyDefense.Combatants
 
         private readonly float[] _weights;
         private readonly Func<float> _random01;
+        private readonly Func<int, int, bool> _follows;
         private int _last = -1;
 
         /// <param name="random01">[0, 1) aralığında sayı üretir; testte sabitlenir.</param>
-        public CounterPlanner(int directionCount, Func<float> random01)
+        /// <param name="follows">Zincirde (önceki, sonraki) yön art arda gelebilir mi? Boşsa farklı her yön gelir.</param>
+        public CounterPlanner(int directionCount, Func<float> random01, Func<int, int, bool> follows = null)
         {
+            _follows = follows;
             if (directionCount < 3) throw new ArgumentOutOfRangeException(nameof(directionCount), directionCount, "En az 3 yön gerekir.");
             _random01 = random01 ?? throw new ArgumentNullException(nameof(random01));
             _weights = new float[directionCount];
@@ -58,39 +56,36 @@ namespace EnemyDefense.Combatants
         public CounterMove Plan(EnemyProfile profile)
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
-            var direction = Pick(_last, -1);
-            var feint = _random01() < profile.FeintChance ? Pick(_last, direction) : -1;
-            // Aynı vuruşta hem aldatma hem zincir okunmaz oluyor; biri yeter.
-            var chained = feint < 0 && _random01() < profile.ChainChance;
-            var heavy = !chained && _random01() < profile.HeavyChance;
-            _last = direction;
-            return new CounterMove(direction, feint, chained, heavy);
+            _last = Pick(false);
+            var combo = profile.MinCombo + (int)(_random01() * (profile.MaxCombo - profile.MinCombo + 1));
+            var heavy = profile.HeavyChance >= 1f || combo == 1 && _random01() < profile.HeavyChance;
+            return new CounterMove(_last, combo, heavy);
         }
 
-        /// <summary>Zincirin son halkası: düz, tek vuruş.</summary>
-        public CounterMove PlanFollowUp()
-        {
-            _last = Pick(_last, -1);
-            return new CounterMove(_last, -1, false);
-        }
+        /// <summary>Zincirin sıradaki vuruşunun yönü.</summary>
+        public int NextInCombo() => _last = Pick(true);
 
-        public void Record(int direction, bool parried)
+        /// <param name="handled">Oyuncu vuruşu karşıladı mı?</param>
+        public void Record(int direction, bool handled)
         {
             var w = _weights[direction];
-            _weights[direction] = parried ? Math.Max(1f, w * Forget) : Math.Min(MaxWeight, w + Learn);
+            _weights[direction] = handled ? Math.Max(1f, w * Forget) : Math.Min(MaxWeight, w + Learn);
         }
 
-        private int Pick(int excludeA, int excludeB)
+        private bool Allowed(int direction, bool inCombo) =>
+            direction != _last && (!inCombo || _last < 0 || _follows == null || _follows(_last, direction));
+
+        private int Pick(bool inCombo)
         {
             var total = 0f;
             for (var i = 0; i < _weights.Length; i++)
-                if (i != excludeA && i != excludeB) total += _weights[i];
+                if (Allowed(i, inCombo)) total += _weights[i];
 
             var roll = _random01() * total;
             var pick = -1;
             for (var i = 0; i < _weights.Length; i++)
             {
-                if (i == excludeA || i == excludeB) continue;
+                if (!Allowed(i, inCombo)) continue;
                 pick = i;
                 roll -= _weights[i];
                 if (roll < 0f) break;

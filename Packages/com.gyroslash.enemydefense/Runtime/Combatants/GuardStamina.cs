@@ -14,8 +14,10 @@ namespace EnemyDefense.Combatants
         public const float MaxBlockCost = 40f;
         public const float RepeatedSectorFactor = 0.5f;
         public const float VarietyCost = 45f;
-        public const float ParryCost = 20f;
-        public const float PerfectParryCost = 50f;
+        /// <summary>Oku tutturulan saldırı düşmanın gardını da yıpratır.</summary>
+        public const float CutCost = 20f;
+        /// <summary>Hiç kaçırmadan bitirilen zincirin son oku.</summary>
+        public const float ComboCost = 50f;
         public const float RegenPerSecond = 9f;
         public const float RegenDelaySeconds = 2f;
 
@@ -62,7 +64,7 @@ namespace EnemyDefense.Combatants
             return Drain(cost);
         }
 
-        /// <summary>Gardı doğrudan yıpratır (parry, yön çeşitliliği). Kırdıysa true; zaten kırıksa etkisiz.</summary>
+        /// <summary>Gardı doğrudan yıpratır (tutan ok, yön çeşitliliği). Kırdıysa true; zaten kırıksa etkisiz.</summary>
         public bool Drain(float amount)
         {
             if (IsBroken || !(amount > 0f)) return false;

@@ -3,7 +3,7 @@ using System.Text;
 namespace Gyroslash.Motion
 {
     /// <summary>Telefonda hissedilen olaylar. Sıra önemi verir: aynı anda olursa büyük olan çalar.</summary>
-    public enum HapticKind { None, Block, Hit, PowerHit, Parry, GuardBreak, KnockOut, PlayerHit }
+    public enum HapticKind { None, Block, Hit, PowerHit, Cut, GuardBreak, KnockOut, PlayerHit }
 
     /// <summary>
     /// Titreşim deseni: sırayla süreler (ms) ve güçler (0-255, 0 = ara). Desen PC'de durur, telefon sadece çalar;
@@ -38,8 +38,8 @@ namespace Gyroslash.Motion
         // İsabet: tek tok vuruş.
         private static readonly HapticPattern Hit = new HapticPattern(new[] { 55 }, new[] { 210 });
         private static readonly HapticPattern PowerHit = new HapticPattern(new[] { 95 }, new[] { 255 });
-        // Savuşturma: çelik çeliğe, sonra itiş.
-        private static readonly HapticPattern Parry = new HapticPattern(new[] { 35, 45, 75 }, new[] { 255, 0, 255 });
+        // Ok tuttu: çelik çeliğe, sonra itiş.
+        private static readonly HapticPattern Cut = new HapticPattern(new[] { 35, 45, 75 }, new[] { 255, 0, 255 });
         // Gard kırılması: üç çatırtı.
         private static readonly HapticPattern GuardBreak = new HapticPattern(new[] { 40, 30, 40, 30, 80 }, new[] { 255, 0, 190, 0, 255 });
         // Düşman düştü: ağır, sönen gümleme.
@@ -54,7 +54,7 @@ namespace Gyroslash.Motion
                 case HapticKind.Block: return Block;
                 case HapticKind.Hit: return Hit;
                 case HapticKind.PowerHit: return PowerHit;
-                case HapticKind.Parry: return Parry;
+                case HapticKind.Cut: return Cut;
                 case HapticKind.GuardBreak: return GuardBreak;
                 case HapticKind.KnockOut: return KnockOut;
                 case HapticKind.PlayerHit: return PlayerHit;
@@ -62,7 +62,7 @@ namespace Gyroslash.Motion
             }
         }
 
-        /// <summary>Protokoldeki titreşim mesajı (docs/plan/02-PROTOKOL.md).</summary>
+        /// <summary>Protokoldeki titreşim mesajı (docs/PROTOCOL.md).</summary>
         public string ToJson()
         {
             var json = new StringBuilder("{\"type\":\"v\",\"ms\":[");

@@ -1,4 +1,5 @@
 # Gyroslash — AI asistan notu
 
-Başlamadan önce `README.md`'deki "İlk kurulum: Asset Store paketleri" bölümünü oku. Oradaki dört paket klasörü
-`Assets/` altında yoksa kullanıcıyı hemen uyar ve kurulum adımlarını ver. Paket dosyalarını commit'leme.
+Kurulum, testler ve model/ses üreticileri: `docs/SETUP.md`. Asset Store paketi gerekmez. `.gitignore`'daki eski paket
+klasörlerini (`Assets/Axe Warrior`, `Assets/Korzanowski`, `Assets/OtherworldForge`, `Assets/SwordSoundPack`) silme ve o
+klasörleri commit'leme: lisansları kişiye özel.

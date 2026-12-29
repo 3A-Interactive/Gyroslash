@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace EnemyDefense.Tests.Decision
 {
     /// <summary>
-    /// Temas → sonuç kuralı (plan-v2): Guarding → Blocked, Dodging → Missed, diğerleri → Hit.
+    /// Temas → sonuç kuralı (docs/DECISIONS.md K11): Guarding → Blocked, Dodging → Missed, diğerleri → Hit.
     /// Süreler: tepki 250, kaldırma 80 (Guarding 330'da), blok 300, kaçınma 400, toparlanma 200 ms.
     /// </summary>
     public class ContactResolutionTests

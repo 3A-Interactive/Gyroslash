@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Gyroslash.Combat
 {
     /// <summary>
-    /// Kılıç düşmana değince "temas" olayı üretir, saldırının attackId'siyle (plans YIGIT.md madde 7).
+    /// Kılıç düşmana değince "temas" olayı üretir, saldırının attackId'siyle.
     ///
     /// Kurulum: bu script kılıç pivot'unda, yanında kinematik bir Rigidbody olur. Bıçağın collider'ı
     /// (child'da olabilir) isTrigger açık. Unity'de trigger olayı için iki taraftan birinde Rigidbody şart;

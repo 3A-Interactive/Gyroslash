@@ -3,7 +3,7 @@ using EnemyDefense.Domain;
 
 namespace EnemyDefense.Decision
 {
-    /// <summary>Adaptif stratejinin ayarları (plan-v2 K8, ADR-0011). Sayılar oyun testiyle ayarlanır.</summary>
+    /// <summary>Adaptif stratejinin ayarları (docs/DECISIONS.md K8, ADR-0011). Sayılar oyun testiyle ayarlanır.</summary>
     public sealed class AdaptationConfig
     {
         public AdaptationConfig(

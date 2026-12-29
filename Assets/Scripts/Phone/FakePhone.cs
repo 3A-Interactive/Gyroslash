@@ -11,7 +11,7 @@ namespace Gyroslash.Phone
     /// Telefonsuz test aracı: fareyle bir "sanal telefon" çevirir ve gerçek telefonun
     /// yollayacağı paketlerin AYNISINI UDP ile 127.0.0.1:9000'e yollar.
     /// Böylece ağ, JSON, eksen dönüşümü ve kalibrasyonun hepsi telefon olmadan test edilir.
-    /// Sunumda telefon bağlanmazsa yedek giriş olarak da kullanılır (plans K10).
+    /// Sunumda telefon bağlanmazsa yedek giriş olarak da kullanılır (docs/DECISIONS.md K10).
     ///
     /// Kontroller (sağ tık basılıyken):
     ///   Fare sağa-sola  → yaw      Fare yukarı-aşağı → pitch      Tekerlek → roll
@@ -68,6 +68,7 @@ namespace Gyroslash.Phone
         private bool _swinging;
         private float _swingTime;
         private Vector2 _swingDir;
+        private Vector2? _nextSwingDir;   // savuruş sürerken basılan tık; bitince oynar
         private Vector2 _swingOffset;
 
         private void OnEnable()
@@ -116,11 +117,16 @@ namespace Gyroslash.Phone
             if (Keyboard.current != null && Keyboard.current[recenterKey].wasPressedThisFrame)
                 Send("{\"type\":\"recenter\"}");
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !_swinging)
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
                 var fromCenter = mouse.position.ReadValue() - new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
                 // Tam ortaya tıklanırsa sağa savur.
-                _swingDir = fromCenter.sqrMagnitude > 400f ? fromCenter.normalized : Vector2.right;
+                _nextSwingDir = fromCenter.sqrMagnitude > 400f ? fromCenter.normalized : Vector2.right;
+            }
+            if (_nextSwingDir.HasValue && !_swinging)
+            {
+                _swingDir = _nextSwingDir.Value;
+                _nextSwingDir = null;
                 _swingTime = 0f;
                 _swinging = true;
             }
