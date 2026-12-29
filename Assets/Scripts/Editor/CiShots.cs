@@ -102,13 +102,13 @@ namespace Gyroslash.EditorTools
                 typeof(FightDefinition).GetProperty("IsBoss").SetValue(fight, boss);
                 typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
                 Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
-                yield return 60;
+                yield return 90;
                 for (var i = 0; i < 400 && round.Model.State != RoundState.Running; i++) yield return 1;
                 var pose = Find<EnemyPose>();
                 var visual = Find<EnemyVisual>();
                 Debug.Log($"CIK {name} model={visual.Model?.name} poz={pose.enabled}");
                 if (!boss)
-                    for (var i = 0; i < 80; i++) { Shot($"f{i:000}", 640, 360, 70); yield return 2; }
+                    for (var i = 0; i < 210; i++) { Shot($"f{i:000}", 640, 360, 75); yield return 0; }
                 pose.enabled = false;
                 for (var i = 0; i < 30; i++) yield return 1;
                 Shot(name + "_bekle");

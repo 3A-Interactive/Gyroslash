@@ -15,6 +15,7 @@ namespace Gyroslash.Enemy
         public EnemyVisual enemyVisual;
 
         private readonly List<Material> _guardMaterials = new List<Material>();
+        private readonly HashSet<Material> _owned = new HashSet<Material>();
         private EnemyCombatTelegraph _telegraph;
         private float _shownGuard = -1f;
 
@@ -39,24 +40,21 @@ namespace Gyroslash.Enemy
         private void OnDestroy()
         {
             if (_telegraph != null) _telegraph.EnemyChanged -= OnEnemyChanged;
-            DropMaterials();
+            foreach (var material in _owned)
+                if (material != null) Destroy(material);
         }
 
         private void OnEnemyChanged(EnemyProfile profile)
         {
             enemyVisual.Show(_telegraph.Kind, _telegraph.BossRound, _telegraph.BossRound ? BossScale : 1f);
-            DropMaterials();
+            _guardMaterials.Clear();
             _shownGuard = -1f;
             if (enemyVisual.shield == null) return;
             foreach (var r in enemyVisual.shield.GetComponentsInChildren<Renderer>())
-                _guardMaterials.Add(r.material);
-        }
-
-        private void DropMaterials()
-        {
-            foreach (var material in _guardMaterials)
-                if (material != null) Destroy(material);
-            _guardMaterials.Clear();
+            {
+                _guardMaterials.Add(r.material);    // renderer kopyayı bir kez üretir, sonra hep onu verir
+                _owned.Add(r.material);
+            }
         }
 
         /// <summary>Gard yarının altına inince kalkan kızarmaya başlar: göstergeye bakmadan da anlaşılsın.</summary>
