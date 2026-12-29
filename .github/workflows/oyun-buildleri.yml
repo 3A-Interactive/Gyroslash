@@ -1,0 +1,199 @@
+name: Oyun build'leri
+
+# Windows, macOS ve Linux build'lerini alır. "v2.0.0" gibi bir tag push'lanınca GitHub Release de açar.
+# Elle: Actions > Oyun build'leri > Run workflow (Release açmaz, zip'ler çalışmanın altında durur).
+#
+# Secret'lar: UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD ve ASSETS_DEPLOY_KEY.
+# ASSETS_DEPLOY_KEY, lisanslı Asset Store paketlerinin durduğu gizli repoyu salt okunur açan anahtar.
+# O olmadan build yine alınır ama düşman ve kılıç modeli görünmez, bu yüzden Release açılmaz.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/oyun-buildleri.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oyun-buildleri-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ASSETS_REPO: yigitemrertn/gyroslash-assets
+
+jobs:
+  build:
+    name: ${{ matrix.ad }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Unity lisansı her çalışmada hesapla yeniden etkinleşiyor, aynı anda tek build daha güvenli.
+      max-parallel: 1
+      matrix:
+        include:
+          - { ad: Linux, hedef: StandaloneLinux64 }
+          - { ad: Windows, hedef: StandaloneWindows64 }
+          - { ad: macOS, hedef: StandaloneOSX }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Tag ile oyunun sürümü aynı mı
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          surum=$(sed -n 's/^  bundleVersion: //p' ProjectSettings/ProjectSettings.asset | tr -d '\r')
+          if [ "v$surum" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME ama ProjectSettings sürümü $surum."
+            exit 1
+          fi
+
+      # Paketler sadece bu geçici makineye iner; log'a, cache'e ya da artifact'e kaynak olarak girmez.
+      - name: Lisanslı asset paketlerini ekle
+        env:
+          ASSETS_DEPLOY_KEY: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$ASSETS_DEPLOY_KEY" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::ASSETS_DEPLOY_KEY yok. Düşmansız sürüm yayınlanmaz."
+              exit 1
+            fi
+            echo "::warning::ASSETS_DEPLOY_KEY yok, build düşman ve kılıç modeli olmadan alınıyor."
+            exit 0
+          fi
+          anahtar="$RUNNER_TEMP/assets_key"
+          (umask 077; printf '%s\n' "$ASSETS_DEPLOY_KEY" | tr -d '\r' > "$anahtar")
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+          GIT_SSH_COMMAND="ssh -i $anahtar -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
+            git clone --quiet --depth 1 "git@github.com:$ASSETS_REPO.git" "$RUNNER_TEMP/paketler"
+          rm -f "$anahtar"
+          for klasor in "Axe Warrior" Korzanowski OtherworldForge SwordSoundPack; do
+            cp -r "$RUNNER_TEMP/paketler/Assets/$klasor" "$RUNNER_TEMP/paketler/Assets/$klasor.meta" Assets/
+          done
+        shell: bash
+
+      # Cache kasıtlı olarak yok: Library içinde paketlerin işlenmiş hâli olur, public repoda PR'lar cache'i okuyabilir.
+
+      - name: Unity build
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.86
+          targetPlatform: ${{ matrix.hedef }}
+          buildName: Gyroslash
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Paketle
+        run: |
+          sudo chown -R "$USER" build
+          cd build/${{ matrix.hedef }}
+          find . -maxdepth 2 | head -40
+          rm -rf ./*DoNotShip ./*DontShipItWithYourGame
+          if [ "${{ matrix.hedef }}" = StandaloneLinux64 ]; then chmod +x Gyroslash.x86_64; fi
+          zip -qry "$GITHUB_WORKSPACE/Gyroslash-${{ matrix.ad }}.zip" .
+
+      # Oyun gerçekten açılıyor mu: sanal ekranda 40 sn çalıştır, ekran görüntüsü ve log al.
+      - name: Linux build'ini aç
+        if: matrix.ad == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri x11-apps > /dev/null
+          mkdir -p deneme
+          Xvfb :99 -screen 0 1280x720x24 & 
+          export DISPLAY=:99
+          sleep 2
+          build/StandaloneLinux64/Gyroslash.x86_64 -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -logFile deneme/oyun.log &
+          oyun=$!
+          sleep 40
+          xwd -root -silent | convert xwd:- deneme/ekran.png || true
+          # Artifact indirmeden log'dan da bakılabilsin diye küçük kopyası.
+          echo "EKRAN_BASE64 $(convert deneme/ekran.png -resize 640x -quality 60 jpg:- | base64 -w0)" || true
+          if ! kill -0 "$oyun" 2>/dev/null; then
+            echo "::error::Oyun açıldıktan sonra kapandı."
+            tail -80 deneme/oyun.log
+            exit 1
+          fi
+          kill "$oyun"
+          grep -nE 'Exception|Error|alanı boş|missing' deneme/oyun.log | sort | uniq -c | head -40 || true
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.ad == 'Linux'
+        with:
+          name: linux-acilis-denemesi
+          path: deneme
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ham-${{ matrix.ad }}
+          path: Gyroslash-${{ matrix.ad }}.zip
+          retention-days: 7
+          compression-level: 0
+
+  # Apple Silicon imzasız uygulamayı hiç açmaz; Apple hesabı istemeyen "ad-hoc" imza atıyoruz.
+  mac-imza:
+    name: macOS imzası
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ham-macOS
+      - run: |
+          mkdir mac && ditto -x -k Gyroslash-macOS.zip mac && rm Gyroslash-macOS.zip
+          app=$(find mac -maxdepth 2 -name '*.app' | head -1)
+          chmod +x "$app"/Contents/MacOS/*
+          lipo -archs "$app"/Contents/MacOS/*
+          xattr -cr "$app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" Gyroslash-macOS.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: imzali-macOS
+          path: Gyroslash-macOS.zip
+          retention-days: 7
+          compression-level: 0
+
+  yayinla:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, mac-imza]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*-*'
+          path: indir
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir cikti
+          mv indir/ham-Windows/Gyroslash-Windows.zip indir/ham-Linux/Gyroslash-Linux.zip indir/imzali-macOS/Gyroslash-macOS.zip cikti/
+          (cd cikti && sha256sum ./*.zip > SHA256SUMS.txt)
+          cat > not.md <<'NOT'
+          **Windows:** zip'i aç, `Gyroslash.exe`. SmartScreen uyarırsa "Ek bilgi > Yine de çalıştır". Güvenlik duvarında özel ağa izin ver, telefon UDP 9000'den bağlanıyor.
+
+          **macOS:** zip'i aç, `Gyroslash.app`. Apple onaylı imza yok; ilk açılışta Sistem Ayarları > Gizlilik ve Güvenlik > "Yine de Aç".
+
+          **Linux:** zip'i aç, `./Gyroslash.x86_64`.
+
+          **Telefon uygulaması (Android):** https://github.com/3A-Interactive/mobile-v2/releases/latest
+          NOT
+          gh release create "$GITHUB_REF_NAME" cikti/* --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file not.md --generate-notes
