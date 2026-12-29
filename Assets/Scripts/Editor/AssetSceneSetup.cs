@@ -219,6 +219,7 @@ namespace Gyroslash.EditorTools
                 model.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
                 model.animationRotationError = 0.1f;
                 model.animationPositionError = 0.1f;
+                model.SaveAndReimport();    // içindeki hareket ancak içe aktarılınca görünür
                 var take = model.defaultClipAnimations.First().takeName;
                 model.clipAnimations = clips.Select(c => new ModelImporterClipAnimation
                 {
