@@ -30,7 +30,7 @@ namespace Gyroslash.Enemy
         public Transform shield;
 
         [Tooltip("Kalkanın ele göre ofseti (düşman yerelinde, metre).")]
-        public Vector3 shieldOffset = new Vector3(0f, -0.02f, 0.23f);
+        public Vector3 shieldOffset = new Vector3(0f, -0.02f, 0.21f);
 
         [Header("Hız")]
         public float raiseSpeed = 30f;
@@ -148,7 +148,8 @@ namespace Gyroslash.Enemy
 
             if (shield != null)
             {
-                shield.position = _lHand.position + transform.rotation * shieldOffset;
+                // Patron büyütülüyor; mesafe de büyümezse parmakları kalkanı deler.
+                shield.position = _lHand.position + transform.rotation * shieldOffset * animator.transform.localScale.z;
                 var tiltEuler = Vector3.zero;
                 if (g > 0.01f && guarding)
                 {

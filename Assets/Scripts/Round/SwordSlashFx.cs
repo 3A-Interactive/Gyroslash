@@ -16,7 +16,6 @@ namespace Gyroslash.Round
     {
         public RoundManager round;
 
-        private readonly List<Material> _createdMaterials = new List<Material>();
         private SwordController _sword;
         private AttackDetector _detector;
         private Transform _swordModel;
@@ -69,7 +68,6 @@ namespace Gyroslash.Round
                 {
                     _modelRestPos = _swordModel.localPosition;
                     _modelRestRot = _swordModel.localRotation;
-                    ApplyMetallicFinish(_swordModel);
                 }
                 CreateSlashTrail();
                 CreateBladeFlame();
@@ -91,8 +89,6 @@ namespace Gyroslash.Round
             }
             if (_trailMaterial != null) Destroy(_trailMaterial);
             if (_trailMesh != null) Destroy(_trailMesh);
-            for (var i = 0; i < _createdMaterials.Count; i++)
-                if (_createdMaterials[i] != null) Destroy(_createdMaterials[i]);
         }
 
         private void Update()
@@ -220,19 +216,6 @@ namespace Gyroslash.Round
             {
                 _recoilOffset = new Vector3(0f, 0.045f, -0.15f);
                 _recoilEuler = new Vector3(-22f, -12f, 24f);
-            }
-        }
-
-        private void ApplyMetallicFinish(Transform swordRoot)
-        {
-            var renderers = swordRoot.GetComponentsInChildren<Renderer>(true);
-            for (var i = 0; i < renderers.Length; i++)
-            {
-                var mat = renderers[i].material;
-                if (mat == null) continue;
-                _createdMaterials.Add(mat);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.72f);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.62f);
             }
         }
 
