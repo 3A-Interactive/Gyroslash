@@ -67,7 +67,7 @@ namespace Gyroslash.EditorTools
             foreach (var c in Camera.allCameras) if (c.cullingMask != 0) { Masks[c] = c.cullingMask; c.cullingMask = 0; }
             _ticks++;
             if (_ticks % 100 == 0) Debug.Log($"CIK tik {_ticks} {EditorApplication.timeSinceStartup:F0} sn");
-            if (EditorApplication.timeSinceStartup > 1100) { Debug.Log("CIK süre doldu"); EditorApplication.Exit(1); return; }
+            if (EditorApplication.timeSinceStartup > 1900) { Debug.Log("CIK süre doldu"); EditorApplication.Exit(1); return; }
             if (_wait-- > 0) return;
             _run ??= Script();
             try
@@ -98,13 +98,20 @@ namespace Gyroslash.EditorTools
             var qte = Find<QteRunner>();
             var brain = Find<EnemyCombatTelegraph>();
             var visual = Find<EnemyVisual>();
-            foreach (var boss in new[] { true })
+            foreach (var boss in new[] { false, true })
                 for (var kind = 1; kind <= 5; kind++)
                 {
                     StorySession.StartNew();
                     var tag = (boss ? "patron" : "tip") + kind;
                     var fight = new FightDefinition("deneme", "Deneme", "", 10, (EnemyKind)kind);
                     typeof(FightDefinition).GetProperty("IsBoss").SetValue(fight, boss);
+                    if (boss) typeof(FightDefinition).GetProperty("EnemyName").SetValue(fight, new[] { "", "Efendi Brutus", "Demir Drusus", "Maskeli Cellat", "Kızıl Nerva", "Kasap Varro" }[kind]);
+                    // Çekim kasabayı atlıyor, menüyü elle kapat.
+                    foreach (var menu in UnityEngine.Object.FindObjectsByType<Gyroslash.Round.MainMenu>())
+                    {
+                        typeof(Gyroslash.Round.MainMenu).GetProperty("IsOpen").SetValue(menu, false);
+                        ((GameObject)Get(menu, "_root"))?.SetActive(false);
+                    }
                     typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
                     Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
                     yield return 60;
@@ -113,7 +120,7 @@ namespace Gyroslash.EditorTools
                     var shot = false;
                     var prompts = 0;
                     var open = false;
-                    for (var i = 0; i < 150; i++)
+                    for (var i = 0; i < (boss ? 120 : 150); i++)
                     {
                         if (qte.IsOpen && !open) prompts++;
                         open = qte.IsOpen;
@@ -131,7 +138,7 @@ namespace Gyroslash.EditorTools
                         }
                         // ilk vuruş insin, sonrakileri oyuncu karşılasın
                         if (open && prompts > 1 && qte.Progress > 0.7f) Call(brain, "OnPromptCut", QteKind.Attack, qte.Angle, (long)i);
-                        if (i > 50) Film();
+                        if (i > (boss ? 60 : 0)) Film();
                         yield return 0;
                     }
                     if (kind == 2)
