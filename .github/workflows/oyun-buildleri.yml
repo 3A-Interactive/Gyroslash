@@ -1,0 +1,183 @@
+name: Oyun build'leri
+
+# Windows, macOS ve Linux build'lerini alır. "v2.0.0" gibi bir tag push'lanınca GitHub Release de açar.
+# Elle: Actions > Oyun build'leri > Run workflow (Release açmaz, zip'ler çalışmanın altında durur).
+#
+# Secret'lar: UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/oyun-buildleri.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oyun-buildleri-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.ad }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Unity lisansı her çalışmada hesapla yeniden etkinleşiyor, aynı anda tek build daha güvenli.
+      max-parallel: 1
+      matrix:
+        include:
+          - { ad: macOS, hedef: StandaloneOSX }
+          - { ad: Linux, hedef: StandaloneLinux64 }
+          - { ad: Windows, hedef: StandaloneWindows64 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Tag ile oyunun sürümü aynı mı
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          surum=$(sed -n 's/^  bundleVersion: //p' ProjectSettings/ProjectSettings.asset | tr -d '\r')
+          if [ "v$surum" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME ama ProjectSettings sürümü $surum."
+            exit 1
+          fi
+
+      # Sahnede repoda olmayan prefab ya da ses varsa düşman veya kılıç görünmez. Öyle bir sürüm yayınlanmaz.
+      - name: Sahnede eksik asset var mı
+        run: |
+          grep -rhoE --include='*.meta' '^guid: [0-9a-f]{32}' Assets Packages | cut -c7- | sort -u > "$RUNNER_TEMP/var.txt"
+          grep -hE 'm_SourcePrefab|fileID: 8300000,' Assets/Scenes/*.unity | grep -oE 'guid: [0-9a-f]{32}' | cut -c7- | sort -u > "$RUNNER_TEMP/gereken.txt"
+          eksik=$(comm -13 "$RUNNER_TEMP/var.txt" "$RUNNER_TEMP/gereken.txt" | wc -l)
+          if [ "$eksik" -gt 0 ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::Sahne repoda olmayan $eksik asset'e bağlı. Eksik görünen sürüm yayınlanmaz."
+              exit 1
+            fi
+            echo "::warning::Sahne repoda olmayan $eksik asset'e bağlı, build eksik görünecek."
+          fi
+
+      - name: Unity build
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.86
+          targetPlatform: ${{ matrix.hedef }}
+          buildName: Gyroslash
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Paketle
+        run: |
+          sudo chown -R "$USER" build
+          cd build/${{ matrix.hedef }}
+          find . -maxdepth 2 | head -40
+          rm -rf ./*DoNotShip ./*DontShipItWithYourGame
+          if [ "${{ matrix.hedef }}" = StandaloneLinux64 ]; then chmod +x Gyroslash.x86_64; fi
+          zip -qry "$GITHUB_WORKSPACE/Gyroslash-${{ matrix.ad }}.zip" .
+
+      # Oyun gerçekten açılıyor mu: sanal ekranda 40 sn çalıştır, ekran görüntüsü ve log al.
+      - name: Linux build'ini aç
+        if: matrix.ad == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri x11-apps > /dev/null
+          mkdir -p deneme
+          Xvfb :99 -screen 0 1280x720x24 & 
+          export DISPLAY=:99
+          sleep 2
+          build/StandaloneLinux64/Gyroslash.x86_64 -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -logFile "$PWD/deneme/oyun.log" &
+          oyun=$!
+          sleep 40
+          xwd -root -silent | convert xwd:- deneme/ekran.png || true
+          # Artifact indirmeden log'dan da bakılabilsin diye küçük kopyası.
+          echo "EKRAN_BASE64 $(convert deneme/ekran.png -resize 640x -quality 60 jpg:- | base64 -w0)" || true
+          if ! kill -0 "$oyun" 2>/dev/null; then
+            echo "::error::Oyun açıldıktan sonra kapandı."
+            tail -80 deneme/oyun.log
+            exit 1
+          fi
+          kill "$oyun"
+          grep -nE 'Exception|Error|alanı boş|missing' deneme/oyun.log | sort | uniq -c | head -40 || true
+
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.ad == 'Linux'
+        with:
+          name: linux-acilis-denemesi
+          path: deneme
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ham-${{ matrix.ad }}
+          path: Gyroslash-${{ matrix.ad }}.zip
+          retention-days: 7
+          compression-level: 0
+
+  # Apple Silicon imzasız uygulamayı hiç açmaz; Apple hesabı istemeyen "ad-hoc" imza atıyoruz.
+  mac-imza:
+    name: macOS imzası
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ham-macOS
+      - run: |
+          mkdir mac && ditto -x -k Gyroslash-macOS.zip mac && rm Gyroslash-macOS.zip
+          app=$(find mac -maxdepth 2 -name '*.app' | head -1)
+          chmod +x "$app"/Contents/MacOS/*
+          mimari=$(lipo -archs "$app"/Contents/MacOS/*)
+          echo "Mimariler: $mimari"
+          if [[ "$mimari" != *arm64* || "$mimari" != *x86_64* ]]; then
+            echo "::error::macOS build'i Intel ve Apple Silicon'u birlikte desteklemiyor."
+            exit 1
+          fi
+          xattr -cr "$app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" Gyroslash-macOS.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: imzali-macOS
+          path: Gyroslash-macOS.zip
+          retention-days: 7
+          compression-level: 0
+
+  yayinla:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, mac-imza]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*-*'
+          path: indir
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir cikti
+          mv indir/ham-Windows/Gyroslash-Windows.zip indir/ham-Linux/Gyroslash-Linux.zip indir/imzali-macOS/Gyroslash-macOS.zip cikti/
+          # Telefon uygulaması da aynı sayfadan insin, oyuncuya tek link yetsin. Önce mobile-v2 sürümü çıkmış olmalı.
+          gh release download --repo 3A-Interactive/mobile-v2 --pattern Gyroslash-Android.apk --dir cikti
+          (cd cikti && sha256sum *.zip *.apk > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" cikti/* --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file .github/surum-notu.md --latest
