@@ -3,9 +3,7 @@ name: Oyun build'leri
 # Windows, macOS ve Linux build'lerini alır. "v2.0.0" gibi bir tag push'lanınca GitHub Release de açar.
 # Elle: Actions > Oyun build'leri > Run workflow (Release açmaz, zip'ler çalışmanın altında durur).
 #
-# Secret'lar: UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD ve ASSETS_DEPLOY_KEY.
-# ASSETS_DEPLOY_KEY, lisanslı Asset Store paketlerinin durduğu gizli repoyu salt okunur açan anahtar.
-# O olmadan build yine alınır ama düşman ve kılıç modeli görünmez, bu yüzden Release açılmaz.
+# Secret'lar: UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD.
 
 on:
   push:
@@ -20,9 +18,6 @@ permissions:
 concurrency:
   group: oyun-buildleri-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  ASSETS_REPO: yigitemrertn/gyroslash-assets
 
 jobs:
   build:
@@ -54,32 +49,19 @@ jobs:
             exit 1
           fi
 
-      # Paketler sadece bu geçici makineye iner; log'a, cache'e ya da artifact'e kaynak olarak girmez.
-      - name: Lisanslı asset paketlerini ekle
-        env:
-          ASSETS_DEPLOY_KEY: ${{ secrets.ASSETS_DEPLOY_KEY }}
-          GH_TOKEN: ${{ github.token }}
+      # Sahnede repoda olmayan prefab ya da ses varsa düşman veya kılıç görünmez. Öyle bir sürüm yayınlanmaz.
+      - name: Sahnede eksik asset var mı
         run: |
-          if [ -z "$ASSETS_DEPLOY_KEY" ]; then
+          grep -rhoE --include='*.meta' '^guid: [0-9a-f]{32}' Assets Packages | cut -c7- | sort -u > "$RUNNER_TEMP/var.txt"
+          grep -hE 'm_SourcePrefab|fileID: 8300000,' Assets/Scenes/*.unity | grep -oE 'guid: [0-9a-f]{32}' | cut -c7- | sort -u > "$RUNNER_TEMP/gereken.txt"
+          eksik=$(comm -13 "$RUNNER_TEMP/var.txt" "$RUNNER_TEMP/gereken.txt" | wc -l)
+          if [ "$eksik" -gt 0 ]; then
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-              echo "::error::ASSETS_DEPLOY_KEY yok. Düşmansız sürüm yayınlanmaz."
+              echo "::error::Sahne repoda olmayan $eksik asset'e bağlı. Eksik görünen sürüm yayınlanmaz."
               exit 1
             fi
-            echo "::warning::ASSETS_DEPLOY_KEY yok, build düşman ve kılıç modeli olmadan alınıyor."
-            exit 0
+            echo "::warning::Sahne repoda olmayan $eksik asset'e bağlı, build eksik görünecek."
           fi
-          anahtar="$RUNNER_TEMP/assets_key"
-          (umask 077; printf '%s\n' "$ASSETS_DEPLOY_KEY" | tr -d '\r' > "$anahtar")
-          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
-          GIT_SSH_COMMAND="ssh -i $anahtar -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
-            git clone --quiet --depth 1 "git@github.com:$ASSETS_REPO.git" "$RUNNER_TEMP/paketler"
-          rm -f "$anahtar"
-          for klasor in "Axe Warrior" Korzanowski OtherworldForge SwordSoundPack; do
-            cp -r "$RUNNER_TEMP/paketler/Assets/$klasor" "$RUNNER_TEMP/paketler/Assets/$klasor.meta" Assets/
-          done
-        shell: bash
-
-      # Cache kasıtlı olarak yok: Library içinde paketlerin işlenmiş hâli olur, public repoda PR'lar cache'i okuyabilir.
 
       - name: Unity build
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
