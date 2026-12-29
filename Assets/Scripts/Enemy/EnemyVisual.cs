@@ -1,219 +1,215 @@
+using System;
 using EnemyDefense.Domain;
 using EnemyDefense.FSM;
 using Gyroslash.Combat;
+using Gyroslash.Motion;
 using UnityEngine;
 
 namespace Gyroslash.Enemy
 {
     /// <summary>
-    /// Düşmanın görseli: Atakan'ın FSM'inin durumunu ekranda gösterir. Karar VERMEZ, sadece okur.
+    /// Düşmanın görseli: hangi model sahnede, o an hangi hareketi yapıyor. Karar VERMEZ.
+    /// Saldırı, sendeleme ve düşmeyi EnemyPose her karede buradan ister (Attack, Stagger, Daze, KnockOut); istenmediği
+    /// karede düşman kendiliğinden bekler, yürür ya da Atakan'ın FSM'i ne diyorsa onu yapar (gard, kaçınma).
     ///
-    /// Warrior modelinde animasyon yok. O yüzden kolları kodla poz veriyoruz ("prosedürel poz"):
-    /// her karede kemikleri dinlenme pozuna döndürür, sonra omuz → dirsek → el hedef noktalara bakacak şekilde çeviririz.
-    ///   - Observing / Recovering : kalkan aşağıda, gövdenin önünde
-    ///   - Reacting / Guarding    : kalkan kalkar; GuardLeft / GuardRight / GuardUp'a göre sola, sağa ya da yukarı
-    ///   - Dodging                : geri ve yana kayar
-    ///   - Hit sonucu             : gövde kısa bir an geriye ve darbenin gittiği yöne sarsılır, hızlı darbede daha çok
-    ///   - Blocked sonucu         : kalkan darbenin gittiği yöne itilir
-    /// Mixamo vb. gerçek animasyon gelince bu script Animator'a devredilir; FSM tarafı değişmez.
-    ///
-    /// Yönler düşmanın KENDİ gövdesine göre (Atakan'ın DefenseMapping'i öyle): düşmanın solu, oyuncunun ekranında sağdır.
-    /// Model yerelinde: +Z ileri (oyuncuya), -X düşmanın solu.
+    /// Yönler düşmanın KENDİ gövdesine göre (DefenseMapping öyle): düşmanın solu, oyuncunun ekranında sağdır.
     /// </summary>
-    [DefaultExecutionOrder(300)]
+    [DefaultExecutionOrder(340)] // EnemyPose isteğini aynı karede vermiş olsun
     public class EnemyVisual : MonoBehaviour
     {
+        private const float DodgeDistance = 0.35f;
+        private const float WalkingSpeed = 0.15f;
+
         public EnemyDefenseLink defense;
-        public Animator animator;
 
-        [Tooltip("Kalkan objesi. Her karede sol elin önüne, yüzü oyuncuya dönük konur.")]
-        public Transform shield;
+        /// <summary>Yeni model sahneye çıktı.</summary>
+        public event Action<EnemyModel> ModelChanged;
 
-        [Tooltip("Kalkanın ele göre ofseti (düşman yerelinde, metre).")]
-        public Vector3 shieldOffset = new Vector3(0f, -0.02f, 0.21f);
+        public EnemyModel Model { get; private set; }
+        public Animator animator => Model != null ? Model.animator : null;
+        /// <summary>Savuruşu karşılayan şey: kalkan, kalkansızda silah.</summary>
+        public Transform shield => Model != null ? Model.guard : null;
 
-        [Header("Hız")]
-        public float raiseSpeed = 30f;
-        public float lowerSpeed = 8f;
+        private EnemyModel[] _models;
+        private EnemyMotion _motion;
+        private AnimationClip _clip;
+        private float _clipTime, _fade;
+        private bool _asked;
+        private float _idleTime, _walkTime, _dodge, _dodgeSide = 1f;
+        private float _heldSince = -1f;
+        private AnimationClip _held;
+        private Vector3 _lastRoot;
+        private Vector3[] _homes, _scales;
 
-        private Transform _lUpper, _lLower, _lHand, _rUpper, _rLower, _rHand, _spine;
-        private Quaternion[] _rest;
-        private Transform[] _bones;
-
-        private float _guard;          // 0 = aşağıda, 1 = kalkık
-        private Vector3 _guardHand;    // kalkanın gideceği nokta (yerel)
-        private float _dodge;
-        private Vector3 _dodgeDir;
-        private float _flinchUntil;
-        private float _blockUntil;
-        private Vector3 _impactPush;   // darbenin gittiği yön, dünya (oyuncunun sağı = düşmanın solu)
-        private float _impactPower;
-        private Vector3 _rootStart;
+        private void Awake()
+        {
+            _models = GetComponentsInChildren<EnemyModel>(true);
+            _homes = new Vector3[_models.Length];
+            _scales = new Vector3[_models.Length];
+            for (var i = 0; i < _models.Length; i++)
+            {
+                _homes[i] = _models[i].transform.localPosition;
+                _scales[i] = _models[i].transform.localScale;
+                _models[i].gameObject.SetActive(false);
+            }
+            if (_models.Length > 0) Show(_models[0].kind, false, 1f);
+        }
 
         private void Start()
         {
-            if (!Gyroslash.Combat.SceneRef.Require(this, defense, nameof(defense))) return;
-            if (animator == null) animator = GetComponentInChildren<Animator>();
-            if (animator == null || !animator.isHuman)
-            {
-                Debug.LogWarning("[EnemyVisual] Humanoid Animator bulunamadı, poz verilmeyecek.");
-                enabled = false;
-                return;
-            }
-
-            _lUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
-            _lLower = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
-            _lHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            _rUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            _rLower = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            _rHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            _spine = animator.GetBoneTransform(HumanBodyBones.Spine);
-
-            // Kemikleri biz süreceğiz; controller'sız Animator yine de pozu ezebilir.
-            animator.enabled = false;
-
-            _bones = new[] { _lUpper, _lLower, _lHand, _rUpper, _rLower, _rHand, _spine };
-            _rest = new Quaternion[_bones.Length];
-            for (var i = 0; i < _bones.Length; i++)
-                _rest[i] = _bones[i].localRotation;
-
-            _rootStart = animator.transform.localPosition;
-            _guardHand = new Vector3(-0.15f, 0.05f, 0.35f);
-
-            if (defense != null)
-                defense.CombatResolved += OnResult;
+            if (!SceneRef.Require(this, defense, nameof(defense))) return;
+            defense.CombatResolved += OnResult;
+            _lastRoot = transform.position;
         }
 
         private void OnDestroy()
         {
             if (defense != null) defense.CombatResolved -= OnResult;
+            _motion?.Dispose();
         }
 
-        private void OnResult(CombatResult r)
+        /// <summary>Bu tipin modelini aç, ötekileri kapat.</summary>
+        public void Show(int kind, bool boss, float scale)
+        {
+            var next = Array.Find(_models, m => m.kind == kind);
+            if (next == null) next = _models.Length > 0 ? _models[0] : null;
+            if (next == null) return;
+            var index = Array.IndexOf(_models, next);
+            next.transform.localScale = _scales[index] * scale;
+            foreach (var part in next.bossOnly)
+                if (part != null) part.SetActive(boss);
+            if (next != Model)
+            {
+                _motion?.Dispose();
+                if (Model != null) Model.gameObject.SetActive(false);
+                Model = next;
+                Model.gameObject.SetActive(true);
+                _motion = new EnemyMotion(Model);
+            }
+            _motion.Reset();
+            _held = null;
+            _dodge = 0f;
+            ModelChanged?.Invoke(Model);
+        }
+
+        /// <summary>
+        /// Saldırı, her karede: hazırlık başlayalı time saniye oldu, silah time == windup olduğunda oyuncuya ulaşır.
+        /// </summary>
+        public void Attack(float side, float time, float windup)
+        {
+            if (Model == null) return;
+            var index = Model.moves.StrikeFor(side);
+            if (index < 0) return;
+            var strike = Model.moves.strikes[index];
+            Ask(strike.clip, StrikeTiming.ClipTime(time, windup, strike.raised, strike.release, strike.contact), 0.12f);
+        }
+
+        /// <summary>Dengesi bozuldu, gardı açık. Süre bitince toparlanmış olur.</summary>
+        public void Stagger(float time, float duration)
+        {
+            if (Model == null || Model.moves.stagger == null) return;
+            var clip = Model.moves.stagger;
+            Ask(clip, clip.length * Mathf.Clamp01(time / Mathf.Max(0.01f, duration)), 0.08f);
+        }
+
+        /// <summary>Yenildi ama düşmedi: diz üstünde, son darbeleri yiyor.</summary>
+        public void Daze(float time)
+        {
+            if (Model != null) Ask(Model.moves.daze, time, 0.25f);
+        }
+
+        /// <summary>Yere yığılma, 0'dan 1'e.</summary>
+        public void KnockOut(float progress)
+        {
+            if (Model != null && Model.moves.knockOut != null)
+                Ask(Model.moves.knockOut, Model.moves.knockOut.length * Mathf.Clamp01(progress), 0.12f);
+        }
+
+        /// <summary>Darbe yedi. angle: oyuncunun kılıcının ekranda gittiği yön (0 sağ, 90 yukarı), power 0-1.</summary>
+        public void React(float angle, float power)
+        {
+            var radians = angle * Mathf.Deg2Rad;
+            // Dikey kesiş geriye, yatay kesiş kılıcın gittiği yana savurur.
+            _motion?.Flinch(-transform.right * Mathf.Cos(radians) - transform.forward * 0.7f, power);
+        }
+
+        private void Ask(AnimationClip clip, float time, float fade)
+        {
+            if (clip == null) return;
+            _asked = true;
+            _clip = clip;
+            _clipTime = time;
+            _fade = fade;
+        }
+
+        private void OnResult(CombatResult result)
         {
             var attack = defense.detector != null ? defense.detector.LastEvent : null;
-            var radians = attack != null ? attack.SwingAngle * Mathf.Deg2Rad : 0f;
-            _impactPower = attack != null ? attack.Speed : 0f;
-            _impactPush = attack != null
-                ? -transform.right * Mathf.Cos(radians) + Vector3.up * Mathf.Sin(radians)
-                : Vector3.zero;
-
-            if (r.Outcome == CombatOutcome.Hit)
-                _flinchUntil = Time.time + 0.25f;
-            else if (r.Outcome == CombatOutcome.Blocked)
-                _blockUntil = Time.time + 0.2f;
+            if (attack == null) return;
+            if (result.Outcome == CombatOutcome.Hit) React(attack.SwingAngle, attack.Speed);
+            else if (result.Outcome == CombatOutcome.Blocked) React(attack.SwingAngle, 0f);
         }
 
         private void LateUpdate()
         {
-            var fsm = defense != null ? defense.Fsm : null;
-            var state = fsm != null ? fsm.CurrentState : DefenseState.Observing;
-            var action = fsm != null && fsm.ActiveCommand != null ? fsm.ActiveCommand.Action : DefenseAction.GuardUp;
+            if (Model == null) return;
             var dt = Time.deltaTime;
+            var moved = Vector3.ProjectOnPlane(transform.position - _lastRoot, Vector3.up).magnitude;
+            _lastRoot = transform.position;
+            if (moved > 0.5f) moved = 0f;       // yerine ışınlandı, adım sayma
+            var speed = dt > 0f ? moved / dt : 0f;
 
-            // --- Hedefler ---
-            var guarding = action != DefenseAction.Dodge &&
-                           (state == DefenseState.Reacting || state == DefenseState.Guarding);
-            _guard = Mathf.MoveTowards(_guard, guarding ? 1f : 0f, (guarding ? raiseSpeed : lowerSpeed) * dt);
-            if (guarding)
-                _guardHand = GuardPoint(action);
+            var state = defense != null && defense.Fsm != null ? defense.Fsm.CurrentState : DefenseState.Observing;
+            var dodging = !_asked && state == DefenseState.Dodging;
+            if (dodging && _dodge < 0.01f) _dodgeSide = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            // Kaçınma bitince vurulabilir, o yüzden gövde de çabuk dönsün.
+            _dodge = Mathf.MoveTowards(_dodge, dodging ? 1f : 0f, (dodging ? 12f : 9f) * dt);
 
-            var dodging = state == DefenseState.Dodging;
-            if (dodging && _dodge < 0.01f)
-                _dodgeDir = new Vector3(Random.value < 0.5f ? -0.35f : 0.35f, 0f, -0.35f);
-            _dodge = Mathf.MoveTowards(_dodge, dodging ? 1f : 0f, (dodging ? 12f : 9f) * dt); // hızlı dön: kaçınma bitince vurulabilir, gövde de orada olsun
+            if (!_asked) ChooseOwn(state, speed, moved, dt);
+            else _held = null;
+            _asked = false;
 
-            // --- Uygula ---
-            for (var i = 0; i < _bones.Length; i++)
-                _bones[i].localRotation = _rest[i];
-
-            animator.transform.localPosition = _rootStart + _dodgeDir * Smooth(_dodge);
-
-            if (Time.time < _flinchUntil)
-            {
-                var k = (_flinchUntil - Time.time) / 0.25f;
-                var lean = Vector3.ProjectOnPlane(_impactPush, Vector3.up) * 1.2f - transform.forward;
-                var degrees = Mathf.Lerp(14f, 28f, _impactPower);
-                _spine.rotation = Quaternion.AngleAxis(degrees * k, Vector3.Cross(Vector3.up, lean)) * _spine.rotation;
-            }
-
-            var g = Smooth(_guard);
-            // Sol kol (kalkan): aşağıdan gövde önüne / kalkık pozisyona.
-            var lowShield = new Vector3(-0.22f, -0.45f, 0.28f);
-            var lHand = Vector3.Lerp(lowShield, _guardHand, g);
-            PoseArm(_lUpper, _lLower, _lHand, lHand, -1f);
-
-            // Sağ kol: baltayı aşağıda, hafif önde tutar.
-            PoseArm(_rUpper, _rLower, _rHand, new Vector3(0.3f, -0.5f, 0.2f), 1f);
-
-            if (shield != null)
-            {
-                // Patron büyütülüyor; mesafe de büyümezse parmakları kalkanı deler.
-                shield.position = _lHand.position + transform.rotation * shieldOffset * animator.transform.localScale.z;
-                var tiltEuler = Vector3.zero;
-                if (g > 0.01f && guarding)
-                {
-                    switch (action)
-                    {
-                        case DefenseAction.GuardLeft:
-                            tiltEuler = new Vector3(0f, 18f * g, 0f);
-                            break;
-                        case DefenseAction.GuardRight:
-                            tiltEuler = new Vector3(0f, -18f * g, 0f);
-                            break;
-                        case DefenseAction.GuardUp:
-                            tiltEuler = new Vector3(-26f * g, 0f, 0f);
-                            break;
-                    }
-                }
-                shield.rotation = transform.rotation * Quaternion.Euler(tiltEuler);
-
-                if (Time.time < _blockUntil)
-                {
-                    var k = (_blockUntil - Time.time) / 0.2f;
-                    shield.position += (_impactPush * 0.10f - transform.forward * 0.08f) * (k * Mathf.Lerp(0.6f, 1f, _impactPower));
-                }
-            }
+            var eased = _dodge * _dodge * (3f - 2f * _dodge);
+            Model.transform.localPosition = _homes[Array.IndexOf(_models, Model)] +
+                                            new Vector3(_dodgeSide, 0f, -1f) * (DodgeDistance * eased);
+            _motion.Show(_clip, _clipTime, _fade);
+            _motion.Apply(dt);
         }
 
-        /// <summary>Kalkanın gideceği yer, göğse göre (düşman yerelinde).</summary>
-        private static Vector3 GuardPoint(DefenseAction action)
+        private void ChooseOwn(DefenseState state, float speed, float moved, float dt)
         {
-            switch (action)
+            var moves = Model.moves;
+            var command = defense != null && defense.Fsm != null ? defense.Fsm.ActiveCommand : null;
+            AnimationClip hold = null;
+            if (state == DefenseState.Dodging) hold = moves.dodge;
+            else if (command != null && command.Action != DefenseAction.Dodge &&
+                     (state == DefenseState.Reacting || state == DefenseState.Guarding))
+                hold = command.Action == DefenseAction.GuardLeft ? moves.guardLeft
+                    : command.Action == DefenseAction.GuardRight ? moves.guardRight : moves.guardUp;
+
+            if (hold != null)
             {
-                case DefenseAction.GuardLeft: return new Vector3(-0.35f, 0.0f, 0.35f);  // düşmanın solu = ekranda sağ
-                case DefenseAction.GuardRight: return new Vector3(0.2f, 0.0f, 0.38f);   // kalkanı gövdenin önünden sağa taşır
-                default: return new Vector3(-0.08f, 0.35f, 0.35f);                    // GuardUp: başın önü
+                if (_held != hold) _heldSince = Time.time;
+                _held = hold;
+                _clip = hold;
+                _clipTime = Time.time - _heldSince;
+                _fade = 0.05f;      // savuruş yoldayken kalkmalı
+                return;
             }
+            _held = null;
+
+            if (speed > WalkingSpeed && moves.walk != null)
+            {
+                _walkTime += moved / Mathf.Max(0.1f, moves.walkSpeed);
+                _clip = moves.walk;
+                _clipTime = _walkTime;
+                _fade = 0.2f;
+                return;
+            }
+            _idleTime += dt;
+            _clip = moves.idle;
+            _clipTime = _idleTime;
+            _fade = 0.22f;
         }
-
-        /// <summary>
-        /// İki kemikli basit kol pozu: üst kolu dirsek noktasına, ön kolu el noktasına çevirir.
-        /// handLocal omuz hizasındaki göğüs noktasına göre, düşman yerelinde. side: -1 sol, +1 sağ.
-        /// </summary>
-        private void PoseArm(Transform upper, Transform lower, Transform hand, Vector3 handLocal, float side)
-        {
-            var chest = (_lUpper.position + _rUpper.position) * 0.5f;
-            var handWorld = chest + transform.rotation * handLocal;
-
-            var upperLen = Vector3.Distance(upper.position, lower.position);
-            var lowerLen = Vector3.Distance(lower.position, hand.position);
-            var shoulder = upper.position;
-            var toHand = handWorld - shoulder;
-            var dist = Mathf.Clamp(toHand.magnitude, 0.05f, upperLen + lowerLen - 0.001f);
-            var dir = toHand.normalized;
-
-            // Dirseği dışarı ve aşağı doğru kır (kosinüs teoremi).
-            var a = (upperLen * upperLen - lowerLen * lowerLen + dist * dist) / (2f * dist);
-            var h = Mathf.Sqrt(Mathf.Max(0f, upperLen * upperLen - a * a));
-            var bendHint = transform.rotation * new Vector3(side * 0.7f, -1f, -0.3f);
-            var bend = Vector3.ProjectOnPlane(bendHint, dir).normalized;
-            var elbow = shoulder + dir * a + bend * h;
-
-            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, elbow - upper.position) * upper.rotation;
-            lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, shoulder + dir * dist - lower.position) * lower.rotation;
-        }
-
-        private static float Smooth(float t) => t * t * (3f - 2f * t);
     }
 }
