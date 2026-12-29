@@ -211,6 +211,8 @@ namespace Gyroslash.Round
             if (fight == null || State != FlowState.Town || TownBusy) return false;
             if (AskForSword(() => EnterFight(fight))) return true;
             CurrentFight = fight;
+            // Kasaba daha ekrandayken: kamera arenaya dönünce karşıda yeni düşman olsun.
+            _round.StageEnemy(fight.Enemies[0], fight.IsBoss);
             LeaveTownFor(FlowState.Fight, BeginFight);
             return true;
         }

@@ -186,7 +186,7 @@ namespace Gyroslash.Round
                     break;
                 case TutorialStep.CutDown:
                     _title.text = "Yukarıdan Aşağı";
-                    _body.text = "Farklı yönlerden vurmak düşmanın gardını yıpratır.";
+                    _body.text = "Durmadan sallarsan hepsi gardına çarpar. Vur, bekle, açığını kolla.";
                     break;
                 case TutorialStep.CutDiagonal:
                     _title.text = "Çapraz: Sol Üste";
@@ -194,7 +194,7 @@ namespace Gyroslash.Round
                     break;
                 case TutorialStep.Prompt:
                     _title.text = "Düşman Saldırıyor!";
-                    _body.text = "Ok çıkınca süre bitmeden o yöne savur. Kaçırırsan darbeyi yersin.";
+                    _body.text = "Ok çıkınca o yöne savur. Tek hakkın var: geç kalırsan ya da yanlış yöne savurursan darbeyi yersin.";
                     break;
                 case TutorialStep.Combo:
                     _title.text = $"Zincir  {_flow.ArrowNumber} / {_flow.ArrowCount}";

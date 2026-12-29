@@ -5,32 +5,31 @@
 - Unity **6000.6.10f1** (URP, new Input System). Unity packages install themselves from `Packages/manifest.json`.
 - [Git LFS](https://git-lfs.com). Run `git lfs install` once before cloning.
 
-## First run
+## Asset Store packages
 
-Open `Assets/Scenes/SampleScene` and press Play. Press `F2` for mouse mode if you have no phone connected.
+The enemy, shield, sword and some sounds come from the Asset Store. Their licences are personal and this repository is
+public, so they are listed in `.gitignore`. Never commit them.
 
-## Models and sounds
+| Package | Publisher | Expected folder |
+|---|---|---|
+| Low Poly Axe Warrior | Search by name | `Assets/Axe Warrior/` |
+| Low poly 3D wooden shield pack | Korzanowski | `Assets/Korzanowski/Wooden shield pack/` |
+| Stylized Medieval Sword - Free | Otherworld Forge Studio | `Assets/OtherworldForge/MedievalSword/` |
+| SwordSoundPack | Search by name | `Assets/SwordSoundPack/` |
 
-Everything the scene needs is in the repository. To change the generated parts, edit the scripts and run them again:
+1. Add the packages to your account on the Asset Store.
+2. In Unity, open **Window → Package Manager → My Assets**, then **Download** and **Import** each one with everything selected.
+3. Open `Assets/Scenes/SampleScene`, choose **Gyroslash → Asset'leri Sahneye Tak** and save the scene. This also converts the
+   sword material to URP; without it the sword is pink.
+4. Press Play. Press `F2` for mouse mode if you have no phone connected.
 
-| Script | Output |
-|---|---|
-| `Tools/modeller/savasci.py` | `Assets/Art/Warrior` |
-| `Tools/modeller/silahlar.py` | `Assets/Art/Weapons` |
-| `Tools/ses/kilic.py` | `Assets/Audio/Sword` |
-| `Tools/ses/uret.py` | Music and effects in `Assets/Resources/Hud/Audio` |
-
-The model scripts use Blender as a Python module: `pip install bpy numpy scikit-image pillow`. The sound scripts need only
-`numpy`.
-
-`.gitignore` still lists the Asset Store folders the project once used. Leave those lines in place: they keep licensed copies on
-someone's computer from being pushed.
+Without the packages the project still compiles and runs, but the enemy and sword models are missing or pink.
 
 ## Editor menus
 
 | Menu | What it does |
 |---|---|
-| **Gyroslash → Dövüşçü Asset'lerini Sahneye Tak** | Reconnects the fighter, sword and sounds after regenerating them |
+| **Gyroslash → Asset'leri Sahneye Tak** | Places the Asset Store models and sounds in the scene |
 | **Gyroslash → Telefon Test Sahnesini Kur** | Adds the phone and fight systems to the open scene |
 | **Gyroslash → Arena Doku ve Materyallerini Üret** | Regenerates `Assets/Resources/Arena`, overwriting manual edits |
 

@@ -18,10 +18,8 @@ namespace Gyroslash.Tests
         {
             var lessons = Begin();
             Assert.AreEqual(FightLesson.Strike, lessons.Current);
-            Assert.IsTrue(lessons.HoldsEnemy);
             Assert.IsTrue(lessons.Did(FightLesson.Strike));
             Assert.AreEqual(FightLesson.Cut, lessons.Current);
-            Assert.IsFalse(lessons.HoldsEnemy, "Düşman saldırmazsa ok çıkmaz.");
             lessons.Did(FightLesson.Cut);
             Assert.IsNull(lessons.Current);
         }
@@ -41,14 +39,6 @@ namespace Gyroslash.Tests
             Assert.AreEqual(FightLesson.Cut, lessons.Current);
             lessons.BeginFight();
             Assert.AreEqual(FightLesson.Strike, lessons.Current);
-        }
-
-        [Test]
-        public void StrikeLesson_HoldsEnemyOnlyForAWhile()
-        {
-            var lessons = Begin();
-            lessons.Tick(FightLessons.StrikeHoldSeconds + 0.1f);
-            Assert.IsFalse(lessons.HoldsEnemy);
         }
     }
 }

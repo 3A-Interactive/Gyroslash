@@ -42,16 +42,28 @@ namespace Gyroslash.Round
         }
     }
 
+    public enum QteVerdict
+    {
+        /// <summary>Daha belli değil ya da bu savuruş oku ilgilendirmiyor.</summary>
+        None,
+        Cut,
+        /// <summary>Ok açıkken başka yöne savurdu: ok yanar.</summary>
+        Wrong
+    }
+
     /// <summary>
-    /// Savuruş, o an ekranda duran oku tutturdu mu? Yalnızca ekrandaki yön sayılır; ok çıkmadan önce başlamış
-    /// savuruş ve bir oku zaten tutturmuş savuruş sayılmaz. Yanlış yön ceza vermez, süre akmaya devam eder.
+    /// Savuruş, o an ekranda duran oku tutturdu mu? Yalnızca ekrandaki yön sayılır ve tek hak vardır: başka yöne tam bir
+    /// savuruş oku yakar, yoksa rastgele sallayan er geç tutturur. Kol geri çekilip hız alabilsin diye okun aşağı yukarı
+    /// tersine tek bir savuruş affedilir. Ok çıkmadan başlamış ve bir oku zaten tutturmuş savuruş sayılmaz.
     /// </summary>
     public sealed class QteJudge
     {
         public const float MaxErrorDeg = 36f;
-        /// <summary>Ok çıkmadan en çok bu kadar önce başlamış savuruş kabul edilir.</summary>
-        public const float EarlySeconds = 0.10f;
         public const float MinSpeed = 0.42f;
+        /// <summary>Kimse oku bundan çabuk görüp savuramaz: daha erken başlayan savuruş önceki hareketin devamıdır, oku yakmaz.</summary>
+        public const float ReactionSeconds = 0.25f;
+        /// <summary>Okla arasındaki açı bundan büyükse kol geriliyor demektir.</summary>
+        public const float WindUpDeg = 135f;
         private const float MinConfidence = 0.70f;
         // Savuruşun ilk karesinin yönü gürültülüdür.
         private const float MinFirstConfidence = 0.78f;
@@ -60,6 +72,10 @@ namespace Gyroslash.Round
         private long _spentId = long.MinValue;
         private float _startedAt;
         private float _openedAt;
+        private float _lastAngle;
+        private float _lastSpeed;
+        private bool _pending;     // sonucu daha belli olmayan savuruş
+        private bool _windUpUsed;
 
         public bool IsOpen { get; private set; }
         public float Angle { get; private set; }
@@ -68,28 +84,64 @@ namespace Gyroslash.Round
         {
             Angle = angle;
             _openedAt = now;
+            _pending = false;
+            _windUpUsed = false;
             IsOpen = true;
         }
 
         public void Close() => IsOpen = false;
 
         /// <summary>
-        /// Savuruşun her olayında çağrılır, ok kapalıyken de: ne zaman başladığı bilinsin. Oku tutturduysa true ve ok kapanır.
+        /// Savuruşun her olayında çağrılır, ok kapalıyken de: ne zaman başladığı bilinsin. Cut ve Wrong oku kapatır.
         /// </summary>
-        public bool OnSwing(long swingId, float swingAngle, float speed, float confidence, float now)
+        /// <param name="speed">Savuruşun o ana kadarki en yüksek hızı, 0-1.</param>
+        /// <param name="ended">Savuruş bitti mi? Yön ancak o zaman kesin yanlıştır.</param>
+        public QteVerdict OnSwing(long swingId, float swingAngle, float speed, float confidence, float now, bool ended = false)
         {
             var first = swingId != _swingId;
             if (first)
             {
+                // Bitişi duyulmadan yenisi başladı.
+                if (IsOpen && _pending && IsWrong()) return Burn();
                 _swingId = swingId;
                 _startedAt = now;
             }
-            if (!IsOpen || swingId == _spentId || _startedAt < _openedAt - EarlySeconds) return false;
-            if (speed < MinSpeed || confidence < (first ? MinFirstConfidence : MinConfidence)) return false;
-            if (QteDirections.Distance(swingAngle, Angle) > MaxErrorDeg) return false;
-            _spentId = swingId;
+            _pending = false;
+            if (!IsOpen || swingId == _spentId || _startedAt < _openedAt) return QteVerdict.None;
+
+            if (speed >= MinSpeed && confidence >= (first ? MinFirstConfidence : MinConfidence) &&
+                QteDirections.Distance(swingAngle, Angle) <= MaxErrorDeg)
+            {
+                _spentId = swingId;
+                IsOpen = false;
+                return QteVerdict.Cut;
+            }
+
+            _lastAngle = swingAngle;
+            _lastSpeed = speed;
+            _pending = !ended;
+            return ended && IsWrong() ? Burn() : QteVerdict.None;
+        }
+
+        /// <summary>Savuruş yarım kaldı (el titremesi, kopan telefon): sayılmaz.</summary>
+        public void OnCancelled(long swingId)
+        {
+            if (swingId == _swingId) _pending = false;
+        }
+
+        private bool IsWrong()
+        {
+            if (_lastSpeed < MinSpeed || _startedAt < _openedAt + ReactionSeconds) return false;
+            if (_windUpUsed || QteDirections.Distance(_lastAngle, Angle) < WindUpDeg) return true;
+            _windUpUsed = true;
+            return false;
+        }
+
+        private QteVerdict Burn()
+        {
+            _pending = false;
             IsOpen = false;
-            return true;
+            return QteVerdict.Wrong;
         }
     }
 
@@ -145,8 +197,7 @@ namespace Gyroslash.Round
             {
                 _age += dt;
                 if (_age < Window) return QteStep.None;
-                CloseCurrent();
-                if (_stopOnMiss) Index = Count;
+                Miss();
                 return QteStep.Missed;
             }
 
@@ -170,6 +221,14 @@ namespace Gyroslash.Round
             CloseCurrent();
         }
 
+        /// <summary>Açık ok kaçtı: süresi doldu ya da yanlış yöne savruldu.</summary>
+        public void Miss()
+        {
+            if (!IsOpen) return;
+            CloseCurrent();
+            if (_stopOnMiss) Index = Count;
+        }
+
         private void CloseCurrent()
         {
             IsOpen = false;
@@ -186,7 +245,8 @@ namespace Gyroslash.Round
         public const int FinisherCuts = 5;
         public const int BossFinisherCuts = 9;
         public const int LastStandCuts = 8;
-        private const float HardestLastWindow = 0.52f;
+        /// <summary>Bitiriş ve son şansta ok hiçbir zorlukta bundan kısa kalmaz.</summary>
+        public const float MinWindow = 0.56f;
         private const float Gap = 0.18f;
 
         /// <summary>Düşmanın canı bitince. Ok kaçırmanın cezası yok.</summary>
@@ -200,12 +260,14 @@ namespace Gyroslash.Round
         {
             var harder = 0.05f * Math.Max(0, earlier);
             return Make(LastStandCuts + 2 * Math.Max(0, earlier), 1.3f,
-                Math.Max(HardestLastWindow, 0.80f - harder), Math.Max(HardestLastWindow, 0.62f - harder), timeScale, mouse, true, random01);
+                0.80f - harder, 0.64f - harder, timeScale, mouse, true, random01);
         }
 
         public static float Fit(float window, bool mouse) => mouse ? Math.Max(MinMouseWindow, window) : window;
 
+        private static float Window(float seconds, float timeScale, bool mouse) => Fit(Math.Max(MinWindow, seconds * timeScale), mouse);
+
         private static QteSequence Make(int count, float lead, float first, float last, float timeScale, bool mouse, bool stopOnMiss, Func<float> random01) =>
-            new QteSequence(count, lead, Fit(first * timeScale, mouse), Fit(last * timeScale, mouse), Gap, stopOnMiss, random01);
+            new QteSequence(count, lead, Window(first, timeScale, mouse), Window(last, timeScale, mouse), Gap, stopOnMiss, random01);
     }
 }

@@ -19,9 +19,8 @@ namespace Gyroslash.Tests
         {
             var judge = new QteJudge();
             judge.Open(0f, 1f);
-            Assert.IsFalse(judge.OnSwing(1, 180f, 0.8f, 0.9f, 1.2f), "Ok sağdayken sola savurmak sayılmaz.");
-            Assert.IsTrue(judge.IsOpen);
-            Assert.IsTrue(judge.OnSwing(2, 350f, 0.8f, 0.9f, 1.5f));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 90f, 0.8f, 0.9f, 1.3f), "Savuruş bitmeden yönü kesin değil.");
+            Assert.AreEqual(QteVerdict.Cut, judge.OnSwing(1, 350f, 0.8f, 0.9f, 1.4f));
             Assert.IsFalse(judge.IsOpen);
         }
 
@@ -30,12 +29,12 @@ namespace Gyroslash.Tests
         {
             var judge = new QteJudge();
             judge.Open(180f, 1f);
-            Assert.IsTrue(judge.OnSwing(1, 180f, 0.8f, 0.9f, 1.3f));
+            Assert.AreEqual(QteVerdict.Cut, judge.OnSwing(1, 180f, 0.8f, 0.9f, 1.3f));
             judge.Open(0f, 1.5f);
-            Assert.IsFalse(judge.OnSwing(1, 180f, 0.9f, 0.9f, 1.55f));
-            Assert.IsFalse(judge.OnSwing(1, 0f, 0.9f, 0.9f, 1.6f), "Bir oku kesmiş savuruş ikincisini kesemez.");
-            Assert.IsFalse(judge.OnSwing(2, 180f, 0.9f, 0.9f, 1.7f));
-            Assert.IsTrue(judge.OnSwing(3, 0f, 0.9f, 0.9f, 1.9f));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 180f, 0.9f, 0.9f, 1.55f));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 0f, 0.9f, 0.9f, 1.6f), "Bir oku kesmiş savuruş ikincisini kesemez.");
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(2, 180f, 0.9f, 0.9f, 1.7f));
+            Assert.AreEqual(QteVerdict.Cut, judge.OnSwing(3, 0f, 0.9f, 0.9f, 1.9f));
         }
 
         [Test]
@@ -44,8 +43,8 @@ namespace Gyroslash.Tests
             var judge = new QteJudge();
             judge.OnSwing(1, 0f, 0.8f, 0.9f, 1f);
             judge.Open(0f, 1.3f);
-            Assert.IsFalse(judge.OnSwing(1, 0f, 0.8f, 0.9f, 1.35f));
-            Assert.IsTrue(judge.OnSwing(2, 0f, 0.8f, 0.9f, 1.4f));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 0f, 0.8f, 0.9f, 1.35f));
+            Assert.AreEqual(QteVerdict.Cut, judge.OnSwing(2, 0f, 0.8f, 0.9f, 1.4f));
         }
 
         [Test]
@@ -53,7 +52,7 @@ namespace Gyroslash.Tests
         {
             var judge = new QteJudge();
             judge.Open(90f, 0f);
-            Assert.IsFalse(judge.OnSwing(1, 90f, 0.2f, 0.9f, 0.3f));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 90f, 0.2f, 0.9f, 0.3f));
         }
 
         [Test]
@@ -68,6 +67,74 @@ namespace Gyroslash.Tests
                 last = next;
             }
             for (var d = 0; d < QteDirections.Count; d++) Assert.IsNotEmpty(QteDirections.LabelOf(d));
+        }
+
+        [Test]
+        public void WrongWay_BurnsThePrompt()
+        {
+            var judge = new QteJudge();
+            judge.Open(0f, 1f);
+            judge.OnSwing(1, 90f, 0.8f, 0.9f, 1.4f);
+            Assert.AreEqual(QteVerdict.Wrong, judge.OnSwing(1, 90f, 0.8f, 0.9f, 1.5f, true));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(2, 0f, 0.8f, 0.9f, 1.6f), "Yanan ok ikinci savuruşla kesilmez.");
+        }
+
+        [Test]
+        public void WrongWay_IsCaught_EvenIfNextSwingFollowsAtOnce()
+        {
+            var judge = new QteJudge();
+            judge.Open(0f, 1f);
+            judge.OnSwing(1, 90f, 0.8f, 0.9f, 1.4f);
+            Assert.AreEqual(QteVerdict.Wrong, judge.OnSwing(2, 0f, 0.8f, 0.9f, 1.5f));
+        }
+
+        [Test]
+        public void OneWindUp_IsForgiven()
+        {
+            var judge = new QteJudge();
+            judge.Open(0f, 1f);
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 180f, 0.8f, 0.9f, 1.4f, true));
+            Assert.AreEqual(QteVerdict.Cut, judge.OnSwing(2, 0f, 0.8f, 0.9f, 1.6f));
+
+            judge.Open(0f, 2f);
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(3, 180f, 0.8f, 0.9f, 2.4f, true));
+            Assert.AreEqual(QteVerdict.Wrong, judge.OnSwing(4, 180f, 0.8f, 0.9f, 2.6f, true));
+        }
+
+        [Test]
+        public void ReturningArm_SlowMove_AndTremor_DoNotBurnThePrompt()
+        {
+            var judge = new QteJudge();
+            judge.Open(0f, 1f);
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(1, 90f, 0.8f, 0.9f, 1.1f, true));
+            Assert.AreEqual(QteVerdict.None, judge.OnSwing(2, 90f, 0.3f, 0.9f, 1.4f, true));
+            judge.OnSwing(3, 90f, 0.8f, 0.9f, 1.5f);
+            judge.OnCancelled(3);
+            Assert.AreEqual(QteVerdict.Cut, judge.OnSwing(4, 0f, 0.8f, 0.9f, 1.6f));
+        }
+
+        /// <summary>Hızlı hızlı rastgele sallayan, okların çoğunu yakmalı.</summary>
+        [Test]
+        public void RandomFlailing_MissesMostPrompts()
+        {
+            var random = Seeded();
+            var judge = new QteJudge();
+            var cuts = 0;
+            var id = 0L;
+            const int prompts = 2000;
+            for (var i = 0; i < prompts; i++)
+            {
+                var opened = i * 10f;
+                judge.Open(QteDirections.AngleOf((int)(random() * QteDirections.Count)), opened);
+                for (var now = opened - 0.1f; judge.IsOpen && now < opened + 1.1f; now += 0.2f)
+                {
+                    id++;
+                    var angle = random() * 360f;
+                    if (judge.OnSwing(id, angle, 0.8f, 0.9f, now) == QteVerdict.Cut ||
+                        judge.OnSwing(id, angle, 0.8f, 0.9f, now + 0.15f, true) == QteVerdict.Cut) cuts++;
+                }
+            }
+            Assert.Less(cuts, prompts * 0.55f);
         }
 
         // ---- Diziler
@@ -111,6 +178,28 @@ namespace Gyroslash.Tests
             var sequence = QtePlan.LastStand(0, 1f, false, Seeded());
             Assert.AreEqual(3, Play(sequence, n => n != 3));
             Assert.IsFalse(sequence.AllHit);
+        }
+
+        [Test]
+        public void BurnedArrow_CountsAsMiss()
+        {
+            var finisher = QtePlan.Finisher(false, 1f, false, Seeded());
+            while (finisher.Step(0.01f) != QteStep.Opened) { }
+            finisher.Miss();
+            Assert.AreEqual(1, finisher.Index);
+            Assert.AreEqual(QtePlan.FinisherCuts - 1, Play(finisher, _ => true));
+
+            var lastStand = QtePlan.LastStand(0, 1f, false, Seeded());
+            while (lastStand.Step(0.01f) != QteStep.Opened) { }
+            lastStand.Miss();
+            Assert.AreEqual(0, Play(lastStand, _ => true));
+            Assert.IsFalse(lastStand.AllHit);
+        }
+
+        [Test]
+        public void SequencePrompts_StayHumanlyPossible()
+        {
+            Assert.AreEqual(QtePlan.MinWindow, QtePlan.LastStand(9, 0.5f, false, Seeded()).Window);
         }
 
         [Test]

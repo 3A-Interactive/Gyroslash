@@ -12,8 +12,6 @@ namespace Gyroslash.UiLogic
     {
         /// <summary>Oyuncu dersi bu sürede yapmazsa ipucu çekilir, sonraki dövüşte yine sorulur.</summary>
         public const float GiveUpSeconds = 20f;
-        /// <summary>Vurma dersinde düşman en çok bu kadar bekler.</summary>
-        public const float StrikeHoldSeconds = 8f;
 
         private static readonly FightLesson[] Order = { FightLesson.Strike, FightLesson.Cut };
 
@@ -26,9 +24,6 @@ namespace Gyroslash.UiLogic
         public int Learned { get; private set; }
 
         public FightLesson? Current { get; private set; }
-
-        /// <summary>Düşman saldırmasın, oyuncu denesin.</summary>
-        public bool HoldsEnemy => Current == FightLesson.Strike && _shown < StrikeHoldSeconds;
 
         public bool Knows(FightLesson lesson) => (Learned & Bit(lesson)) != 0;
 

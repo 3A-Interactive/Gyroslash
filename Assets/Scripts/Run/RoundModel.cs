@@ -39,7 +39,7 @@ namespace Gyroslash.Round
     public sealed class RoundModel
     {
         /// <summary>Son şansı tutturan bu kadar canla kalkar.</summary>
-        public const float ReviveShare = 0.4f;
+        public const float ReviveShare = 0.3f;
         /// <summary>Hiç kaçırmadan bitirmek bu kadar can verir.</summary>
         public const float PerfectFinishHealShare = 0.1f;
         private const int PointsPerFinisherCut = 100;

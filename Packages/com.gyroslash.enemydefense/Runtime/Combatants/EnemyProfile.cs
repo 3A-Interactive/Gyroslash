@@ -54,7 +54,7 @@ namespace EnemyDefense.Combatants
         public float RiposteChance { get; private set; }
 
         /// <summary>Hiçbir zorlukta ok bundan kısa kalmaz: insan görüp savurabilsin.</summary>
-        public const float MinPromptSeconds = 0.62f;
+        public const float MinPromptSeconds = 0.56f;
 
         /// <param name="pace">Zorluğun tempo çarpanı; küçüldükçe zorlaşır.</param>
         public float PromptFor(bool followUp, float pace) =>
@@ -183,7 +183,7 @@ namespace EnemyDefense.Combatants
             Warrior.AsBoss(200f, 3.0f, 3, 5, b => { b.PromptSeconds = 1.05f; b.AttackInterval = 1.5f; }),
             Gladiator.AsBoss(240f, 3.4f, 3, 4, b => { b.PromptSeconds = 1.1f; b.LightDamage = 12; b.AttackInterval = 1.9f; }),
             Spearman.AsBoss(150f, 2.6f, 3, 5, b => { b.PromptSeconds = 0.95f; b.LightDamage = 13; b.AttackInterval = 1.4f; }),
-            Dagger.AsBoss(110f, 2.4f, 4, 6, b => { b.PromptSeconds = 0.85f; b.LightDamage = 7; b.AttackInterval = 0.9f; }),
+            Dagger.AsBoss(110f, 2.4f, 4, 6, b => { b.PromptSeconds = 0.9f; b.LightDamage = 5; b.AttackInterval = 0.9f; }),
             Hammer.AsBoss(150f, 2.8f, 3, 3, b =>
             {
                 b.LeadSeconds = 0.7f;

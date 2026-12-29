@@ -96,7 +96,7 @@ namespace Gyroslash.Tests
         {
             for (var i = 0; i < 3; i++) Struck();
             _run.ResolveLastStand(true);
-            Assert.AreEqual(40, _run.Player.Health);
+            Assert.AreEqual(30, _run.Player.Health);
             Assert.AreEqual(1, _run.Revives);
             Assert.AreEqual(RoundState.Running, _run.State);
             Assert.IsFalse(_run.InLastStand);
