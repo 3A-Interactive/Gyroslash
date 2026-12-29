@@ -1,4 +1,4 @@
 # Gyroslash — AI asistan notu
 
-Başlamadan önce `docs/SETUP.md`'deki "Asset Store packages" bölümünü oku. Oradaki dört paket klasörü
-`Assets/` altında yoksa kullanıcıyı hemen uyar ve kurulum adımlarını ver. Paket dosyalarını commit'leme.
+Oyun Asset Store paketi istemez, bütün asset'ler repoda. Eski paketlerin klasörleri (`Axe Warrior`, `Korzanowski`,
+`OtherworldForge`, `SwordSoundPack`) birinin bilgisayarında duruyor olabilir: lisanslı dosyalardır, commit'leme.
