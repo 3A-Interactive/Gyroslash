@@ -1,151 +1,169 @@
 {
  "kind": 1,
- "normalOnly": [
-  "A1_",
-  "Beard"
- ],
- "bossOnly": [
-  "A3_",
-  "Boss"
- ],
- "shield": "ShieldVariant_0",
- "bossShield": "ShieldVariant_1",
- "shieldForward": [
-  -0.22,
-  0.05,
-  1.0
- ],
- "shieldUp": [
-  0.1,
-  1.0,
-  0.0
+ "normalOnly": [],
+ "bossOnly": [],
+ "props": [
+  {
+   "path": "Assets/Art/Weapons/Sword",
+   "bone": "WeaponMount",
+   "up": [
+    0.795756459236145,
+    0.3914474844932556,
+    0.4621041417121887
+   ],
+   "forward": [
+    0.5577331185340881,
+    -0.7710463404655457,
+    -0.30728068947792053
+   ],
+   "scale": 0.82,
+   "guard": false
+  },
+  {
+   "path": "Assets/Art/Weapons/Shields",
+   "bone": "ShieldMount",
+   "up": [
+    0.6487977504730225,
+    0.6463106274604797,
+    0.4016764760017395
+   ],
+   "forward": [
+    -0.7561541795730591,
+    0.48833006620407104,
+    0.4356198310852051
+   ],
+   "scale": 0.92,
+   "guard": true,
+   "normal": "ShieldVariant_1",
+   "boss": "ShieldVariant_1"
+  }
  ],
  "clips": [
   {
    "name": "Idle",
    "first": 0,
-   "last": 78,
+   "last": 50,
    "loop": true
   },
   {
    "name": "Walk",
-   "first": 88,
-   "last": 118,
+   "first": 60,
+   "last": 100,
    "loop": true,
-   "speed": 1.15
-  },
-  {
-   "name": "Strike_0",
-   "first": 128,
-   "last": 189,
-   "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
-  },
-  {
-   "name": "Strike_35",
-   "first": 199,
-   "last": 260,
-   "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
-  },
-  {
-   "name": "Strike_90",
-   "first": 270,
-   "last": 331,
-   "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
+   "speed": 1.0
   },
   {
    "name": "Strike_145",
-   "first": 341,
-   "last": 402,
+   "first": 110,
+   "last": 168,
    "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
   },
   {
    "name": "Strike_180",
-   "first": 412,
-   "last": 473,
+   "first": 178,
+   "last": 236,
    "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
+  },
+  {
+   "name": "Strike_90",
+   "first": 246,
+   "last": 304,
+   "loop": false,
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
   },
   {
    "name": "Strike_215",
-   "first": 483,
-   "last": 544,
+   "first": 314,
+   "last": 372,
    "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
   },
   {
    "name": "Strike_270",
-   "first": 554,
-   "last": 615,
+   "first": 382,
+   "last": 440,
    "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
+  },
+  {
+   "name": "Strike_0",
+   "first": 450,
+   "last": 508,
+   "loop": false,
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
   },
   {
    "name": "Strike_325",
-   "first": 625,
-   "last": 686,
+   "first": 518,
+   "last": 576,
    "loop": false,
-   "raised": 0.46,
-   "release": 0.84,
-   "contact": 1.06
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
+  },
+  {
+   "name": "Strike_35",
+   "first": 586,
+   "last": 644,
+   "loop": false,
+   "raised": 0.42,
+   "release": 0.8,
+   "contact": 0.97
   },
   {
    "name": "GuardLeft",
-   "first": 696,
-   "last": 717,
+   "first": 654,
+   "last": 675,
    "loop": false
   },
   {
    "name": "GuardRight",
-   "first": 727,
-   "last": 748,
+   "first": 685,
+   "last": 706,
    "loop": false
   },
   {
    "name": "GuardUp",
-   "first": 758,
-   "last": 779,
+   "first": 716,
+   "last": 737,
    "loop": false
   },
   {
    "name": "Dodge",
-   "first": 789,
-   "last": 805,
+   "first": 747,
+   "last": 763,
    "loop": false
   },
   {
    "name": "Stagger",
-   "first": 815,
-   "last": 860,
+   "first": 773,
+   "last": 818,
    "loop": false
   },
   {
    "name": "Daze",
-   "first": 870,
-   "last": 936,
+   "first": 828,
+   "last": 894,
    "loop": true
   },
   {
    "name": "KnockOut",
-   "first": 946,
-   "last": 991,
+   "first": 904,
+   "last": 955,
    "loop": false,
    "knees": 0.5
   }

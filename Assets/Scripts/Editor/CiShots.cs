@@ -50,7 +50,7 @@ namespace Gyroslash.EditorTools
             {
                 Debug.Log($"CIK model {m.name} tip={m.kind} vuruş={m.moves.strikes.Length} bekle={m.moves.idle.length:F2} döngü={m.moves.idle.isLooping} dip={m.moves.knockOutKnees}");
                 foreach (var t in m.GetComponentsInChildren<Transform>(true))
-                    if (t.name is "Rig" or "Hips" or "Head" or "RightHand" or "LeftHand" or "WeaponTip" or "Shield")
+                    if (t.name is "Rig" or "Hips" or "Head" or "RightHand" or "LeftHand" or "WeaponTip" or "Shields" or "Sword")
                         Debug.Log($"CIK {t.name} {v.transform.InverseTransformPoint(t.position):F3} ölçek {t.lossyScale:F3}");
                 Debug.Log("CIK normal " + string.Join(",", m.normalOnly.Select(x => x.name)) + " patron " + string.Join(",", m.bossOnly.Select(x => x.name)));
             }
@@ -67,7 +67,7 @@ namespace Gyroslash.EditorTools
             foreach (var c in Camera.allCameras) if (c.cullingMask != 0) { Masks[c] = c.cullingMask; c.cullingMask = 0; }
             _ticks++;
             if (_ticks % 100 == 0) Debug.Log($"CIK tik {_ticks} {EditorApplication.timeSinceStartup:F0} sn");
-            if (EditorApplication.timeSinceStartup > 900) { Debug.Log("CIK süre doldu"); EditorApplication.Exit(1); return; }
+            if (EditorApplication.timeSinceStartup > 1500) { Debug.Log("CIK süre doldu"); EditorApplication.Exit(1); return; }
             if (_wait-- > 0) return;
             _run ??= Script();
             try
@@ -108,28 +108,32 @@ namespace Gyroslash.EditorTools
                 var visual = Find<EnemyVisual>();
                 Debug.Log($"CIK {name} model={visual.Model?.name} poz={pose.enabled}");
                 if (!boss)
-                    for (var i = 0; i < 210; i++) { Shot($"f{i:000}", 640, 360, 75); yield return 0; }
+                    for (var i = 0; i < 270; i++) { Film(); yield return 0; }
                 pose.enabled = false;
+                Find<EnemyCombatTelegraph>().HoldAttacks = true;
                 for (var i = 0; i < 30; i++) yield return 1;
                 Shot(name + "_bekle");
                 foreach (var side in boss ? new[] { 180f } : new[] { 180f, 0f, 90f, 35f, 215f, 270f })
-                    for (var i = 0; i < 48; i++)
+                    for (var i = 0; i < 58; i++)
                     {
                         visual.Attack(side, i / 30f, 1f);
+                        if (!boss) Film();
                         if (i is 22 or 28 or 31) Shot($"{name}_v{side}_{i}", 640, 360, 80);
                         yield return 1;
                     }
-                for (var i = 0; i < 20; i++) { visual.Stagger(i / 30f, 1.5f); yield return 1; }
-                Shot(name + "_sendele", 640, 360, 80);
-                for (var i = 0; i < 25; i++) { visual.Daze(i / 30f); yield return 1; }
+                for (var i = 0; i < 42; i++) { visual.Stagger(i / 30f, 1.5f); if (!boss) Film(); if (i == 15) Shot(name + "_sendele", 640, 360, 80); yield return 1; }
+                for (var i = 0; i < 50; i++) { visual.Daze(i / 30f); if (!boss) Film(); yield return 1; }
                 Shot(name + "_diz", 640, 360, 80);
-                for (var i = 0; i < 40; i++) { visual.KnockOut(i / 30f, true); yield return 1; }
+                for (var i = 0; i < 50; i++) { visual.KnockOut(i / 30f, true); if (!boss) Film(); yield return 1; }
                 Shot(name + "_dus", 640, 360, 80);
                 pose.enabled = true;
                 flow.ReturnToMenu();
                 yield return 10;
             }
         }
+
+        static int _film;
+        static void Film() => Shot($"f{_film++:0000}", 960, 540, 90);
 
         static void Shot(string name, int w = 1280, int h = 720, int q = 88)
         {

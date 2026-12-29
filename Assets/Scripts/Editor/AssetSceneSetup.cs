@@ -89,9 +89,18 @@ namespace Gyroslash.EditorTools
         {
             public int kind;
             public string[] normalOnly, bossOnly;
-            public string shield, bossShield;
-            public float[] shieldForward, shieldUp;
+            public PropInfo[] props;
             public ClipInfo[] clips;
+        }
+
+        /// <summary>Elde taşınan silah ya da kalkan. Yönler bekleme duruşunun ilk karesine göre, Unity ekseninde.</summary>
+        [Serializable]
+        sealed class PropInfo
+        {
+            public string path, bone, normal, boss;
+            public float[] forward, up;
+            public float scale;
+            public bool guard;
         }
 
         [Serializable]
@@ -119,35 +128,29 @@ namespace Gyroslash.EditorTools
             model.animator = animator;
             model.moves = Moves(path, info.clips);
             model.weaponTip = bones.First(b => b.name == "WeaponTip");
-            model.guard = bones.First(b => b.name == "WeaponGuard");
             var normal = Parts(body.transform, info.normalOnly);
             var boss = Parts(body.transform, info.bossOnly);
 
-            if (!string.IsNullOrEmpty(info.shield))
+            // Eldekiler bekleme duruşuna bakılarak takılır, sonra elle birlikte döner.
+            model.moves.idle.SampleAnimation(body, 0f);
+            foreach (var p in info.props)
             {
-                // Kalkan bekleme duruşuna bakılarak ele takılır, sonra elle birlikte döner.
-                model.moves.idle.SampleAnimation(body, 0f);
-                var mount = bones.First(b => b.name == "ShieldMount");
-                var shield = Place(Shields, mount, "Shield").transform;
-                shield.SetPositionAndRotation(mount.position,
-                    parent.rotation * Quaternion.LookRotation(Vector(info.shieldForward), Vector(info.shieldUp)));
-                var size = mount.lossyScale.x / parent.lossyScale.x;
-                shield.localScale = Vector3.one * (0.92f / size);
-                foreach (Transform variant in shield)
-                {
-                    variant.gameObject.SetActive(variant.name == info.shield);
-                    if (variant.name == info.shield) normal.Add(variant.gameObject);
-                    if (variant.name == info.bossShield) boss.Add(variant.gameObject);
-                }
-                model.guard = shield;
+                var mount = bones.First(b => b.name == p.bone);
+                var prop = Place(p.path, mount, Path.GetFileName(p.path)).transform;
+                prop.SetPositionAndRotation(mount.position, parent.rotation * Quaternion.LookRotation(Vector(p.forward), Vector(p.up)));
+                prop.localScale = Vector3.one * (p.scale * parent.lossyScale.x / mount.lossyScale.x);
+                if (!string.IsNullOrEmpty(p.normal))
+                    foreach (Transform variant in prop)
+                    {
+                        variant.gameObject.SetActive(variant.name == p.normal);
+                        if (variant.name == p.normal) normal.Add(variant.gameObject);
+                        if (variant.name == p.boss) boss.Add(variant.gameObject);
+                    }
+                if (p.guard) model.guard = prop;
             }
             model.normalOnly = normal.Except(boss).ToArray();
             model.bossOnly = boss.Except(normal).ToArray();
             foreach (var part in model.bossOnly) part.SetActive(false);
-            foreach (Transform part in body.transform)
-                if (part.name.StartsWith("A") && part.name.Length > 2 && part.name[2] == '_' &&
-                    !normal.Contains(part.gameObject) && !boss.Contains(part.gameObject))
-                    part.gameObject.SetActive(false);
         }
 
         static Vector3 Vector(float[] v) => new Vector3(v[0], v[1], v[2]);
