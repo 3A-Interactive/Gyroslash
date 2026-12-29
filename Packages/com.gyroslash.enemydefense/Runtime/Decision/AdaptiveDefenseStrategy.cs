@@ -12,7 +12,7 @@ namespace EnemyDefense.Decision
     }
 
     /// <summary>
-    /// Oyuncunun tur içindeki alışkanlığını öğrenen strateji (plan-v2 K8). Savunma eylemi yine
+    /// Oyuncunun tur içindeki alışkanlığını öğrenen strateji (docs/DECISIONS.md K8). Savunma eylemi yine
     /// güncel saldırının açısından seçilir; adaptasyon yalnızca tepki süresini etkiler:
     /// bir sonraki saldırının sektörünü sıklık ve son sektörden sonra gelenlere göre tahmin eder,
     /// tahmin tutarsa kısa (hazırlıklı) tepki verir, tutmazsa normal tepki verir.

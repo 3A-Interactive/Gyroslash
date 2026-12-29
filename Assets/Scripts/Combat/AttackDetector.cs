@@ -9,7 +9,7 @@ using Debug = UnityEngine.Debug;
 namespace Gyroslash.Combat
 {
     /// <summary>
-    /// Kılıç hareketinden saldırı çıkarır ve AttackEvent üretir (plans YIGIT.md madde 6, K7).
+    /// Kılıç hareketinden saldırı çıkarır ve AttackEvent üretir (docs/DECISIONS.md K7).
     ///
     /// Fikir:
     ///   1. Her kare kılıcın yönü (d) ve açısal hızı (ω) alınır. İkisi de dünya koordinatında.
