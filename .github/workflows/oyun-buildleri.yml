@@ -180,4 +180,10 @@ jobs:
           # Telefon uygulaması da aynı sayfadan insin, oyuncuya tek link yetsin. Önce mobile-v2 sürümü çıkmış olmalı.
           gh release download --repo 3A-Interactive/mobile-v2 --pattern Gyroslash-Android.apk --dir cikti
           (cd cikti && sha256sum *.zip *.apk > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" cikti/* --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file .github/surum-notu.md --latest
+          # Sürüm GitHub sayfasından elle açıldıysa onu doldur, yoksa yeni aç.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" cikti/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file .github/surum-notu.md --latest
+          else
+            gh release create "$GITHUB_REF_NAME" cikti/* --title "Gyroslash ${GITHUB_REF_NAME#v}" --notes-file .github/surum-notu.md --latest
+          fi
