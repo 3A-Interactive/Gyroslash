@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo chown -R "$USER" .
           which ffmpeg || { sudo apt-get update -q; sudo apt-get install -y -q ffmpeg; } > /dev/null
-          ffmpeg -y -loglevel error -framerate 30 -i CiOut/f%04d.jpg -c:v libx264 -crf 21 -pix_fmt yuv420p CiOut/film.mp4 || true
+          ffmpeg -y -loglevel error -framerate 15 -i CiOut/f%04d.jpg -c:v libx264 -crf 21 -pix_fmt yuv420p CiOut/film.mp4 || true
           rm -f CiOut/f0*.jpg
           git status --porcelain -uall | grep -vE 'CiOut|build/' | head -50
           { git diff --name-only; git ls-files -o --exclude-standard Assets ProjectSettings; } | grep -vE '\.(png|wav|fbx)$' | sort -u > /tmp/l.txt

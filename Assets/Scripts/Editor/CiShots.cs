@@ -133,7 +133,11 @@ namespace Gyroslash.EditorTools
         }
 
         static int _film;
-        static void Film() => Shot($"f{_film++:0000}", 960, 540, 90);
+        static void Film()
+        {
+            if (_film % 2 == 0) Shot($"f{_film / 2:0000}", 640, 360, 92);
+            _film++;
+        }
 
         static void Shot(string name, int w = 1280, int h = 720, int q = 88)
         {

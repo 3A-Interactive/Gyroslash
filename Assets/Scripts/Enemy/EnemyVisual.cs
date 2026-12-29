@@ -40,6 +40,8 @@ namespace Gyroslash.Enemy
         private float _heldSince = -1f;
         private AnimationClip _held;
         private Vector3 _lastRoot;
+        private (EnemyModel model, bool boss, float scale) _look;
+        private bool _down;
         private Vector3[] _homes, _scales;
 
         private void Awake() => Prepare();
@@ -79,6 +81,11 @@ namespace Gyroslash.Enemy
             var next = Array.Find(_models, m => m.kind == kind);
             if (next == null) next = _models.Length > 0 ? _models[0] : null;
             if (next == null) return;
+            // Aynı düşman ikinci kez istenirse duruşu sıçramasın; yalnızca yere serilmişse baştan kalkar.
+            var look = (next, boss, scale);
+            if (look.Equals(_look) && !_down) return;
+            _look = look;
+            _down = false;
             var index = Array.IndexOf(_models, next);
             next.transform.localScale = _scales[index] * scale;
             foreach (var part in next.bossOnly)
@@ -128,6 +135,7 @@ namespace Gyroslash.Enemy
         /// <summary>Yere yığılma. fromKnees: Daze'den geliyor, önce ayağa kalkmasın.</summary>
         public void KnockOut(float time, bool fromKnees)
         {
+            _down = true;
             if (Model != null) Ask(Model.moves.knockOut, time + (fromKnees ? Model.moves.knockOutKnees : 0f), 0.12f);
         }
 
