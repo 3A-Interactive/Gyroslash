@@ -31,9 +31,9 @@ jobs:
       max-parallel: 1
       matrix:
         include:
+          - { ad: macOS, hedef: StandaloneOSX }
           - { ad: Linux, hedef: StandaloneLinux64 }
           - { ad: Windows, hedef: StandaloneWindows64 }
-          - { ad: macOS, hedef: StandaloneOSX }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -138,7 +138,12 @@ jobs:
           mkdir mac && ditto -x -k Gyroslash-macOS.zip mac && rm Gyroslash-macOS.zip
           app=$(find mac -maxdepth 2 -name '*.app' | head -1)
           chmod +x "$app"/Contents/MacOS/*
-          lipo -archs "$app"/Contents/MacOS/*
+          mimari=$(lipo -archs "$app"/Contents/MacOS/*)
+          echo "Mimariler: $mimari"
+          if [[ "$mimari" != *arm64* || "$mimari" != *x86_64* ]]; then
+            echo "::error::macOS build'i Intel ve Apple Silicon'u birlikte desteklemiyor."
+            exit 1
+          fi
           xattr -cr "$app"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
