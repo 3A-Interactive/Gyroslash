@@ -15,5 +15,7 @@ namespace Gyroslash.Enemy
         public Transform weaponTip;
         [Tooltip("Yalnızca patronda görünen parçalar.")]
         public GameObject[] bossOnly = System.Array.Empty<GameObject>();
+        [Tooltip("Patronda gizlenen parçalar.")]
+        public GameObject[] normalOnly = System.Array.Empty<GameObject>();
     }
 }

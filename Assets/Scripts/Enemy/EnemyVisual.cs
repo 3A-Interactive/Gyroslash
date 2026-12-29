@@ -19,6 +19,7 @@ namespace Gyroslash.Enemy
     {
         private const float DodgeDistance = 0.35f;
         private const float WalkingSpeed = 0.15f;
+        private const float HintTime = 0.045f;      // gard klibinin kalkış ortası
 
         public EnemyDefenseLink defense;
 
@@ -41,8 +42,11 @@ namespace Gyroslash.Enemy
         private Vector3 _lastRoot;
         private Vector3[] _homes, _scales;
 
-        private void Awake()
+        private void Awake() => Prepare();
+
+        private void Prepare()
         {
+            if (_models != null) return;
             _models = GetComponentsInChildren<EnemyModel>(true);
             _homes = new Vector3[_models.Length];
             _scales = new Vector3[_models.Length];
@@ -71,6 +75,7 @@ namespace Gyroslash.Enemy
         /// <summary>Bu tipin modelini aç, ötekileri kapat.</summary>
         public void Show(int kind, bool boss, float scale)
         {
+            Prepare();
             var next = Array.Find(_models, m => m.kind == kind);
             if (next == null) next = _models.Length > 0 ? _models[0] : null;
             if (next == null) return;
@@ -78,6 +83,8 @@ namespace Gyroslash.Enemy
             next.transform.localScale = _scales[index] * scale;
             foreach (var part in next.bossOnly)
                 if (part != null) part.SetActive(boss);
+            foreach (var part in next.normalOnly)
+                if (part != null) part.SetActive(!boss);
             if (next != Model)
             {
                 _motion?.Dispose();
@@ -118,11 +125,10 @@ namespace Gyroslash.Enemy
             if (Model != null) Ask(Model.moves.daze, time, 0.25f);
         }
 
-        /// <summary>Yere yığılma, 0'dan 1'e.</summary>
-        public void KnockOut(float progress)
+        /// <summary>Yere yığılma. fromKnees: Daze'den geliyor, önce ayağa kalkmasın.</summary>
+        public void KnockOut(float time, bool fromKnees)
         {
-            if (Model != null && Model.moves.knockOut != null)
-                Ask(Model.moves.knockOut, Model.moves.knockOut.length * Mathf.Clamp01(progress), 0.12f);
+            if (Model != null) Ask(Model.moves.knockOut, time + (fromKnees ? Model.moves.knockOutKnees : 0f), 0.12f);
         }
 
         /// <summary>Darbe yedi. angle: oyuncunun kılıcının ekranda gittiği yön (0 sağ, 90 yukarı), power 0-1.</summary>
@@ -176,6 +182,10 @@ namespace Gyroslash.Enemy
             _motion.Apply(dt);
         }
 
+        private AnimationClip GuardClip(DefenseAction action) =>
+            action == DefenseAction.GuardLeft ? Model.moves.guardLeft
+            : action == DefenseAction.GuardRight ? Model.moves.guardRight : Model.moves.guardUp;
+
         private void ChooseOwn(DefenseState state, float speed, float moved, float dt)
         {
             var moves = Model.moves;
@@ -184,8 +194,7 @@ namespace Gyroslash.Enemy
             if (state == DefenseState.Dodging) hold = moves.dodge;
             else if (command != null && command.Action != DefenseAction.Dodge &&
                      (state == DefenseState.Reacting || state == DefenseState.Guarding))
-                hold = command.Action == DefenseAction.GuardLeft ? moves.guardLeft
-                    : command.Action == DefenseAction.GuardRight ? moves.guardRight : moves.guardUp;
+                hold = GuardClip(command.Action);
 
             if (hold != null)
             {
@@ -206,6 +215,17 @@ namespace Gyroslash.Enemy
                 _fade = 0.2f;
                 return;
             }
+            // Nereyi koruyacağını sezdiren küçük hareket: kalkan o yana yarı kalkar.
+            var expected = state == DefenseState.Observing && defense != null && defense.AdaptiveStrategy != null
+                ? defense.AdaptiveStrategy.AnticipatedAction : null;
+            if (expected.HasValue && expected.Value != DefenseAction.Dodge)
+            {
+                _clip = GuardClip(expected.Value);
+                _clipTime = HintTime;
+                _fade = 0.18f;
+                if (_clip != null) return;
+            }
+
             _idleTime += dt;
             _clip = moves.idle;
             _clipTime = _idleTime;

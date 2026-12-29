@@ -9,6 +9,7 @@ giydirildiği için gövdeye tam oturur. Oyunun aradığı adlar:
   - Beard: miğferi kapalı olan A2'de gizlenir
   - Kemik adları Unity'nin Humanoid eşlemesiyle aynı; poz verilen kemikler EnemyVisual ve EnemyStance'te
 """
+import json
 import math
 import os
 import sys
@@ -16,6 +17,7 @@ import sys
 import numpy as np
 
 import ortak   # önce: bpy yüklenmeden mathutils bulunmaz
+import hareket
 from ortak import Parts
 import bpy
 from mathutils import Matrix, Quaternion, Vector
@@ -1022,6 +1024,34 @@ def previews(rig, parts, shields):
             shot(name + ".png", **kw)
 
 
+def animate_and_export(rig, meshes, path):
+    """Bağlantı noktalarını ve klipleri ekle, FBX ile Unity'nin okuyacağı klip listesini yaz."""
+    haft, edge = grip_axes()
+    grip = hand_frame(-1) @ Vector((0, 0.058, -0.012))
+    ortak.activate([rig])
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, at, parent in (("WeaponTip", grip + haft * 0.38 + edge * 0.10, "RightHand"), ("WeaponGuard", grip + haft * 0.22, "RightHand"),
+                             ("ShieldMount", WRIST + FORE * 0.135, "LeftHand")):
+        b = rig.data.edit_bones.new(name)
+        b.head, b.tail = at, at + Vector((0, 0, 0.05))
+        b.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    clips = hareket.axe_and_shield()
+    table = hareket.bake(rig, hareket.Solver(rig, haft, edge), clips)
+    scene = bpy.context.scene
+    scene.render.fps = hareket.FPS
+    scene.frame_start, scene.frame_end = 0, max(t["last"] for t in table.values())
+    ortak.export([rig] + meshes, path + ".fbx", animated=True)
+    idle = clips[0].sample(0)
+    info = dict(kind=1, normalOnly=["A1_", "Beard"], bossOnly=["A3_", "Boss"], shield="ShieldVariant_0", bossShield="ShieldVariant_1",
+                # Unity ekseni: x düşmanın sağı, y yukarı, z ileri
+                shieldForward=[-idle["shield"][0], idle["shield"][2], idle["shield"][1]],
+                shieldUp=[-idle["shield_up"][0], idle["shield_up"][2], idle["shield_up"][1]],
+                clips=[dict(name=n, **t) for n, t in table.items()])
+    with open(path + ".json", "w") as f:
+        json.dump(info, f, indent=1)
+
+
 def main():
     ortak.reset()
     parts = {0: body() + face() + [axe()], "beard": [beard()], 1: tier1(), 2: tier2(), 3: tier3()}
@@ -1040,7 +1070,7 @@ def main():
     if os.environ.get("BLEND"):      # animasyon denemeleri için ara kayıt
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=os.environ["BLEND"])
-    ortak.export([rig] + every, path + ".fbx")
+    animate_and_export(rig, every, path)
     for k, objs in parts.items():
         print(k, ortak.tris(objs), "üçgen")
     if PREVIEW:

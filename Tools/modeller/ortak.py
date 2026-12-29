@@ -344,13 +344,14 @@ def finish(objs, name, path):
     return m
 
 
-def export(objs, path):
+def export(objs, path, animated=False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     activate(objs)
     bpy.ops.export_scene.fbx(
         filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
         object_types={"MESH", "ARMATURE", "EMPTY"}, use_mesh_modifiers=True, mesh_smooth_type="FACE",
-        add_leaf_bones=False, bake_anim=False, path_mode="STRIP", primary_bone_axis="Y", secondary_bone_axis="X")
+        add_leaf_bones=False, bake_anim=animated, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True,
+        bake_anim_step=1, bake_anim_simplify_factor=0, path_mode="STRIP", primary_bone_axis="Y", secondary_bone_axis="X")
     print(os.path.relpath(path, ROOT), tris([o for o in objs if o.type == "MESH"]), "üçgen")
 
 

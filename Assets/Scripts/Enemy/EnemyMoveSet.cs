@@ -37,6 +37,8 @@ namespace Gyroslash.Enemy
         public AnimationClip stagger;
         public AnimationClip daze;
         public AnimationClip knockOut;
+        [Tooltip("Yığılma klibinde dizlerin yere değdiği saniye; zaten diz üstündeyse buradan başlar.")]
+        public float knockOutKnees = 0.5f;
         [Header("Saldırı")]
         public Strike[] strikes = Array.Empty<Strike>();
 

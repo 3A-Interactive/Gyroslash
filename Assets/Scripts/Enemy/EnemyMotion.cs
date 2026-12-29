@@ -23,6 +23,7 @@ namespace Gyroslash.Enemy
         private readonly List<float> _weights = new List<float>();
         private readonly Transform _hips, _spine, _chest, _head;
         private int _current = -1;
+        private float _time;
         private Vector3 _flinch, _flinchVelocity;   // dünya ekseni × derece
 
         public Animator Animator => _animator;
@@ -33,10 +34,10 @@ namespace Gyroslash.Enemy
             _animator.enabled = true;
             _animator.applyRootMotion = false;
             _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
-            _spine = _animator.GetBoneTransform(HumanBodyBones.Spine);
-            _chest = _animator.GetBoneTransform(HumanBodyBones.Chest);
-            _head = _animator.GetBoneTransform(HumanBodyBones.Head);
+            _hips = Bone("Hips");
+            _spine = Bone("Spine");
+            _chest = Bone("Chest");
+            _head = Bone("Head");
 
             _graph = PlayableGraph.Create("Düşman " + model.name);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
@@ -62,8 +63,12 @@ namespace Gyroslash.Enemy
         public void Show(AnimationClip clip, float time, float fade)
         {
             if (clip == null) return;
-            var index = IndexOf(clip);
             var first = _current < 0;
+            var same = !first && _clips[_current] == clip;
+            // Aynı hareket baştan başladıysa (üst üste iki vuruş) ikinci kopyaya geç ki poz sıçramasın.
+            var restarted = same && !clip.isLooping && time < _time - 0.1f;
+            var index = same && !restarted ? _current : IndexOf(clip, restarted ? _current : -1);
+            _time = time;
             _current = index;
             _inputs[index].SetTime(clip.isLooping ? Mathf.Repeat(time, clip.length) : Mathf.Clamp(time, 0f, clip.length));
 
@@ -109,12 +114,19 @@ namespace Gyroslash.Enemy
             bone.rotation = Quaternion.AngleAxis(_flinch.magnitude * share, _flinch) * bone.rotation;
         }
 
-        private int IndexOf(AnimationClip clip)
+        private Transform Bone(string name)
         {
-            var index = _clips.IndexOf(clip);
-            if (index >= 0) return index;
+            foreach (var bone in _animator.GetComponentsInChildren<Transform>(true))
+                if (bone.name == name) return bone;
+            return null;
+        }
+
+        /// <summary>Klibin karıştırıcıdaki yeri; except dışındaki ilk kopyası, yoksa yenisi.</summary>
+        private int IndexOf(AnimationClip clip, int except)
+        {
+            for (var i = 0; i < _clips.Count; i++)
+                if (i != except && _clips[i] == clip) return i;
             var input = AnimationClipPlayable.Create(_graph, clip);
-            input.SetApplyFootIK(true);
             input.SetSpeed(0);
             _clips.Add(clip);
             _inputs.Add(input);

@@ -1,0 +1,153 @@
+{
+ "kind": 1,
+ "normalOnly": [
+  "A1_",
+  "Beard"
+ ],
+ "bossOnly": [
+  "A3_",
+  "Boss"
+ ],
+ "shield": "ShieldVariant_0",
+ "bossShield": "ShieldVariant_1",
+ "shieldForward": [
+  -0.22,
+  0.05,
+  1.0
+ ],
+ "shieldUp": [
+  0.1,
+  1.0,
+  0.0
+ ],
+ "clips": [
+  {
+   "name": "Idle",
+   "first": 0,
+   "last": 78,
+   "loop": true
+  },
+  {
+   "name": "Walk",
+   "first": 88,
+   "last": 118,
+   "loop": true,
+   "speed": 1.15
+  },
+  {
+   "name": "Strike_0",
+   "first": 128,
+   "last": 189,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_35",
+   "first": 199,
+   "last": 260,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_90",
+   "first": 270,
+   "last": 331,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_145",
+   "first": 341,
+   "last": 402,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_180",
+   "first": 412,
+   "last": 473,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_215",
+   "first": 483,
+   "last": 544,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_270",
+   "first": 554,
+   "last": 615,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "Strike_325",
+   "first": 625,
+   "last": 686,
+   "loop": false,
+   "raised": 0.46,
+   "release": 0.84,
+   "contact": 1.06
+  },
+  {
+   "name": "GuardLeft",
+   "first": 696,
+   "last": 717,
+   "loop": false
+  },
+  {
+   "name": "GuardRight",
+   "first": 727,
+   "last": 748,
+   "loop": false
+  },
+  {
+   "name": "GuardUp",
+   "first": 758,
+   "last": 779,
+   "loop": false
+  },
+  {
+   "name": "Dodge",
+   "first": 789,
+   "last": 805,
+   "loop": false
+  },
+  {
+   "name": "Stagger",
+   "first": 815,
+   "last": 860,
+   "loop": false
+  },
+  {
+   "name": "Daze",
+   "first": 870,
+   "last": 936,
+   "loop": true
+  },
+  {
+   "name": "KnockOut",
+   "first": 946,
+   "last": 991,
+   "loop": false,
+   "knees": 0.5
+  }
+ ]
+}

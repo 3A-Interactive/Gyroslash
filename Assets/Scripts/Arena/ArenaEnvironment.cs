@@ -286,7 +286,6 @@ namespace Gyroslash.Round
             BuildBraziers();
             BuildWallTorches();
             BuildProps();
-            PoseEnemy();
             BuildCrowd();
             BuildParticles();
             CaptureReflections();
@@ -386,14 +385,6 @@ namespace Gyroslash.Round
             probe.nearClipPlane = 2.2f; // düşman ve kılıç yansımaya girmesin
             probe.RenderProbe();
             _reflections = probe;
-        }
-
-        /// <summary>Düşmana dövüş duruşu verir.</summary>
-        private static void PoseEnemy()
-        {
-            var enemy = FindAnyObjectByType<EnemyVisual>();
-            if (enemy != null && enemy.GetComponent<EnemyStance>() == null)
-                enemy.gameObject.AddComponent<EnemyStance>();
         }
 
         private void BuildColosseum()
