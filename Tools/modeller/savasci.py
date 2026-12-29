@@ -27,7 +27,7 @@ SAMPLES = int(os.environ.get("ORNEK", 24))   # hızlı deneme: ORNEK=2, dokuyu y
 # ---------- İskelet (sol taraf; sağ taraf x'in tersi) ----------
 ARM = Vector((math.cos(math.radians(50)), 0, -math.sin(math.radians(50))))   # kollar 50 derece aşağıda
 FORE = (ARM + Vector((0, -0.12, 0))).normalized()
-SHOULDER = Vector((0.200, 0.020, 1.455))
+SHOULDER = Vector((0.222, 0.020, 1.462))
 ELBOW = SHOULDER + ARM * 0.290
 WRIST = ELBOW + FORE * 0.262
 HIP, KNEE, ANKLE, TOE = Vector((0.100, 0.010, 0.950)), Vector((0.118, -0.004, 0.520)), Vector((0.128, 0.026, 0.095)), Vector((0.142, -0.110, 0.030))
@@ -58,13 +58,14 @@ def skeleton():
     bone("Neck", (0, 0.025, 1.500), (0, 0.005, 1.600), "Chest")
     bone("Head", (0, 0.005, 1.600), (0, 0.005, 1.820), "Neck")
     for side, f in (("Left", lambda v: v), ("Right", mirror)):
-        bone(side + "Shoulder", f(Vector((0.045, 0.02, 1.455))), f(SHOULDER), "Chest")
+        bone(side + "Shoulder", f(Vector((0.050, 0.02, 1.462))), f(SHOULDER), "Chest")
         bone(side + "UpperArm", f(SHOULDER), f(ELBOW), side + "Shoulder")
         bone(side + "LowerArm", f(ELBOW), f(WRIST), side + "UpperArm")
         bone(side + "Hand", f(WRIST), f(WRIST + FORE * 0.10), side + "LowerArm")
         bone(side + "UpperLeg", f(HIP), f(KNEE), "Hips")
         bone(side + "LowerLeg", f(KNEE), f(ANKLE), side + "UpperLeg")
         bone(side + "Foot", f(ANKLE), f(TOE), side + "LowerLeg")
+        bone(side + "Toes", f(TOE), f(TOE + Vector((0.004, -0.070, 0))), side + "Foot")
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
 
@@ -110,27 +111,24 @@ def sym(p):
 
 def torso(p):
     q = sym(p)
-    d = ell(q, (0, 0.022, 1.330), (0.178, 0.118, 0.185))                       # göğüs kafesi
-    d = smin(d, ell(q, (0, 0.012, 1.120), (0.138, 0.096, 0.170)), 0.06)        # karın
-    d = smin(d, ell(q, (0, 0.014, 0.980), (0.158, 0.112, 0.110)), 0.06)        # kalça
-    d = smin(d, ell(q, (0.082, -0.062, 1.365), (0.092, 0.050, 0.066)), 0.022)  # göğüs kası
-    d = smin(d, ell(q, (0.095, 0.060, 1.330), (0.090, 0.070, 0.140)), 0.05)    # sırt
-    d = smin(d, cone(q, (0.02, 0.035, 1.545), (0.165, 0.025, 1.475), 0.050, 0.050), 0.05)  # trapez
-    for z in (1.205, 1.140, 1.075):                                            # karın kasları
-        d = smin(d, ell(q, (0.036, -0.078, z), (0.034, 0.018, 0.029)), 0.012)
-    return d
+    d = ell(q, (0, 0.022, 1.345), (0.200, 0.130, 0.185))                       # göğüs kafesi
+    d = smin(d, ell(q, (0, 0.012, 1.120), (0.140, 0.100, 0.170)), 0.06)        # karın
+    d = smin(d, ell(q, (0, 0.014, 0.980), (0.160, 0.116, 0.110)), 0.06)        # kalça
+    d = smin(d, ell(q, (0.092, -0.066, 1.385), (0.100, 0.056, 0.070)), 0.022)  # göğüs kası
+    d = smin(d, ell(q, (0.105, 0.060, 1.345), (0.100, 0.078, 0.145)), 0.05)    # sırt
+    return smin(d, cone(q, (0.02, 0.035, 1.560), (0.180, 0.025, 1.485), 0.058, 0.056), 0.05)  # trapez
 
 
 def arm(p):
     q = sym(p)
     s, e, w = SHOULDER, ELBOW, WRIST
-    d = ell(q, s + Vector((0.012, 0, 0.004)), (0.074, 0.074, 0.080))
-    d = smin(d, cone(q, s, e, 0.056, 0.042), 0.03)
-    d = smin(d, ell(q, s.lerp(e, 0.52) + Vector((0, -0.020, 0)), (0.046, 0.040, 0.082), ARM.to_track_quat("Z", "Y").to_matrix()), 0.02)
-    d = smin(d, ell(q, s.lerp(e, 0.50) + Vector((0.004, 0.024, 0)), (0.044, 0.038, 0.090), ARM.to_track_quat("Z", "Y").to_matrix()), 0.02)
-    d = smin(d, cone(q, e, w, 0.044, 0.031), 0.02)
-    d = smin(d, ell(q, e.lerp(w, 0.26), (0.050, 0.046, 0.080), FORE.to_track_quat("Z", "Y").to_matrix()), 0.02)
-    return d
+    up, fo = ARM.to_track_quat("Z", "Y").to_matrix(), FORE.to_track_quat("Z", "Y").to_matrix()
+    d = ell(q, s + Vector((0.012, 0, 0.002)), (0.084, 0.084, 0.088))
+    d = smin(d, cone(q, s, e, 0.062, 0.048), 0.03)
+    d = smin(d, ell(q, s.lerp(e, 0.54) + Vector((0, -0.024, 0)), (0.053, 0.046, 0.084), up), 0.018)
+    d = smin(d, ell(q, s.lerp(e, 0.50) + Vector((0.004, 0.028, 0)), (0.050, 0.044, 0.094), up), 0.018)
+    d = smin(d, cone(q, e, w, 0.050, 0.036), 0.02)
+    return smin(d, ell(q, e.lerp(w, 0.28), (0.060, 0.054, 0.086), fo), 0.02)
 
 
 def leg(p):
@@ -179,7 +177,7 @@ def head(p):
     return smin(skull(p), neck(p), 0.02)
 
 
-def surface(name, field, lo, hi, step, target, paint):
+def surface(name, field, lo, hi, step, target, paint, side=0):
     """Alanın sıfır yüzeyini çıkarır, target üçgene indirir, her yüzü paint(merkez, normal) ile boyar."""
     axes = [np.arange(a, b + step, step, dtype=np.float32) for a, b in zip(lo, hi)]
     if abs(lo[0] + hi[0]) < 1e-6:            # simetrik: x ekseni sıfıra göre dizilsin
@@ -199,8 +197,9 @@ def surface(name, field, lo, hi, step, target, paint):
     ortak.activate([obj])
     bpy.ops.object.modifier_apply(modifier=mod.name)
     ortak.fix_normals(obj)
+    ortak.field_normals(obj, field)
     mesh = obj.data
-    names = [paint(q.center, q.normal) for q in mesh.polygons]
+    names = [paint(q.center, q.normal) if callable(paint) else paint for q in mesh.polygons]
     order = sorted(set(names))
     for n in order:
         mesh.materials.append(ortak.material(n))
@@ -211,38 +210,72 @@ def surface(name, field, lo, hi, step, target, paint):
 def shell(field, thickness, *cuts):
     """Yüzeyin dışına giyilen kabuk. cuts: p -> değer, negatif olan yer kalır."""
     def f(p):
-        d = field(p) - thickness
+        d = field(p) - (thickness(p) if callable(thickness) else thickness)
         for c in cuts:
-            d = smax(d, c(p), 0.004)
+            d = smax(d, c(p), 0.003)
         return d
     return f
+
+
+def edging(field, thickness, width, *cuts):
+    """Kabuğun kesik kenarını dolanan şerit: her kesiğin iç tarafındaki width kadarlık bant."""
+    def f(p):
+        value = cuts[0](p)
+        for c in cuts[1:]:
+            value = np.maximum(value, c(p))
+        t = thickness(p) if callable(thickness) else thickness
+        return smax(smax(field(p) - t, value - 0.0015, 0.003), -value - width, 0.003)
+    return f
+
+
+def saw(u, pitch, height):
+    """Üst üste binen plaka basamağı: her pitch'te sıfırdan height'a çıkar."""
+    return np.mod(u / pitch, 1.0) * height
+
+
+def union(*fields):
+    def f(p):
+        d = fields[0](p)
+        for g in fields[1:]:
+            d = np.minimum(d, g(p))
+        return d
+    return f
+
+
+def one_side(field, side):
+    """Simetrik alanın tek yanı. side: +1 sol, -1 sağ."""
+    return lambda p: np.where(p[..., 0] * side > 0, field(p), np.abs(p[..., 0]) + 0.05)
 
 
 # ---------- Gövde ----------
 
 def body():
-    def field(p):
-        d = smin(torso(p), arm(p), 0.035)
-        d = smin(d, leg(p), 0.03)
-        return smin(d, neck(p), 0.03)
+    def skin(p):
+        d = smin(smin(torso(p), arm(p), 0.035), neck(p), 0.03)
+        return smax(d, 1.06 - p[..., 2], 0.01)
 
-    def paint(c, n):
-        if c.z < 1.03 and abs(c.x) < 0.24 and c.z > 0.70:
-            return "kumas_koyu"
-        return "ten"
-    s = 0.0085
-    lo, hi = (-0.60, -0.17, 0.20), (0.60, 0.20, 1.625)
-    b = surface("Body", field, lo, hi, s, 4200, paint)
-    f = surface("Boots", boot, (-0.24, -0.22, -0.01), (0.24, 0.12, 0.40), 0.007, 1100,
-                lambda c, n: "deri_koyu" if c.z < 0.028 else "deri")
+    def trousers(p):
+        d = smin(smax(torso(p), p[..., 2] - 1.10, 0.01), leg(p), 0.03) - 0.010
+        fold = np.sin(p[..., 2] * 95 + np.abs(p[..., 0]) * 40 + p[..., 1] * 25) * 0.0022
+        return d - fold
+    b = surface("Body", skin, (-0.62, -0.18, 0.95), (0.62, 0.21, 1.640), 0.0070, 6500, "ten")
+    t = surface("Trousers", trousers, (-0.26, -0.18, 0.22), (0.26, 0.20, 1.12), 0.0085, 2200, "pantolon")
+    f = surface("Boots", boot, (-0.24, -0.22, -0.01), (0.24, 0.12, 0.40), 0.006, 2200,
+                lambda c, n: "deri_koyu" if c.z < 0.026 else "deri")
     p = Parts()
     for s_ in (1, -1):
         hand(p, s_)
-        for z, r in ((0.345, 0.069), (0.215, 0.064)):    # çizme kayışları
-            t = (KNEE.z - z) / (KNEE.z - ANKLE.z)
-            c = KNEE.lerp(ANKLE, t)
-            p.lathe([(r - 0.012, -0.013), (r, -0.010), (r, 0.010), (r - 0.012, 0.013)], 10, "deri_acik", Matrix.Translation((s_ * c.x, c.y + 0.004, z)))
-    return [b, f, p.build("Hands")]
+        for z, r in ((0.345, 0.072), (0.215, 0.066)):    # çizme kayışları
+            t_ = (KNEE.z - z) / (KNEE.z - ANKLE.z)
+            c = KNEE.lerp(ANKLE, t_)
+            p.lathe([(r - 0.012, -0.013), (r, -0.010), (r, 0.010), (r - 0.012, 0.013)], 14, "deri_acik", Matrix.Translation((s_ * c.x, c.y + 0.004, z)))
+    return [b, t, f, hard(p, "Hands")]
+
+
+def hard(p, name, width=0.0018, angle=38):
+    obj = p.build(name)
+    ortak.crisp(obj, width, angle)
+    return obj
 
 
 def hand_frame(side):
@@ -261,10 +294,11 @@ def hand(p, side):
     m = hand_frame(side)
 
     def put(c, size, mat="ten", rot=None, bevel=0.006, taper=1.0):
+        c, size, bevel = [x * 1.12 for x in c], [x * 1.16 for x in size], bevel * 1.3
         q = Parts()
         q.box(c, size, mat, rot, taper, bevel)
         p.add(q.v, q.f, mat, m)
-    put((0.000, 0.012, 0.000), (0.052, 0.052, 0.040))
+    put((0.000, 0.010, 0.000), (0.058, 0.060, 0.046), bevel=0.014)
     put((0.002, 0.056, 0.012), (0.082, 0.066, 0.030), bevel=0.009)          # el sırtı
     for i, (x, l) in enumerate(((0.034, 0.96), (0.012, 1.0), (-0.011, 0.97), (-0.033, 0.88))):
         put((x, 0.094, -0.004), (0.0205, 0.026 * l, 0.042), bevel=0.006)    # birinci boğum
@@ -293,25 +327,14 @@ def face():
                 for x, y, z, h_ in ((0.009, -0.098, 1.7105, 0.0050), (0.030, -0.096, 1.7170, 0.0062), (0.050, -0.083, 1.7225, 0.0050), (0.064, -0.064, 1.7170, 0.0025))], "sac")
         p.loft([[(s * x, y, z), (s * x, y + 0.012, z), (s * x, y + 0.012, z + 0.010), (s * x, y + 0.001, z + 0.010)]
                 for x, y, z in ((0.015, -0.0870, 1.6965), (0.032, -0.0915, 1.6995), (0.049, -0.0835, 1.6990))], "ten_koyu")
-    return [h, p.build("Eyes")]
+    return [h, hard(p, "Eyes", 0.0004, 60)]
 
 
 def wave(p, f, k):
     return np.sin(p[..., 0] * f + p[..., 1] * f * 0.6) * np.cos(p[..., 2] * f * 0.9 + p[..., 1] * f * 0.5) * k
 
 
-def hair():
-    def field(p):
-        q = sym(p)
-        front = q[..., 1]
-        line = 1.760 + np.clip(-front - 0.03, 0, 1) * 0.12 - np.clip(front + 0.02, 0, 0.09) * 1.35
-        top = np.clip((q[..., 2] - 1.72) / 0.09, 0, 1)
-        line = line + 0.010 - 0.016 * np.clip(1 - q[..., 0] / 0.030, 0, 1) * (front < 0)     # alında V
-        rise = np.clip((q[..., 2] - line) / 0.030, 0, 1)
-        lock = np.abs(np.sin(p[..., 0] * 62 + np.sin(p[..., 1] * 40) * 0.8)) * 0.010                # öne taranmış tutamlar
-        d = skull(p) - (0.003 + (0.004 + 0.016 * top + lock * top) * rise)
-        return smax(d, line - q[..., 2], 0.004)
-    return surface("A1_Hair", field, (-0.125, -0.15, 1.60), (0.125, 0.16, 1.88), 0.0042, 900, lambda c, n: "sac")
+
 
 
 def beard():
@@ -387,224 +410,352 @@ def limb_frame(a, b, side, t=0.0):
     return m
 
 
-def bracer(p, mat, trim, strap, plate=None):
-    for s in (1, -1):
+def along(a, d):
+    """a noktasından d yönünde ne kadar gidildiği (simetrik)."""
+    a, d = np.array(a, dtype=np.float32), np.array(d, dtype=np.float32)
+    return lambda p: (sym(p) - a) @ d
+
+
+ARM_AT, FORE_AT = along(SHOULDER, ARM), along(ELBOW, FORE)
+
+
+def bracer(name, mat, trim, thick=0.010):
+    """Ön kolu saran kolluk, iki ucunda kalın bilezik."""
+    cuts = (lambda p: FORE_AT(p) - 0.232, lambda p: 0.052 - FORE_AT(p))
+    lo, hi = (-0.66, -0.12, 0.95), (0.66, 0.12, 1.30)
+    out = [surface(name, shell(arm, lambda p: thick + 0.004 * np.exp(-((FORE_AT(p) - 0.14) / 0.05) ** 2), *cuts), lo, hi, 0.0052, 1500, mat),
+           surface(name + "Rim", edging(arm, thick + 0.006, 0.016, *cuts), lo, hi, 0.0045, 1300, trim)]
+    p = Parts()
+    for s in (1, -1):        # bağcıklar
         m = limb_frame(ELBOW, WRIST, s)
-        L = 0.262
-        p.lathe([(0.044, L * 0.26), (0.060, L * 0.27), (0.058, L * 0.55), (0.046, L * 0.92), (0.036, L * 0.95)], 10, mat, m)
-        for t, r in ((0.29, 0.064), (0.90, 0.050)):
-            p.lathe([(r - 0.012, L * t - 0.010), (r, L * t - 0.007), (r, L * t + 0.007), (r - 0.012, L * t + 0.010)], 10, trim, m)
-        for t, r in ((0.48, 0.0615), (0.68, 0.0565)):
-            p.lathe([(r - 0.012, L * t - 0.008), (r, L * t - 0.006), (r, L * t + 0.006), (r - 0.012, L * t + 0.008)], 10, strap, m)
-        if plate:   # dış yüzde plaka
-            rows = []
-            for t, r, w in ((0.24, 0.066, 0.030), (0.40, 0.069, 0.036), (0.70, 0.061, 0.030), (0.93, 0.053, 0.020)):
-                rows.append([(-s * (r + o), k * w, L * t) for o, k in ((-0.012, -1), (0.002, -0.6), (0.010, 0), (0.002, 0.6), (-0.012, 1))])
-            p.loft(rows, plate, m)
+        for t in (0.105, 0.140, 0.175):
+            r = 0.0745 - 0.05 * (t - 0.105)
+            p.lathe([(r - 0.010, t - 0.006), (r, t - 0.004), (r, t + 0.004), (r - 0.010, t + 0.006)], 16, "deri_koyu", m)
+    return out + [hard(p, name + "Lace")]
 
 
-def pauldron(p, side, mat, trim, layers=3, size=1.0, stud=None, spike=False):
-    """Omuzdan aşağı kat kat inen plakalar. Kol ile döner."""
-    m = limb_frame(SHOULDER, ELBOW, side)
-    side = -side                             # takımın X ekseni solda içeri, sağda dışarı bakar
-    for k in range(layers):
-        z = -0.055 + 0.050 * k
-        r = (0.105 - 0.009 * k) * size
-        rows = []
-        for dz, rr in ((-0.040 if k == 0 else -0.012, 0.52 if k == 0 else 0.92), (-0.012, 0.92 if k == 0 else 0.97), (0.030, 1.03), (0.056, 1.08), (0.056, 1.02), (0.0, 0.88 if k else 0.80)):
-            ring = []
-            for i in range(9):   # dışa bakan 230 derecelik yay
-                a = math.radians(-115 + 230 * i / 8)
-                ring.append((side * math.cos(a) * r * rr, math.sin(a) * r * rr, z + dz))
-            rows.append(ring)
-        p.loft(rows, mat, m)
-        edge = []
-        for rr, dz in ((1.05, 0.048), (1.12, 0.050), (1.12, 0.060), (1.05, 0.062)):
-            edge.append([(side * math.cos(a) * r * rr, math.sin(a) * r * rr, z + dz) for a in (math.radians(-117 + 234 * i / 8) for i in range(9))])
-        p.loft(edge, trim, m)
+def shoulder_guard(name, side, mat, trim, size=1.0, layers=3, length=0.150, stud=None, spike=0.0):
+    """Omuzu örten, aşağı doğru kat kat binen plakalar. Kol ile döner."""
+    c = SHOULDER + ARM * 0.030 + Vector((0.006, 0, 0.010))
+    r = (0.108 * size, 0.112 * size, 0.128 * size)
+    pitch = length * size / layers
+    rot = ARM.to_track_quat("Z", "Y").to_matrix()
+
+    def form(p):
+        return ell(sym(p), c, r, rot)
+
+    def thick(p):
+        return 0.004 + saw(ARM_AT(p) + 0.055, pitch, 0.013)
+    n = (SHOULDER - Vector((0.02, 0.02, 1.30))).normalized()
+    inside = along(SHOULDER - n * 0.006, n)
+    cuts = (lambda p: -inside(p), lambda p: ARM_AT(p) - (length * size - 0.055), lambda p: -form(p) - 0.006)
+    span = ((0.10, -0.17, 1.22), (0.44, 0.20, 1.64)) if side > 0 else ((-0.44, -0.17, 1.22), (-0.10, 0.20, 1.64))
+    out = [surface(name, one_side(shell(form, thick, *cuts), side), *span, 0.0046, 1700, mat)]
+    rim_ = [one_side(edging(form, lambda p: thick(p) + 0.004, 0.012, *cuts), side)]
+    for k in range(1, layers):
+        z = k * pitch - 0.055
+        rim_.append(one_side(shell(form, lambda p: thick(p) + 0.004, *cuts, lambda p, z=z: np.abs(ARM_AT(p) - z + 0.006) - 0.005), side))
+    out.append(surface(name + "Rim", union(*rim_), *span, 0.0040, 2200, trim))
     if stud:
-        for i in range(5):
-            a = math.radians(-80 + 40 * i)
-            r = 0.105 * size * 1.0
-            d = Vector((side * math.cos(a), math.sin(a), 0))
-            p.lathe([(0.011, -0.004), (0.008, 0.006), (0, 0.010 if not spike else 0.034)], 6, stud,
-                    m @ Matrix.Translation(d * r + Vector((0, 0, -0.040))) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
+        p = Parts()
+        m = limb_frame(SHOULDER, ELBOW, side)
+        for k in range(layers):
+            for i in range(-2, 3):
+                a = math.radians(i * 36)
+                z = (k + 0.62) * pitch - 0.055
+                base = SHOULDER + ARM * z
+                d = Vector((math.cos(a) * ARM.z * -1, math.sin(a), math.cos(a) * ARM.x)).normalized()
+                line = np.array(base, dtype=np.float32) + np.linspace(0.04, 0.22, 200, dtype=np.float32)[:, None] * np.array(d, dtype=np.float32)
+                hit = np.argmax(form(line) - thick(line) > 0)
+                q = Vector(line[hit].tolist())
+                q, dd = (q, d) if side > 0 else (mirror(q), mirror(d))
+                tall = spike if spike and k == 0 else 0.007
+                p.lathe([(0.0095 if tall < 0.01 else 0.015, -0.004), (0.0075 if tall < 0.01 else 0.011, tall * 0.45), (0, tall)], 8, stud,
+                        Matrix.Translation(q) @ dd.to_track_quat("Z", "Y").to_matrix().to_4x4())
+        out.append(hard(p, name + "Studs", 0.0008))
+    return out
 
 
-def greave(p, mat, trim):
-    for s in (1, -1):
-        m = limb_frame(KNEE, ANKLE, s)
-        rows = []
-        for z, r, w in ((-0.075, 0.050, 0.020), (-0.035, 0.074, 0.046), (0.02, 0.078, 0.052), (0.07, 0.072, 0.056), (0.20, 0.076, 0.060), (0.34, 0.066, 0.050), (0.385, 0.072, 0.052)):
-            rows.append([(-w, -0.012, z), (-w * 0.94, -r * 0.62, z), (-w * 0.42, -r * 0.98, z), (0, -r * 1.16, z), (w * 0.42, -r * 0.98, z), (w * 0.94, -r * 0.62, z), (w, -0.012, z)])
-        p.loft(rows, mat, m)
-        p.lathe([(0.030, 0), (0.026, 0.010), (0.010, 0.016), (0, 0.022)], 8, trim, m @ Matrix.Translation((0, -0.082, -0.006)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-        for z in (0.105, 0.345):
-            p.lathe([(0.050, z - 0.010), (0.070, z - 0.008), (0.070, z + 0.008), (0.050, z + 0.010)], 10, trim, m)
+def greaves(name, mat, trim):
+    at = along(KNEE, (ANKLE - KNEE).normalized())
+    cuts = (lambda p: at(p) - 0.360, lambda p: -0.070 - at(p), lambda p: p[..., 1] - (KNEE.y + 0.030))
+    lo, hi = (-0.24, -0.16, 0.12), (0.24, 0.10, 0.62)
+
+    def form(p):
+        q = sym(p)
+        d = smin(leg(p), ell(q, KNEE + Vector((0, -0.030, 0.006)), (0.062, 0.056, 0.066)), 0.012)
+        return smin(d, cone(q, KNEE + Vector((0, -0.052, -0.07)), ANKLE + Vector((0, -0.036, 0.05)), 0.016, 0.012), 0.02)
+    return [surface(name, shell(form, 0.013, *cuts), lo, hi, 0.0065, 1500, mat),
+            surface(name + "Rim", edging(form, 0.018, 0.013, *cuts), lo, hi, 0.0055, 1300, trim)]
+
+
+def tufts(p, rows, mats, seed=3):
+    """Post: birbirine binen sivri tutamlar. rows: (merkez yüksekliği, x yarıçapı, y yarıçapı, uzunluk, adet, dışa açılma)."""
+    rng = np.random.default_rng(seed)
+    for k, (z, rx, ry, l, count, flare) in enumerate(rows):
+        for i in range(count):
+            a = 2 * math.pi * (i + 0.5 * (k % 2) + rng.uniform(-0.2, 0.2)) / count
+            d = Vector((math.cos(a) * ry, math.sin(a) * rx, 0)).normalized()
+            side = Vector((-d.y, d.x, 0))
+            c = Vector((math.cos(a) * rx, 0.028 + math.sin(a) * ry, z - 0.035 * abs(math.cos(a)) ** 2 + rng.uniform(-0.006, 0.006)))
+            ll = l * rng.uniform(0.8, 1.2)
+            lean = side * rng.uniform(-0.014, 0.014)
+            w = math.pi * (rx + ry) / count * 1.15
+            rows_ = []
+            for t, ww, out in ((0, 0.75, 0.0), (0.30, 1.0, 0.022), (0.68, 0.62, 0.026), (1.0, 0.05, 0.012)):
+                q = c + d * out * flare + Vector((0, 0, -ll * t)) + lean * t
+                rows_.append([q + side * w * ww * 0.5, q + d * 0.011 * ww, q - side * w * ww * 0.5, q - d * 0.008 * ww])
+            p.loft(rows_, mats[int(rng.integers(len(mats)))])
+
+
+def gradient(u, mats):
+    return lambda c, n: mats[min(len(mats) - 1, max(0, int(u(c))))]
 
 
 # ---------- Seviye 1: Savaşçı ----------
 
 def tier1():
-    p = Parts()
-    belt(p, "deri", "deri_koyu", "demir")
-    skirt(p, ["deri", "deri_koyu", "deri_acik"], "demir")
-    bracer(p, "deri", "deri_koyu", "deri_acik")
-    # Tek omuzda deri omuzluk (balta kolu)
-    pauldron(p, -1, "deri", "deri_koyu", 3, 1.0, "demir")
-    harness = p.build("A1_Leather")
+    neckline = lambda p: -ell(sym(p), (0, -0.075, 1.560), (0.085, 0.110, 0.150))
+    armhole = lambda p: 0.098 - np.linalg.norm(sym(p) - np.array([0.262, 0.02, 1.450], dtype=np.float32), axis=-1)
+    low = lambda p: 0.985 - p[..., 2]
 
-    def strap(sign):
-        # Omuzdan karşı kalçaya inen kayış: gövde kabuğunun eğik düzlemle kesilmiş dilimi
-        n = Vector((0.62 * sign, 0, 0.785)).normalized()
-
-        def f(q):
-            d = q[..., 0] * n.x + (q[..., 2] - 1.290) * n.z
-            return np.abs(d) - 0.026
-        return f
-    straps = surface("A1_Straps", lambda q: np.minimum(shell(torso, 0.011, strap(1), lambda q: 1.05 - q[..., 2])(q), shell(torso, 0.015, strap(-1), lambda q: 1.05 - q[..., 2])(q)),
-                     (-0.26, -0.18, 1.02), (0.26, 0.20, 1.60), 0.006, 1500, lambda c, n: "deri_koyu")
+    def quilt(p):       # kapitone deri yelek
+        u, v = p[..., 0] * 1.0 + p[..., 2] * 0.9, p[..., 0] * -1.0 + p[..., 2] * 0.9
+        seam = np.minimum(np.abs(np.mod(u / 0.052, 1) - 0.5), np.abs(np.mod(v / 0.052, 1) - 0.5))
+        return 0.017 + 0.006 * np.clip(seam / 0.18, 0, 1)
+    lo, hi = (-0.29, -0.22, 0.96), (0.29, 0.22, 1.64)
+    out = [surface("A1_Vest", shell(torso, quilt, neckline, armhole, low), lo, hi, 0.0056, 5200, "deri"),
+           surface("A1_VestRim", edging(torso, 0.027, 0.016, neckline, armhole), lo, hi, 0.0050, 2200, "deri_acik")]
+    out += bracer("A1_Bracer", "deri", "demir")
+    out += shoulder_guard("A1_Shoulder", -1, "celik_koyu", "bronz", 0.98, 3, stud="bronz")
+    # Çapraz kayış
+    n = Vector((0.66, 0, 0.75)).normalized()
+    strap = lambda p: np.abs(p[..., 0] * n.x + (p[..., 2] - 1.285) * n.z) - 0.027
+    out.append(surface("A1_Strap", shell(torso, 0.031, strap, lambda p: 1.06 - p[..., 2]), lo, hi, 0.0055, 1300, "deri_koyu"))
     p = Parts()
-    y = ring_points(torso, 1.290, 16, 0.013)[12].y
-    m = Matrix.Translation((0, y - 0.004, 1.290)) @ Matrix.Rotation(math.pi / 2, 4, "X")
-    p.lathe([(0.050, -0.004), (0.050, 0.008), (0.042, 0.013), (0.034, 0.008), (0.022, 0.006), (0.014, 0.014), (0, 0.017)], 8, "demir", m, 0.5)
-    return [harness, straps, p.build("A1_Ring"), hair()]
+    belt(p, "deri_koyu", "demir", "bronz")
+    skirt(p, ["deri", "deri_koyu"], "demir", length=0.27)
+    out.append(hard(p, "A1_Belt"))
+    p = Parts()
+    tufts(p, [(1.505, 0.225, 0.150, 0.120, 26, 1.5), (1.530, 0.190, 0.130, 0.110, 22, 1.3), (1.552, 0.145, 0.112, 0.095, 18, 1.0), (1.572, 0.108, 0.094, 0.075, 14, 0.8)], ["post", "post", "post_koyu"])
+    out.append(hard(p, "A1_Fur", 0.0006, 60))
+    return out + cap()
+
+
+def cap():
+    """Bantlı demir başlık, burunluk ve yanaklıklar: yüzün çoğu gölgede kalır."""
+    dome_ = lambda p: smin(ell(sym(p), (0, 0.014, 1.735), (0.100, 0.120, 0.112)), cone(sym(p), (0, 0.014, 1.82), (0, 0.014, 1.868), 0.030, 0.006), 0.05)
+    brow = lambda p: 1.722 - 0.25 * np.clip(p[..., 1] - 0.0, 0, 1) - p[..., 2]
+    lo, hi = (-0.13, -0.16, 1.58), (0.13, 0.17, 1.90)
+    out = [surface("A1_Helmet", shell(dome_, 0.004, brow), lo, hi, 0.0042, 1600, "celik_koyu")]
+
+    def bands(p):
+        q = sym(p)
+        rib = np.minimum(np.abs(q[..., 0]), np.abs(q[..., 1] - 0.014)) - 0.011
+        d = smax(dome_(p) - 0.011, np.minimum(rib, np.abs(brow(p) + 0.014) - 0.015), 0.003)
+        d = smax(d, brow(p), 0.002)
+        nose = smax(box(q, (0, -0.121, 1.697), (0.0125, 0.0065, 0.046), 0.004), -q[..., 2] + 1.652, 0.004)
+        return smin(d, nose, 0.006)
+    out.append(surface("A1_HelmetBands", bands, lo, hi, 0.0036, 2600, "bronz"))
+    cheek = lambda p: smin(skull(p) - 0.012, ell(sym(p), (0.070, -0.020, 1.665), (0.026, 0.052, 0.060)), 0.01)
+    region = lambda p: ell(sym(p), (0.088, -0.022, 1.672), (0.050, 0.042, 0.074))
+    out.append(surface("A1_HelmetCheek", shell(cheek, 0.002, region, lambda p: 0.052 - np.abs(p[..., 0])), lo, hi, 0.0040, 1000, "celik_koyu"))
+    out.append(surface("A1_HelmetCheekRim", edging(cheek, 0.006, 0.008, region, lambda p: 0.052 - np.abs(p[..., 0])), lo, hi, 0.0036, 1200, "bronz"))
+    return out
 
 
 # ---------- Seviye 2: Zırhlı Gladyatör ----------
 
-def cuirass(name, thickness, paint, low=1.045, target=1500, muscle=False):
-    def field(p):
-        q = sym(p)
-        d = torso(p) - thickness
-        if muscle:
-            d = smin(d, ell(q, (0.080, -0.082, 1.372), (0.080, 0.052, 0.056)), 0.012)
-            for z in (1.215, 1.150):
-                d = smin(d, ell(q, (0.034, -0.098, z), (0.030, 0.018, 0.026)), 0.008)
-        else:
-            d = smin(d, cone(q, (0, -0.128, 1.42), (0, -0.108, 1.10), 0.016, 0.012), 0.02)    # ortada sırt
-        neckline = ell(q, (0, -0.030, 1.560), (0.108, 0.130, 0.105))
-        d = smax(d, -neckline, 0.006)
-        armhole = np.linalg.norm(q - np.array([0.240, 0.02, 1.440], dtype=np.float32), axis=-1) - 0.088
-        d = smax(d, -armhole, 0.006)
-        return smax(d, low - q[..., 2], 0.004)
-    return surface(name, field, (-0.27, -0.21, 1.02), (0.27, 0.20, 1.60), 0.006, target, paint)
+def tier2():
+    neckline = lambda p: -ell(sym(p), (0, -0.030, 1.590), (0.112, 0.135, 0.110))
+    armhole = lambda p: 0.096 - np.linalg.norm(sym(p) - np.array([0.262, 0.02, 1.450], dtype=np.float32), axis=-1)
+    low = lambda p: 1.045 - p[..., 2]
+    plates = lambda p: 0.015 + saw(-p[..., 2] + 1.60 + 0.10 * np.abs(p[..., 0]) * 0.6, 0.066, 0.015)      # yatay çelik bantlar
+    seam = lambda p: 0.0035 - np.abs(p[..., 0])
+    lo, hi = (-0.29, -0.22, 1.03), (0.29, 0.22, 1.64)
+    out = [surface("A2_Cuirass", shell(torso, plates, neckline, armhole, low, seam), lo, hi, 0.0050, 6500, "celik"),
+           surface("A2_CuirassRim", edging(torso, 0.033, 0.013, neckline, armhole), lo, hi, 0.0046, 2200, "altin")]
+    # Balta kolu baştan sona plaka
+    manica = one_side(shell(arm, lambda p: 0.007 + saw(ARM_AT(p) + 0.02, 0.040, 0.012), lambda p: 0.045 - ARM_AT(p), lambda p: FORE_AT(p) - 0.03), -1)
+    out.append(surface("A2_Manica", manica, (-0.52, -0.13, 1.14), (-0.16, 0.16, 1.56), 0.0046, 2600, "celik"))
+    out += bracer("A2_Bracer", "celik_koyu", "altin", 0.012)
+    out += shoulder_guard("A2_ShoulderL", 1, "celik", "altin", 1.06, 3, stud="altin")
+    out += shoulder_guard("A2_ShoulderR", -1, "celik", "altin", 1.14, 4, 0.165, stud="altin")
+    out += greaves("A2_Greaves", "celik_koyu", "altin")
+    p = Parts()
+    belt(p, "deri_koyu", "altin", "altin", z=1.030)
+    skirt(p, ["mavi", "deri_koyu"], "altin", count=18, length=0.30)
+    for x in (0.062,):       # göğüs kopçaları
+        for z in (1.36, 1.295, 1.23, 1.165):
+            y = ring_points(torso, z, 16, 0.029)[12].y
+            p.box((0, y + 0.001, z), (0.052, 0.012, 0.016), "altin", bevel=0.004)
+    out.append(hard(p, "A2_Belt"))
+    return out + helmet_closed()
 
 
 def helmet_closed():
-    """Kapalı gladyatör miğferi: göz ızgarası, geniş siperlik, tepede madeni ibik."""
-    def field(p):
+    """Murmillo miğferi: geniş siperlik, delikli yüz siperi, yüksek yüzgeç ve mavi tüy."""
+    def form(p):
         q = sym(p)
-        d = ell(q, (0, 0.012, 1.722), (0.106, 0.128, 0.120))
-        d = smin(d, box(q, (0, -0.010, 1.650), (0.092, 0.104, 0.080), 0.055), 0.03)
-        d = smin(d, cone(q, (0, -0.118, 1.690), (0, -0.100, 1.590), 0.014, 0.016), 0.02)      # yüz sırtı
-        d = smax(d, 1.572 + np.clip(q[..., 1], 0, 1) * 0.25 - q[..., 2], 0.005)
-        slit = box(q, (0.042, -0.115, 1.700), (0.032, 0.050, 0.0105), 0.005)                  # göz yarığı
-        d = smax(d, -slit, 0.003)
-        for k in range(3):                                                                    # nefes yarıkları
-            d = smax(d, -box(q, (0.028 + 0.017 * k, -0.110, 1.638 + 0.003 * k), (0.0042, 0.050, 0.024), 0.002), 0.002)
-        return d
+        d = ell(q, (0, 0.012, 1.728), (0.106, 0.128, 0.118))
+        d = smin(d, box(q, (0, -0.004, 1.655), (0.090, 0.100, 0.085), 0.060), 0.03)
+        return smin(d, cone(q, (0, -0.112, 1.700), (0, -0.098, 1.596), 0.012, 0.018), 0.025)
+    bottom = lambda p: 1.572 + np.clip(p[..., 1], 0, 1) * 0.25 - p[..., 2]
+    slit = lambda p: -box(sym(p), (0.045, -0.115, 1.705), (0.031, 0.060, 0.0125), 0.006)
 
-    def paint(c, n):
-        if abs(c.x) < 0.080 and abs(c.z - 1.700) < 0.0125 and c.y > -0.118 and abs(n.z) > 0.6:
-            return "demir"
-        return "celik_koyu"
-    h = surface("A2_Helmet", field, (-0.13, -0.16, 1.555), (0.13, 0.16, 1.86), 0.0040, 1900, paint)
+    def holes(p):          # yüz siperindeki delikler
+        q = sym(p)
+        d = np.full(q.shape[:-1], 1.0, dtype=np.float32)
+        for k in range(4):
+            for j in range(3):
+                x = 0.022 + 0.017 * k + 0.0085 * (j % 2)
+                d = np.minimum(d, np.hypot(q[..., 0] - x, q[..., 2] - (1.665 - 0.019 * j)) - 0.0050)
+        return -np.maximum(d, q[..., 1] + 0.03)
+    lo, hi = (-0.17, -0.20, 1.55), (0.17, 0.20, 1.90)
+    out = [surface("A2_Helmet", shell(form, 0.0, bottom, slit, holes), lo, hi, 0.0036, 4200, "celik"),
+           surface("A2_HelmetRim", union(edging(form, 0.006, 0.013, bottom), edging(form, 0.005, 0.0075, slit),
+                                         shell(form, 0.006, lambda p: np.abs(p[..., 0]) - 0.008, lambda p: p[..., 1] + 0.02, lambda p: p[..., 2] - 1.735)), lo, hi, 0.0036, 2600, "altin")]
+
+    def brim(p):           # öne eğik siperlik
+        q = sym(p)
+        rr = np.hypot(q[..., 0] / 0.94, (q[..., 1] - 0.012) / 1.12)
+        z0 = 1.742 + 0.32 * (q[..., 1] - 0.012) * 0.25 - 0.22 * (rr - 0.10)
+        d = np.abs(q[..., 2] - z0) - 0.0045
+        return smax(smax(d, rr - 0.156, 0.004), 0.092 - rr, 0.003)
+    out.append(surface("A2_HelmetBrim", brim, lo, hi, 0.0036, 1500, "altin"))
     p = Parts()
-    # Yarığın arkası karanlık
-    p.box((0, -0.066, 1.670), (0.130, 0.050, 0.100), "goz")
-    # Kaş siperliği
-    rows = []
-    for i in range(13):
-        a = math.radians(-105 + 210 * i / 12)
-        d = Vector((math.sin(a), -math.cos(a), 0))
-        c = Vector((0, 0.012, 1.728))
-        e = Vector((d.x * 0.104, d.y * 0.127, 0))
-        out = 0.036 * max(0.25, math.cos(a * 0.75))
-        rows.append([c + e * 0.95 + Vector((0, 0, -0.004)), c + e + d * out + Vector((0, 0, -0.012)), c + e + d * out + Vector((0, 0, -0.005)), c + e * 0.95 + Vector((0, 0, 0.010))])
-    p.loft(rows, "bronz")
-    # İbik
-    rows = []
-    for i in range(12):
-        a = math.radians(-62 + 178 * i / 11)
+    p.box((0, -0.060, 1.670), (0.150, 0.050, 0.110), "goz")
+    crest(p, 1.728, 0.118, 0.128, "celik_koyu", "tuy_mavi", 0.105, 0.012, -58, 150)
+    out.append(hard(p, "A2_HelmetCrest", 0.0010, 50))
+    return out
+
+
+def crest(p, zc, rz, ry, base_mat, plume_mat, height, y0=0.014, a0=-50, a1=150, width=0.017):
+    """Yuva ve üst üste binen tüyler."""
+    base = []
+    for i in range(17):
+        a = math.radians(a0 + (a1 - a0) * i / 16)
         d = Vector((0, math.sin(a), math.cos(a)))
-        c = Vector((0, 0.012 + d.y * 0.124, 1.722 + d.z * 0.116))
-        hgt = 0.050 * math.sin(math.pi * min(1, (i + 1.2) / 12.4)) + 0.006
-        rows.append([c + Vector((0.013, 0, 0)) - d * 0.010, c + Vector((0.009, 0, 0)) + d * hgt * 0.5, c + d * hgt, c + Vector((-0.009, 0, 0)) + d * hgt * 0.5, c + Vector((-0.013, 0, 0)) - d * 0.010])
-    p.loft(rows, "bronz")
-    p.lathe([(0.086, 1.566), (0.098, 1.570), (0.098, 1.584), (0.086, 1.588)], 14, "bronz", Matrix.Translation((0, 0.000, 0)), squash=1.08)
-    return [h, p.build("A2_HelmetTrim")]
-
-
-def tier2():
-    plate = cuirass("A2_Cuirass", 0.018, lambda c, n: "demir" if c.z < 1.075 else "celik_koyu")
-    p = Parts()
-    belt(p, "deri_koyu", "demir", "celik_koyu", z=1.030)
-    skirt(p, ["deri_koyu", "demir"], "celik_koyu", count=16)
-    bracer(p, "deri_koyu", "demir", "deri", "celik_koyu")
-    for s in (1, -1):
-        pauldron(p, s, "celik_koyu", "bronz", 3, 1.12, "bronz")
-    greave(p, "celik_koyu", "bronz")
-    gorget(p, "demir", "bronz")
-    return [plate, p.build("A2_Plates")] + helmet_closed()
-
-
-def gorget(p, mat, trim):
-    p.lathe([(0.076, 1.470), (0.118, 1.482), (0.106, 1.510), (0.088, 1.540), (0.080, 1.540)], 12, mat, Matrix.Translation((0, 0.026, 0)), squash=0.96)
-    p.lathe([(0.080, 1.534), (0.093, 1.536), (0.093, 1.546), (0.080, 1.548)], 12, trim, Matrix.Translation((0, 0.026, 0)), squash=0.96)
+        c = Vector((0, y0 + d.y * ry, zc + d.z * rz))
+        base.append([c + Vector((x, 0, 0)) + d * h_ for x, h_ in ((0.014, -0.010), (0.011, 0.016), (-0.011, 0.016), (-0.014, -0.010))])
+    p.loft(base, base_mat)
+    n = 30
+    for i in range(n):
+        t = i / (n - 1)
+        a = math.radians(a0 + 4 + (a1 - a0 - 8) * t)
+        d = Vector((0, math.sin(a), math.cos(a)))
+        back = Vector((0, math.cos(a), -math.sin(a)))
+        c = Vector((0, y0 + d.y * ry, zc + d.z * rz))
+        h_ = height * (0.62 + 0.38 * math.sin(math.pi * min(1, t * 1.15 + 0.08))) * (1.0 if i % 2 else 0.93)
+        w = width * (1.0 if i % 2 else 0.86)
+        rows = []
+        for k, ww, lean in ((0.08, 0.55, 0), (0.40, 1.0, 0.05), (0.78, 1.0, 0.20), (1.0, 0.45, 0.36)):
+            q = c + d * h_ * k + back * h_ * lean
+            rows.append([q + Vector((w * ww, 0, 0)), q + back * 0.009, q - Vector((w * ww, 0, 0)), q - back * 0.006])
+        p.loft(rows, plume_mat)
 
 
 # ---------- Seviye 3: Şampiyon ----------
 
-def helmet_open():
-    """Yanaklıklı, yüzü açık miğfer ve kırmızı sorguç."""
-    def field(p):
-        q = sym(p)
-        d = smin(skull(p) - 0.017, ell(q, (0, 0.016, 1.735), (0.100, 0.122, 0.112)), 0.02)
-        opening = box(q, (0, -0.120, 1.640), (0.050, 0.095, 0.092), 0.030)
-        d = smax(d, -opening, 0.004)
-        cheek = 1.600 + np.clip(q[..., 1] + 0.005, 0, 1) * 1.6                 # yanaklık ensede yükselir
-        d = smax(d, np.minimum(cheek, 1.665) - q[..., 2], 0.004)
-        nose = box(q, (0, -0.112, 1.700), (0.0085, 0.012, 0.036), 0.004)       # burunluk
-        return smin(d, nose, 0.006)
-    h = surface("A3_Helmet", field, (-0.13, -0.16, 1.57), (0.13, 0.16, 1.87), 0.0040, 1700, lambda c, n: "bronz" if c.z < 1.742 else "altin")
+def muscle(p):
+    q = sym(p)
+    d = torso(p) - 0.012
+    d = smin(d, ell(q, (0.086, -0.088, 1.392), (0.088, 0.054, 0.060)), 0.010)
+    for z in (1.250, 1.180, 1.110):
+        d = smin(d, ell(q, (0.040, -0.098, z), (0.036, 0.022, 0.030)), 0.007)
+    return smin(d, cone(q, (0.115, -0.070, 1.27), (0.075, -0.085, 1.10), 0.020, 0.014), 0.015)
+
+
+def tier3():
+    neckline = lambda p: -ell(sym(p), (0, -0.030, 1.585), (0.112, 0.135, 0.115))
+    armhole = lambda p: 0.094 - np.linalg.norm(sym(p) - np.array([0.262, 0.02, 1.450], dtype=np.float32), axis=-1)
+    low = lambda p: 1.040 + 0.35 * np.clip(np.abs(p[..., 0]) - 0.02, 0, 0.16) * 0.4 - p[..., 2]
+    lo, hi = (-0.29, -0.22, 1.02), (0.29, 0.22, 1.64)
+    out = [surface("A3_Cuirass", shell(muscle, 0.004, neckline, armhole, low), lo, hi, 0.0050, 6000, "gece"),
+           surface("A3_CuirassRim", edging(muscle, 0.010, 0.017, neckline, armhole, low), lo, hi, 0.0046, 3000, "altin")]
+    out += bracer("A3_Bracer", "gece", "altin", 0.013)
+    for name, s in (("A3_ShoulderL", 1), ("A3_ShoulderR", -1)):
+        out += shoulder_guard(name, s, "gece", "altin", 1.16, 3, 0.150, stud="altin", spike=0.030)
+    out += greaves("A3_Greaves", "gece", "altin")
     p = Parts()
-    rows = []
-    for i in range(13):
-        a = math.radians(-100 + 200 * i / 12)
-        d = Vector((math.sin(a), -math.cos(a), 0))
-        c = Vector((0, 0.016, 1.742 + 0.012 * math.cos(a)))
-        e = Vector((d.x * 0.100, d.y * 0.122, 0))
-        rows.append([c + e * 0.94 + Vector((0, 0, -0.012)), c + e * 1.05 + Vector((0, 0, -0.012)), c + e * 1.07 + Vector((0, 0, 0.003)), c + e * 0.94 + Vector((0, 0, 0.016))])
-    p.loft(rows, "altin")
-    # Sorguç: yuva ve kabaran tüyler
-    base, plume = [], []
-    for i in range(15):
-        a = math.radians(-50 + 190 * i / 14)
-        d = Vector((0, math.sin(a), math.cos(a)))
-        c = Vector((0, 0.016 + d.y * 0.119, 1.735 + d.z * 0.109))
-        base.append([c + Vector((x, 0, 0)) + d * h_ for x, h_ in ((0.012, -0.008), (0.010, 0.012), (-0.010, 0.012), (-0.012, -0.008))])
-        hgt = 0.078 * (0.55 + 0.45 * math.sin(math.pi * (i + 1) / 16)) + (0.008 if i % 2 else 0)
-        plume.append([c + Vector((x, 0, 0)) + d * h_ for x, h_ in ((0.008, 0.008), (0.017, hgt * 0.55), (0.012, hgt * 0.92), (0, hgt), (-0.012, hgt * 0.92), (-0.017, hgt * 0.55), (-0.008, 0.008))])
-    p.loft(base, "altin")
-    p.loft(plume, "kirmizi")
-    return [h, p.build("A3_Crest")]
+    belt(p, "deri_koyu", "altin", "altin", z=1.030)
+    skirt(p, ["kirmizi", "deri_koyu"], "altin", count=20, length=0.33)
+    # Göğüste güneş madalyonu
+    y = ring_points(muscle, 1.405, 16, 0.004)[12].y
+    m = Matrix.Translation((0, y - 0.010, 1.405)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+    p.lathe([(0.044, -0.014), (0.044, 0.006), (0.036, 0.011), (0.030, 0.006), (0.016, 0.008), (0.010, 0.015), (0, 0.017)], 16, "altin", m)
+    for s in (1, -1):        # pelerin tokası
+        p.lathe([(0.032, -0.008), (0.032, 0.006), (0.022, 0.014), (0, 0.017)], 12, "altin", Matrix.Translation((s * 0.128, -0.078, 1.492)) @ Matrix.Rotation(math.radians(62), 4, "X"))
+    out.append(hard(p, "A3_Belt"))
+    return out + [cape()] + helmet_corinth() + boss()
+
+
+def helmet_corinth():
+    """T yarıklı kapalı miğfer, altın kaş hattı, kırmızı sorguç."""
+    def form(p):
+        q = sym(p)
+        d = ell(q, (0, 0.016, 1.732), (0.104, 0.128, 0.118))
+        d = smin(d, box(q, (0, -0.010, 1.650), (0.086, 0.098, 0.090), 0.058), 0.035)
+        d = smin(d, cone(q, (0, -0.118, 1.735), (0, -0.124, 1.640), 0.010, 0.014), 0.018)          # burun hattı
+        return smin(d, cone(q, (0.006, -0.112, 1.728), (0.078, -0.082, 1.744), 0.011, 0.009), 0.012)   # kaş
+    bottom = lambda p: 1.566 + 0.34 * np.clip(p[..., 1] + 0.05, 0, 1) - 0.22 * np.clip(-p[..., 1] - 0.05, 0, 1) - p[..., 2]
+
+    def opening(p):
+        q = sym(p)
+        tilt = q[..., 2] - 1.706 - (q[..., 0] - 0.042) * 0.28
+        eye = np.sqrt(((q[..., 0] - 0.043) / 1.0) ** 2 + (tilt * 2.35) ** 2) - 0.0275
+        mouth = box(q, (0.0, -0.12, 1.600), (0.0150, 0.090, 0.074), 0.004)
+        nose = 0.0105 - q[..., 0]
+        mouth = np.maximum(mouth, np.where(q[..., 2] > 1.640, nose, -1))
+        return -np.maximum(np.minimum(eye, mouth), q[..., 1] + 0.02)
+    lo, hi = (-0.14, -0.18, 1.53), (0.14, 0.17, 1.88)
+    out = [surface("A3_Helmet", shell(form, 0.0, bottom, opening), lo, hi, 0.0034, 5200, "gece"),
+           surface("A3_HelmetRim", union(edging(form, 0.0055, 0.0085, bottom, opening),
+                                         shell(form, 0.006, lambda p: np.abs(p[..., 2] - 1.757 - 0.10 * np.abs(p[..., 0]) * (p[..., 1] < 0)) - 0.0075)), lo, hi, 0.0034, 4200, "altin")]
+    p = Parts()
+    p.box((0, -0.052, 1.665), (0.140, 0.040, 0.130), "goz")
+    crest(p, 1.732, 0.118, 0.128, "altin", "tuy", 0.120, 0.016, -52, 158, 0.019)
+    out.append(hard(p, "A3_HelmetCrest", 0.0010, 50))
+    return out
+
+
+def boss():
+    """Patron: boynuzlar ve koyu post. Şampiyon zırhının üstüne giyilir."""
+    p = Parts()
+    for s in (1, -1):
+        rows = []
+        for i in range(9):
+            t = i / 8
+            a = math.radians(-8 + 100 * t)
+            c = Vector((s * (0.094 + 0.120 * math.sin(a)), 0.004 - 0.050 * t * t, 1.772 + 0.135 * (1 - math.cos(a)) + 0.012 * t))
+            tangent = Vector((s * math.cos(a), -0.05, math.sin(a))).normalized()
+            m = Matrix.Translation(c) @ tangent.to_track_quat("Z", "Y").to_matrix().to_4x4()
+            r = 0.029 * (1 - t) ** 0.75 + 0.002
+            r *= 1.07 if i % 2 else 1.0
+            rows.append([tuple(m @ Vector((r * math.cos(b), r * math.sin(b), 0))) for b in (2 * math.pi * j / 10 for j in range(10))])
+        p.loft(rows, "kemik")
+        p.lathe([(0.036, -0.012), (0.036, 0.010), (0.028, 0.014), (0.028, -0.012)], 12, "altin", Matrix.Translation((s * 0.100, 0.004, 1.772)) @ Vector((s, -0.05, -0.1)).to_track_quat("Z", "Y").to_matrix().to_4x4())
+    horns = hard(p, "Boss_Horns", 0.0008, 50)
+    p = Parts()
+    tufts(p, [(1.520, 0.235, 0.160, 0.130, 26, 1.6), (1.545, 0.195, 0.140, 0.120, 22, 1.4), (1.565, 0.150, 0.118, 0.100, 18, 1.0)], ["post_koyu"], 8)
+    return [horns, hard(p, "Boss_Fur", 0.0006, 60)]
 
 
 def cape():
     p = Parts()
-    cols, rows = 10, 7
+    cols, rows = 20, 14
     verts = []
     for k in range(rows + 1):
         t = k / rows
         for i in range(cols + 1):
             u = i / cols * 2 - 1
-            x = u * (0.185 + 0.095 * t)
-            y = 0.176 + 0.085 * math.sqrt(t) - 0.060 * u * u * (1 - 0.6 * t) + 0.016 * math.sin(i * 2.1) * t
-            z = 1.520 - 0.035 * u * u - 0.90 * t + 0.012 * (i % 2) * t
+            x = u * (0.205 + 0.115 * t)
+            fold = math.sin(u * 13.0) * 0.022 * t ** 0.7
+            y = 0.190 + 0.095 * math.sqrt(t) - 0.070 * u * u * (1 - 0.6 * t) + fold
+            z = 1.545 - 0.045 * u * u - 1.05 * t
             verts.append((x, y, z))
     n = len(verts)
-    verts += [(x, y - 0.007, z) for x, y, z in verts]
+    verts += [(x, y - 0.008, z) for x, y, z in verts]
     w = cols + 1
     faces, mats = [], []
     for k in range(rows):
@@ -618,22 +769,7 @@ def cape():
         faces.append((a, n + a, n + b, b))
         mats.append("kumas")
     p.add(verts, faces, mats)
-    return p.build("A3_Cape")
-
-
-def tier3():
-    plate = cuirass("A3_Cuirass", 0.017, lambda c, n: "bronz" if c.z < 1.085 else "altin", muscle=True, target=1900)
-    p = Parts()
-    belt(p, "deri_koyu", "altin", "altin", z=1.030)
-    skirt(p, ["kirmizi", "deri_koyu"], "altin", count=18, length=0.32)
-    bracer(p, "deri_koyu", "altin", "deri", "bronz")
-    for s in (1, -1):
-        pauldron(p, s, "bronz", "altin", 3, 1.18, "altin", spike=True)
-        # Pelerin tokası
-        p.lathe([(0.026, -0.006), (0.026, 0.006), (0.018, 0.012), (0, 0.015)], 8, "altin", Matrix.Translation((s * 0.118, -0.075, 1.468)) @ Matrix.Rotation(math.radians(62), 4, "X"))
-    greave(p, "bronz", "altin")
-    gorget(p, "deri_koyu", "altin")
-    return [plate, p.build("A3_Plates"), cape()] + helmet_open()
+    return hard(p, "A3_Cape", 0.001, 60)
 
 
 # ---------- Balta ----------
@@ -658,7 +794,7 @@ def axe():
     p.loft(rows, "celik", m)
     p.loft([[(t, -y, lo), (-t, -y, lo), (-t, -y, hi), (t, -y, hi)] for y, lo, hi, t in ((0.018, 0.350, 0.402, 0.015), (0.060, 0.358, 0.394, 0.010), (0.105, 0.374, 0.380, 0.002))], "celik_koyu", m)
     p.lathe([(0.013, 0.445), (0.012, 0.460), (0.0, 0.520)], 6, "celik", m)
-    return p.build("Axe")
+    return hard(p, "Axe", 0.0012, 30)
 
 
 # ---------- Ağırlıklar ----------
@@ -683,7 +819,7 @@ def body_weights(v):
     q = Vector((abs(v.x), v.y, v.z))
     along = (q - SHOULDER).dot(ARM)
     # Kol: omuz ekleminin dışında kalan her şey. Koltuk altı yumuşak geçer.
-    out = step(-0.055, 0.060, along + (q.x - SHOULDER.x) * 0.25) * step(0.150, 0.200, q.x + max(0, q.z - 1.44) * 0.5)
+    out = step(-0.055, 0.060, along + (q.x - SHOULDER.x) * 0.25) * step(0.165, 0.215, q.x + max(0, q.z - 1.44) * 0.5)
     if q.z < 1.02 and q.x < 0.26:
         out = 0
     if out > 0:
@@ -710,21 +846,21 @@ def body_weights(v):
 
 
 def plate_weights(v):
-    """Kemer ve göğüs gövdeyle, kolluk ve omuzluk kendi kemiğiyle, etek yarı yarıya bacakla döner."""
+    """Kemer gövdeyle, etek yarı yarıya bacakla döner."""
     q = Vector((abs(v.x), v.y, v.z))
     side = "Left" if v.x >= 0 else "Right"
-    if q.z > 1.10 and q.x > 0.125 and (q - SHOULDER).length < 0.24 and (q - ELBOW).length > 0.085 and (q - Vector((0.118, -0.075, 1.468))).length > 0.035:
-        return {side + "UpperArm": 1.0}
-    if q.x > 0.30 and q.z > 0.80:
-        return {side + "LowerArm": 1.0}
-    if q.z < 0.62:
-        return {side + "LowerLeg": 1.0}
     if q.z < 1.0:
         k = (1 - step(0.72, 1.0, q.z)) * 0.80 * step(0.0, 0.09, q.x)
         return {"Hips": 1 - k, side + "UpperLeg": k}
     if q.z < 1.08:
         return {"Hips": 1.0}
-    return {"Chest": 1.0}
+    return spine_weights(v)
+
+
+def fur_weights(v):
+    side = "Left" if v.x >= 0 else "Right"
+    k = 0.45 * step(0.13, 0.24, abs(v.x))
+    return {"Chest": 1 - k, side + "UpperArm": k}
 
 
 def cape_weights(v):
@@ -746,19 +882,35 @@ def bind(obj, rig, rule):
 
 
 def rule_for(name):
-    if name in ("Face", "Eyes", "Beard", "A1_Hair") or "Helmet" in name or "Crest" in name:
+    def sided(bone, share=1.0, other=None):
+        def rule(v):
+            side = "Left" if v.x > 0 else "Right"
+            w = {side + bone: share}
+            if other:
+                w[side + other] = 1 - share
+            return w
+        return rule
+    if name in ("Face", "Eyes", "Beard") or "Helmet" in name or "Horns" in name:
         return "Head"
     if name == "Axe":
         return "RightHand"
     if name == "Hands":
         return lambda v: {("Left" if v.x > 0 else "Right") + ("Hand" if v.z > 0.6 else "LowerLeg"): 1.0}
-    if name in ("Body", "Boots"):
+    if "Shoulder" in name:
+        return sided("UpperArm", 0.62, "Shoulder")
+    if "Bracer" in name:
+        return sided("LowerArm")
+    if "Greaves" in name:
+        return sided("LowerLeg")
+    if "Fur" in name:
+        return fur_weights
+    if name in ("Body", "Trousers", "Boots", "A2_Manica"):
         return body_weights
-    if name in ("A1_Straps", "A1_Ring", "A2_Cuirass", "A3_Cuirass"):
-        return spine_weights
     if name == "A3_Cape":
         return cape_weights
-    return plate_weights
+    if "Belt" in name:
+        return plate_weights
+    return spine_weights
 
 
 # ---------- Oyundaki pozun aynısı (EnemyStance, EnemyVisual, EnemyCombatTelegraph) ----------
@@ -830,7 +982,7 @@ def previews(rig, parts, shields):
     def shot(name, tier, left=LOW_LEFT, right=LOW_RIGHT, cam=(0, -1.6, 1.6), look=(0, 0, 1.45), fov=60, size=(1000, 750), rest=False, sh=0):
         for t, objs in parts.items():
             for o in objs:
-                o.hide_render = not (t in (0, tier) or (t == "beard" and tier != 2))
+                o.hide_render = not (t in (0, min(tier, 3)) or (t == "beard" and tier == 1) or (t == "boss" and tier == 4))
         if rest:
             for b in rig.pose.bones:
                 b.matrix_basis = Matrix()
@@ -844,11 +996,13 @@ def previews(rig, parts, shields):
         ortak.preview(os.path.join(PREVIEW, name), cam, look, fov, size, 12)
     todo = os.environ.get("KARE", "").split(",") if os.environ.get("KARE") else None
     for name, kw in {
-        "yuz": dict(tier=1, cam=(0.12, -0.75, 1.70), look=(0, 0, 1.67), fov=32, size=(800, 800)),
-        "yuz3": dict(tier=3, cam=(-0.15, -0.75, 1.72), look=(0, 0, 1.67), fov=36, size=(800, 800)),
+        "yuz": dict(tier=1, cam=(0.25, -1.1, 1.62), look=(0, 0, 1.52), fov=42, size=(800, 800)),
+        "yuz3": dict(tier=3, cam=(-0.25, -1.1, 1.62), look=(0, 0, 1.52), fov=42, size=(800, 800)),
         "boy1": dict(tier=1, cam=(0.9, -2.6, 1.3), look=(0, 0, 0.95), fov=45, size=(700, 1000), sh=0),
         "boy2": dict(tier=2, cam=(0.9, -2.6, 1.3), look=(0, 0, 0.95), fov=45, size=(700, 1000), sh=1),
         "boy3": dict(tier=3, cam=(0.9, -2.6, 1.3), look=(0, 0, 0.95), fov=45, size=(700, 1000), sh=3),
+        "boy4": dict(tier=4, cam=(0.9, -2.6, 1.3), look=(0, 0, 0.95), fov=45, size=(700, 1000), sh=1),
+        "yuz2": dict(tier=2, cam=(-0.25, -1.1, 1.62), look=(0, 0, 1.52), fov=42, size=(800, 800)),
         "arka3": dict(tier=3, cam=(-1.2, 2.4, 1.5), look=(0, 0, 0.95), fov=45, size=(700, 1000), sh=3),
         "vurus": dict(tier=1, right=(0.04, 0.06, 0.68), cam=(0.0, -1.6, 1.6)),
         "ustten": dict(tier=1, right=(0.16, 0.70, -0.06), cam=(0.0, -1.6, 1.6), look=(0, 0, 1.6), fov=70),
@@ -867,7 +1021,10 @@ def main():
     ortak.unwrap(every, 0.002)
     path = os.path.join(ortak.ART, "Warrior", "Warrior")
     base = parts[0]
-    ortak.bake([(base, [])] + [(parts["beard"], base)] + [(parts[k], base) for k in (1, 2, 3)], 2048, path, SAMPLES)
+    boss_ = [o for o in parts[3] if o.name.startswith("Boss")]
+    parts[3] = [o for o in parts[3] if o not in boss_]
+    parts["boss"] = boss_
+    ortak.bake([(base, [])] + [(parts["beard"], base)] + [(parts[k], base) for k in (1, 2, 3)] + [(boss_, base + parts[3])], 2048, path, SAMPLES)
     ortak.finish(every, "Warrior", path)
     rig = skeleton()
     for o in every:
