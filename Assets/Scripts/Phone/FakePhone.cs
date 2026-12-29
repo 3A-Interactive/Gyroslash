@@ -11,7 +11,7 @@ namespace Gyroslash.Phone
     /// Telefonsuz test aracı: fareyle bir "sanal telefon" çevirir ve gerçek telefonun
     /// yollayacağı paketlerin AYNISINI UDP ile 127.0.0.1:9000'e yollar.
     /// Böylece ağ, JSON, eksen dönüşümü ve kalibrasyonun hepsi telefon olmadan test edilir.
-    /// Sunumda telefon bağlanmazsa yedek giriş olarak da kullanılır (plans K10).
+    /// Sunumda telefon bağlanmazsa yedek giriş olarak da kullanılır (docs/DECISIONS.md K10).
     ///
     /// Kontroller (sağ tık basılıyken):
     ///   Fare sağa-sola  → yaw      Fare yukarı-aşağı → pitch      Tekerlek → roll

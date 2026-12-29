@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace EnemyDefense.Tests.Decision
 {
-    /// <summary>Adaptif strateji (plan-v2 K8): alışkanlığı öğrenir ama yenilmez olmaz.</summary>
+    /// <summary>Adaptif strateji (docs/DECISIONS.md K8): alışkanlığı öğrenir ama yenilmez olmaz.</summary>
     public class AdaptiveDefenseStrategyTests
     {
         private const float Above = 90f;

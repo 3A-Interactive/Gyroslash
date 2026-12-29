@@ -12,7 +12,7 @@ using Debug = UnityEngine.Debug;
 namespace Gyroslash.Phone
 {
     /// <summary>
-    /// UDP 9000'i dinleyip telefondan gelen paketleri alır (plans/02-PROTOKOL.md).
+    /// UDP 9000'i dinleyip telefondan gelen paketleri alır (docs/PROTOCOL.md).
     ///
     /// Nasıl çalışır:
     /// - Socket.Receive beklerken bloklar. Update'te yapsaydık oyun donardı, o yüzden ayrı thread'de çalışır.

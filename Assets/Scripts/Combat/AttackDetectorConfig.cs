@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Gyroslash.Combat
 {
     /// <summary>
-    /// AttackDetector'ın bütün eşikleri. Kodda sabit sayı olmasın diye ScriptableObject (plans 01-MIMARI).
+    /// AttackDetector'ın bütün eşikleri. Kodda sabit sayı olmasın diye ScriptableObject.
     /// Oluşturmak için: Project penceresi → sağ tık → Create → Gyroslash → Attack Detector Config.
     /// Asset verilmezse AttackDetector bu varsayılanlarla çalışır.
     ///

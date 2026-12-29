@@ -62,7 +62,7 @@ namespace Gyroslash.Motion
             }
         }
 
-        /// <summary>Protokoldeki titreşim mesajı (docs/plan/02-PROTOKOL.md).</summary>
+        /// <summary>Protokoldeki titreşim mesajı (docs/PROTOCOL.md).</summary>
         public string ToJson()
         {
             var json = new StringBuilder("{\"type\":\"v\",\"ms\":[");

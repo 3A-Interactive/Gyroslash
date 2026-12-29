@@ -55,7 +55,7 @@ namespace EnemyDefense.Decision
         }
 
         /// <summary>
-        /// Kılıç düşmana değdi (plan-v2: Yiğit temas olayını attackId ile yollar). Sonuç, temas anındaki
+        /// Kılıç düşmana değdi (K11: Yiğit temas olayını attackId ile yollar). Sonuç, temas anındaki
         /// savunmaya göre belirlenir: bu saldırıya karşı Guarding → Blocked, Dodging → Missed, diğer
         /// durumlar → Hit. Sonuç FSM'e uygulanır ve hasar/skor için çağırana döner.
         /// Tur dışında, düşman KO iken veya aynı saldırının tekrar temasında null döner (çift hasar yok).
