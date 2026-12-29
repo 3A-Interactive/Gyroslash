@@ -95,7 +95,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_145
+      name: Strike_0
       takeName: Scene
       internalID: 723096430288179899
       firstFrame: 110
@@ -124,7 +124,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_180
+      name: Strike_45
       takeName: Scene
       internalID: 1963079803359675471
       firstFrame: 178
@@ -153,7 +153,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_90
+      name: Strike_135
       takeName: Scene
       internalID: -626948583029366203
       firstFrame: 246
@@ -182,7 +182,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_215
+      name: Strike_180
       takeName: Scene
       internalID: -8206857311389296499
       firstFrame: 314
@@ -211,7 +211,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_270
+      name: Strike_225
       takeName: Scene
       internalID: -4885119122951247324
       firstFrame: 382
@@ -240,7 +240,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_0
+      name: Strike_270
       takeName: Scene
       internalID: -4807389317913785953
       firstFrame: 450
@@ -269,7 +269,7 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_325
+      name: Strike_315
       takeName: Scene
       internalID: -3206263651483497662
       firstFrame: 518
@@ -298,40 +298,11 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: Strike_35
+      name: GuardLeft
       takeName: Scene
       internalID: 7896679309779607623
       firstFrame: 586
-      lastFrame: 644
-      wrapMode: 0
-      orientationOffsetY: 0
-      level: 0
-      cycleOffset: 0
-      loop: 0
-      hasAdditiveReferencePose: 0
-      loopTime: 0
-      loopBlend: 0
-      loopBlendOrientation: 0
-      loopBlendPositionY: 0
-      loopBlendPositionXZ: 0
-      keepOriginalOrientation: 0
-      keepOriginalPositionY: 0
-      keepOriginalPositionXZ: 0
-      heightFromFeet: 0
-      mirror: 0
-      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
-      curves: []
-      events: []
-      transformMask: []
-      maskType: 3
-      maskSource: {instanceID: 0}
-      additiveReferencePoseFrame: 0
-    - serializedVersion: 16
-      name: GuardLeft
-      takeName: Scene
-      internalID: -3545652582204683642
-      firstFrame: 654
-      lastFrame: 675
+      lastFrame: 607
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -358,9 +329,9 @@ ModelImporter:
     - serializedVersion: 16
       name: GuardRight
       takeName: Scene
-      internalID: -7653847362332097697
-      firstFrame: 685
-      lastFrame: 706
+      internalID: -3545652582204683642
+      firstFrame: 617
+      lastFrame: 638
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -387,9 +358,9 @@ ModelImporter:
     - serializedVersion: 16
       name: GuardUp
       takeName: Scene
-      internalID: 8195394017938382407
-      firstFrame: 716
-      lastFrame: 737
+      internalID: -7653847362332097697
+      firstFrame: 648
+      lastFrame: 669
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -416,9 +387,9 @@ ModelImporter:
     - serializedVersion: 16
       name: Dodge
       takeName: Scene
-      internalID: 5336171071401514536
-      firstFrame: 747
-      lastFrame: 763
+      internalID: 8195394017938382407
+      firstFrame: 679
+      lastFrame: 695
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -445,9 +416,9 @@ ModelImporter:
     - serializedVersion: 16
       name: Stagger
       takeName: Scene
-      internalID: 5703688115460763318
-      firstFrame: 773
-      lastFrame: 818
+      internalID: 5336171071401514536
+      firstFrame: 705
+      lastFrame: 750
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -474,9 +445,9 @@ ModelImporter:
     - serializedVersion: 16
       name: Daze
       takeName: Scene
-      internalID: 6651284380104590841
-      firstFrame: 828
-      lastFrame: 894
+      internalID: 5703688115460763318
+      firstFrame: 760
+      lastFrame: 826
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -503,9 +474,9 @@ ModelImporter:
     - serializedVersion: 16
       name: KnockOut
       takeName: Scene
-      internalID: 837255572769927147
-      firstFrame: 904
-      lastFrame: 955
+      internalID: 6651284380104590841
+      firstFrame: 836
+      lastFrame: 887
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

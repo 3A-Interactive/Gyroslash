@@ -15,52 +15,47 @@ MonoBehaviour:
   idle: {fileID: -623603649343465320, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
   walk: {fileID: -1609281748187839663, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
   walkSpeed: 1
-  guardLeft: {fileID: -3545652582204683642, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-  guardRight: {fileID: -7653847362332097697, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-  guardUp: {fileID: 8195394017938382407, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-  dodge: {fileID: 5336171071401514536, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-  stagger: {fileID: 5703688115460763318, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-  daze: {fileID: 6651284380104590841, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-  knockOut: {fileID: 837255572769927147, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  guardLeft: {fileID: 7896679309779607623, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  guardRight: {fileID: -3545652582204683642, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  guardUp: {fileID: -7653847362332097697, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  dodge: {fileID: 8195394017938382407, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  stagger: {fileID: 5336171071401514536, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  daze: {fileID: 5703688115460763318, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
+  knockOut: {fileID: 6651284380104590841, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
   knockOutKnees: 0.5
   strikes:
-  - side: 145
+  - side: 0
     clip: {fileID: 723096430288179899, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97
-  - side: 180
+  - side: 45
     clip: {fileID: 1963079803359675471, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97
-  - side: 90
+  - side: 135
     clip: {fileID: -626948583029366203, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97
-  - side: 215
+  - side: 180
     clip: {fileID: -8206857311389296499, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97
-  - side: 270
+  - side: 225
     clip: {fileID: -4885119122951247324, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97
-  - side: 0
+  - side: 270
     clip: {fileID: -4807389317913785953, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97
-  - side: 325
+  - side: 315
     clip: {fileID: -3206263651483497662, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
-    raised: 0.42
-    release: 0.8
-    contact: 0.97
-  - side: 35
-    clip: {fileID: 7896679309779607623, guid: 204d79e89ec790e349d8b468cff4de10, type: 3}
     raised: 0.42
     release: 0.8
     contact: 0.97

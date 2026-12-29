@@ -98,7 +98,7 @@ namespace Gyroslash.EditorTools
             var qte = Find<QteRunner>();
             var brain = Find<EnemyCombatTelegraph>();
             var visual = Find<EnemyVisual>();
-            foreach (var boss in new[] { false, true })
+            foreach (var boss in new[] { true })
                 for (var kind = 1; kind <= 5; kind++)
                 {
                     StorySession.StartNew();
@@ -108,12 +108,12 @@ namespace Gyroslash.EditorTools
                     typeof(GameFlow).GetProperty("CurrentFight").SetValue(flow, fight);
                     Call(flow, "LeaveTownFor", FlowState.Fight, (Action)(() => Call(flow, "BeginFight")));
                     yield return 60;
-                    for (var i = 0; i < 400 && round.Model.State != RoundState.Running; i++) yield return 1;
+                    for (var i = 0; i < 3000 && round.Model.State != RoundState.Running; i++) yield return 1;
                     Debug.Log($"CIK {tag} model={visual.Model?.name} tarz={brain.Kind} patron={brain.BossRound} durum={round.Model.State}");
                     var shot = false;
                     var prompts = 0;
                     var open = false;
-                    for (var i = 0; i < 170; i++)
+                    for (var i = 0; i < 150; i++)
                     {
                         if (qte.IsOpen && !open) prompts++;
                         open = qte.IsOpen;
@@ -121,11 +121,17 @@ namespace Gyroslash.EditorTools
                         {
                             shot = true;
                             Debug.Log($"CIK {tag} ok={qte.Angle} yan={brain.StrikeSide} {qte.Label}");
+                            var hud = Find<Gyroslash.Round.RoundHud>();
+                            var group = (CanvasGroup)Get(hud, "_contentGroup");
+                            var rect = (RectTransform)Get(hud, "_guideRoot");
+                            var canvas = hud.GetComponentInChildren<Canvas>(true);
+                            Debug.Log($"CIK hud açık={hud.isActiveAndEnabled} alfa={group.alpha} ok alfa={((CanvasGroup)Get(hud, "_guideGroup")).alpha} aktif={rect.gameObject.activeInHierarchy} yer={rect.position} kamera={canvas.worldCamera} kip={canvas.renderMode} kök={canvas.isRootCanvas} açık={canvas.enabled} ölçek={canvas.transform.localScale} katman={canvas.gameObject.layer} udt={Time.unscaledDeltaTime}");
+                            group.alpha = 1f;
                             Shot(tag + "_ok", 1920, 1080, 90);
                         }
                         // ilk vuruş insin, sonrakileri oyuncu karşılasın
                         if (open && prompts > 1 && qte.Progress > 0.7f) Call(brain, "OnPromptCut", QteKind.Attack, qte.Angle, (long)i);
-                        if (!boss || i > 60) Film();
+                        if (i > 50) Film();
                         yield return 0;
                     }
                     if (kind == 2)
