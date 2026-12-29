@@ -208,6 +208,8 @@ namespace Gyroslash.Round
         {
             Screen.fullScreen = Fullscreen;
             QualitySettings.vSyncCount = VSyncEnabled ? 1 : 0;
+            // Dikey eşitlemede ekran kartı önden kare biriktirir, kılıç elin gerisinde kalır. En az kuyruk.
+            QualitySettings.maxQueuedFrames = 1;
             Application.targetFrameRate = TargetFrameRate <= 0 ? -1 : TargetFrameRate;
         }
 
@@ -265,9 +267,9 @@ namespace Gyroslash.Round
         {
             switch (preset)
             {
-                case DifficultyPreset.Apprentice: return "Çırak (Kolay · 80 Can)";
-                case DifficultyPreset.Champion: return "Şampiyon (Zor · 140 Can)";
-                default: return "Savaşçı (Orta · 100 Can)";
+                case DifficultyPreset.Apprentice: return "Çırak (Kolay · 120 Can)";
+                case DifficultyPreset.Champion: return "Şampiyon (Zor · 220 Can)";
+                default: return "Savaşçı (Orta · 165 Can)";
             }
         }
 
@@ -278,7 +280,7 @@ namespace Gyroslash.Round
         public static float EnemyAttackPace(float pressure)
         {
             EnsureLoaded();
-            var pace = Difficulty == DifficultyPreset.Apprentice ? 1.3f : Difficulty == DifficultyPreset.Champion ? 0.85f : 1f;
+            var pace = Difficulty == DifficultyPreset.Apprentice ? 1.05f : Difficulty == DifficultyPreset.Champion ? 0.72f : 0.85f;
             return pace * Mathf.Lerp(1f, 0.78f, pressure);
         }
 
@@ -327,16 +329,16 @@ namespace Gyroslash.Round
             switch (Difficulty)
             {
                 case DifficultyPreset.Apprentice:
-                    settings.enemyMaxHealth = 80;
-                    settings.enemyDamageScale = 0.75f;
+                    settings.enemyMaxHealth = 120;
+                    settings.enemyDamageScale = 1.1f;
                     break;
                 case DifficultyPreset.Champion:
-                    settings.enemyMaxHealth = 140;
-                    settings.enemyDamageScale = 1.3f;
+                    settings.enemyMaxHealth = 220;
+                    settings.enemyDamageScale = 2f;
                     break;
                 default:
-                    settings.enemyMaxHealth = 100;
-                    settings.enemyDamageScale = 1f;
+                    settings.enemyMaxHealth = 165;
+                    settings.enemyDamageScale = 1.6f;
                     break;
             }
         }

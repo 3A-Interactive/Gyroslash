@@ -16,7 +16,11 @@ Choices that shaped the project, including the ones we reversed. Code comments r
 | K10 | 2026-12-10 | Mouse and keyboard work as a fallback. | The game stays playable without a phone. |
 | K11 | 2026-12-10 | The AI package decides the result of a contact: guarding blocks, dodging misses, anything else is a hit. | The result depends on the defence state, which only the package knows. |
 | K12 | 2026-12-16 | Two repositories, game and phone app. The AI package moved into the game. | Copies in several places had drifted apart. |
-| K13 | 2026-12-16 | The enemy attacks back and the player can parry. | Attacking a passive target got monotonous. |
+| K13 | 2026-12-16 | The enemy attacks back and the player can parry. Parrying replaced by K17. | Attacking a passive target got monotonous. |
 | K14 | 2026-12-24 | The sword follows short hand movements using acceleration, with limited range and a pull to the centre. | Rotation alone did not feel like holding a sword. |
 | K15 | 2026-12-26 | Endless runs with lives, bosses and upgrades instead of one 60-second match. Replaced by K16. | There was nothing to lose and nothing to build up. |
 | K16 | 2026-12-28 | A story with an end: five chapters, fifteen fights, two endings and a town in between. | Endless runs became repetitive. |
+| K17 | 2026-12-29 | Enemy attacks are directional prompts instead of block and parry. Prompts never change direction. | Holding the right angle in time did not work well with a phone, and feints looked like a bug. |
+| K18 | 2026-12-29 | The player stands still. The phone joystick and walking are gone, and the enemy closes the distance. | One hand on the sword is enough to control. |
+| K19 | 2026-12-29 | Five enemy types with their own pace, damage and prompt time. | Every fight felt the same. |
+| K20 | 2026-12-29 | One try per prompt, and swinging non-stop only hits the guard. | Random fast swinging won every fight. |

@@ -331,7 +331,7 @@ namespace Gyroslash.Round
             BuildToggleStepperControl(row4, out _swordHandValue, out _swordHandDot, GamePreferences.ToggleSwordHand);
 
             var row5 = CreateRow(page, 5, "Telefon Titreşimi",
-                "Vuruşta ve savuşturmada telefon elinde titrer. Kapatırsan pil daha az gider.");
+                "Vuruşta ve ok tutunca telefon elinde titrer. Kapatırsan pil daha az gider.");
             BuildToggleStepperControl(row5, out _vibrationValue, out _vibrationDot, GamePreferences.TogglePhoneVibration);
         }
 
@@ -517,9 +517,9 @@ namespace Gyroslash.Round
             switch (GamePreferences.Difficulty)
             {
                 case DifficultyPreset.Apprentice:
-                    return "Çırak: Düşman geç tepki verir, savuşturmak için bol vaktin olur. Sonraki dövüşte geçerli olur.";
+                    return "Çırak: Düşman geç tepki verir, oklar ekranda uzun kalır. Sonraki dövüşte geçerli olur.";
                 case DifficultyPreset.Champion:
-                    return "Şampiyon: Düşman dayanıklı ve hızlı, savuşturma süresi kısa. Sonraki dövüşte geçerli olur.";
+                    return "Şampiyon: Düşman dayanıklı ve hızlı, oklar ekranda az kalır. Sonraki dövüşte geçerli olur.";
                 default:
                     return "Savaşçı: Dengeli. Sonraki dövüşte geçerli olur.";
             }

@@ -76,7 +76,7 @@ namespace Gyroslash.Tests
             var flow = new TutorialFlow();
             while (flow.Step != step)
             {
-                flow.Tick(1f);
+                flow.Tick(0.4f);
                 flow.OnSwing(flow.TargetAngle ?? 90f);
             }
             return flow;
@@ -113,20 +113,68 @@ namespace Gyroslash.Tests
         }
 
         [Test]
-        public void Tutorial_MissedParry_RetriesWithMoreTime()
+        public void Tutorial_MissedPrompt_RetriesWithMoreTime()
         {
-            var flow = At(TutorialStep.Parry);
-            Assert.IsFalse(flow.ParryOpen, "ok hemen çıkmamalı, önce yazı okunsun");
-            Assert.AreEqual(TutorialFeedback.None, flow.OnSwing(145f));
-            flow.Tick(2.3f);
-            Assert.IsTrue(flow.ParryOpen);
-            var window = flow.ParryWindow;
+            var flow = At(TutorialStep.Prompt);
+            Assert.IsFalse(flow.ArrowOpen, "ok hemen çıkmamalı, önce yazı okunsun");
+            Assert.AreEqual(TutorialFeedback.None, flow.OnSwing(135f));
+            WaitForArrow(flow);
+            var window = flow.ArrowWindow;
             Assert.IsTrue(flow.Tick(window));
-            Assert.IsFalse(flow.ParryOpen);
-            Assert.Greater(flow.ParryWindow, window);
-            flow.Tick(1.2f);
-            Assert.AreEqual(TutorialFeedback.StepDone, flow.OnSwing(150f));
+            Assert.IsFalse(flow.ArrowOpen);
+            Assert.Greater(flow.ArrowWindow, window);
+            WaitForArrow(flow);
+            Assert.AreEqual(TutorialFeedback.StepDone, flow.OnSwing(140f));
+            Assert.AreEqual(TutorialStep.Combo, flow.Step);
+        }
+
+        [Test]
+        public void Tutorial_Combo_RepeatsOnlyTheMissedArrow()
+        {
+            var flow = At(TutorialStep.Combo);
+            CutArrow(flow);
+            WaitForArrow(flow);
+            flow.Tick(flow.ArrowWindow);
+            Assert.AreEqual(2, flow.ArrowNumber);
+        }
+
+        [Test]
+        public void Tutorial_Finisher_GoesOnWhenArrowsAreMissed()
+        {
+            var flow = At(TutorialStep.Finisher);
+            var count = flow.ArrowCount;
+            for (var i = 0; i < count; i++)
+            {
+                WaitForArrow(flow);
+                Assert.IsTrue(flow.Tick(flow.ArrowWindow));
+            }
+            Assert.AreEqual(TutorialStep.LastStand, flow.Step);
+        }
+
+        [Test]
+        public void Tutorial_LastStand_StartsOverAfterMiss()
+        {
+            var flow = At(TutorialStep.LastStand);
+            CutArrow(flow);
+            CutArrow(flow);
+            Assert.AreEqual(3, flow.ArrowNumber);
+            WaitForArrow(flow);
+            flow.Tick(flow.ArrowWindow);
+            Assert.AreEqual(1, flow.ArrowNumber);
+            while (flow.Step == TutorialStep.LastStand) CutArrow(flow);
             Assert.AreEqual(TutorialStep.Done, flow.Step);
+        }
+
+        private static void WaitForArrow(TutorialFlow flow)
+        {
+            for (var i = 0; i < 1000 && !flow.ArrowOpen; i++) flow.Tick(0.01f);
+            Assert.IsTrue(flow.ArrowOpen);
+        }
+
+        private static void CutArrow(TutorialFlow flow)
+        {
+            WaitForArrow(flow);
+            flow.OnSwing(flow.TargetAngle.Value);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Linq;
 using EnemyDefense.Domain;
 using Gyroslash.Round;
+using Gyroslash.Story;
 using NUnit.Framework;
 
 namespace Gyroslash.Tests
@@ -20,15 +21,21 @@ namespace Gyroslash.Tests
 
         private static RoundPlan PlanOf(int enemies) => new RoundPlan(1, enemies, false, 100, 60f, 0f);
 
-        private static readonly EnemyStrike Jab = new EnemyStrike(40, 25f);
+        private static readonly EnemyStrike Jab = new EnemyStrike(40);
 
-        private StrikeReport Struck(StrikeResponse response = StrikeResponse.None)
+        private StrikeReport Struck()
         {
-            _run.TryTakeStrike(Jab, response, out var report);
+            _run.TryTakeStrike(Jab, out var report);
             return report;
         }
 
         private void KillEnemy()
+        {
+            DownEnemy();
+            _run.FinishEnemy(false);
+        }
+
+        private void DownEnemy()
         {
             while (!_run.Resolve(CombatOutcome.Hit)) { }
         }
@@ -70,20 +77,72 @@ namespace Gyroslash.Tests
         }
 
         [Test]
-        public void LosingAllHealth_EndsRun()
+        public void LosingAllHealth_StartsLastStand_AndFailingItEndsRun()
         {
-            Assert.IsFalse(Struck().Died);
-            Assert.IsFalse(Struck().Died);
-            Assert.IsTrue(Struck().Died);
+            Assert.IsFalse(Struck().Downed);
+            Assert.IsFalse(Struck().Downed);
+            Assert.IsTrue(Struck().Downed);
+            Assert.IsTrue(_run.InLastStand);
+            Assert.AreEqual(RoundState.Running, _run.State);
+            Assert.IsFalse(_run.TryTakeStrike(Jab, out _), "Son şans sürerken vurulmaz.");
+            Assert.IsFalse(_run.Tick(999f), "Son şans sürerken süre durur.");
+            _run.ResolveLastStand(false);
             Assert.AreEqual(RoundOutcome.Defeated, _run.Outcome);
             Assert.AreEqual(RoundState.Finished, _run.State);
+        }
+
+        [Test]
+        public void SurvivedLastStand_BringsPlayerBack()
+        {
+            for (var i = 0; i < 3; i++) Struck();
+            _run.ResolveLastStand(true);
+            Assert.AreEqual(30, _run.Player.Health);
+            Assert.AreEqual(1, _run.Revives);
+            Assert.AreEqual(RoundState.Running, _run.State);
+            Assert.IsFalse(_run.InLastStand);
+        }
+
+        [Test]
+        public void DownedEnemy_FallsOnlyAfterFinisher()
+        {
+            Struck();
+            DownEnemy();
+            Assert.IsTrue(_run.EnemyDowned);
+            Assert.AreEqual(0, _run.Defeats);
+            Assert.IsFalse(_run.TryTakeStrike(Jab, out _));
+            Assert.Greater(_run.ApplyFinisherCut(), 0);
+            _run.FinishEnemy(true);
+            Assert.AreEqual(1, _run.Defeats);
+            Assert.AreEqual(1, _run.PerfectFinishes);
+            Assert.AreEqual(70, _run.Player.Health, "Kusursuz bitiriş can verir.");
+        }
+
+        [Test]
+        public void Cut_AddsGearBonus_OnlyWhenFull()
+        {
+            _run.Stats = new PlayerCombatStats { cutBonusDamage = 7 };
+            _run.ApplyCut(8, 0, false);
+            Assert.AreEqual(92, _run.EnemyHealth);
+            _run.ApplyCut(20, 0, true);
+            Assert.AreEqual(65, _run.EnemyHealth);
+            Assert.AreEqual(2, _run.Cuts);
+        }
+
+        [Test]
+        public void EachKind_BringsItsOwnHealth()
+        {
+            _run.StartRun(new RoundPlan(1, 2, false, 100, 0f, 0f, enemies: new[] { EnemyKind.Dagger, EnemyKind.Hammer }));
+            Assert.AreEqual(75, _run.EnemyMaxHealth);
+            KillEnemy();
+            _run.Respawn();
+            Assert.AreEqual(130, _run.EnemyHealth);
         }
 
         [Test]
         public void NoHealthIsLost_AfterTargetReached()
         {
             ReachTarget();
-            Assert.IsFalse(_run.TryTakeStrike(Jab, StrikeResponse.None, out _));
+            Assert.IsFalse(_run.TryTakeStrike(Jab, out _));
             Assert.AreEqual(100, _run.Player.Health);
         }
 
@@ -91,9 +150,9 @@ namespace Gyroslash.Tests
         public void LastBreath_SavesOnlyOnce()
         {
             _run.StartRun(PlanOf(2), new[] { PerkId.LastBreath });
-            for (var i = 0; i < 3; i++) Assert.IsFalse(Struck().Died);
+            for (var i = 0; i < 3; i++) Assert.IsFalse(Struck().Downed);
             Assert.AreEqual(25, _run.Player.Health);
-            Assert.IsTrue(Struck().Died);
+            Assert.IsTrue(Struck().Downed);
         }
 
         [Test]

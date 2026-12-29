@@ -24,14 +24,14 @@ namespace Gyroslash.Tests
             var settings = new RoundSettings();
             var plan = StoryPlan.For(game, game.StoryFight, settings);
             Assert.AreEqual(2, plan.TargetDefeats);
-            Assert.AreEqual(EnemyKind.Champion, plan.EnemyAt(1));
+            Assert.AreEqual(EnemyKind.Dagger, plan.EnemyAt(1));
             Assert.AreEqual(130, plan.EnemyHealth);
 
             var model = new RoundModel(settings, StoryPlan.StatsOf(game.Fighter));
             model.StartRun(plan, new[] { PerkId.SharpSteel });
             Assert.AreEqual(60, model.Player.Health);
             model.Resolve(EnemyDefense.Domain.CombatOutcome.Hit);
-            Assert.AreEqual(130 - 24 - 5, model.EnemyHealth);
+            Assert.AreEqual(plan.HealthOf(0) - 24 - 5, model.EnemyHealth);
             Assert.IsTrue(model.Tick(90f));
         }
 
@@ -106,6 +106,15 @@ namespace Gyroslash.Tests
                 Assert.IsTrue(chapter.Fights.Last().IsBoss, chapter.Title);
                 Assert.AreEqual(1, chapter.Fights.Count(f => f.IsBoss), chapter.Title);
             }
+        }
+
+        [Test]
+        public void Story_UsesEveryKind_AndEveryBossFightsDifferently()
+        {
+            var fights = StoryContent.Chapters.SelectMany(c => c.Fights).ToList();
+            var kinds = System.Enum.GetValues(typeof(EnemyKind)).Cast<EnemyKind>();
+            CollectionAssert.IsSubsetOf(kinds, fights.Where(f => !f.IsBoss).SelectMany(f => f.Enemies));
+            CollectionAssert.AllItemsAreUnique(fights.Where(f => f.IsBoss).Select(f => f.Enemies[0]));
         }
 
         [Test]
@@ -193,10 +202,10 @@ namespace Gyroslash.Tests
             Assert.AreEqual(BuyResult.AlreadyOwned, game.Buy(ItemId.Whetstone));
             Assert.AreEqual(BuyResult.Ok, game.Buy(ItemId.Stew));
             Assert.AreEqual(24, game.Fighter.Damage);
-            Assert.AreEqual(130, game.Fighter.MaxGuard);
+            Assert.AreEqual(Shop.StewPromptPercent, game.Fighter.PromptTimePercent);
             game.CompleteFight(game.StoryFight, CleanWin);
             Assert.AreEqual(20, game.Fighter.Damage);
-            Assert.AreEqual(100, game.Fighter.MaxGuard);
+            Assert.AreEqual(0, game.Fighter.PromptTimePercent);
         }
 
         [Test]
@@ -251,7 +260,7 @@ namespace Gyroslash.Tests
             Assert.IsFalse(game.AcceptQuest("q-savustur"));
             Assert.AreEqual(0, game.TurnInQuest("q-savustur"));
 
-            var outcome = game.CompleteFight(game.StoryFight, new FightReport { Won = true, HealthLeft = 10, DamageTaken = 5, Parries = 4 });
+            var outcome = game.CompleteFight(game.StoryFight, new FightReport { Won = true, HealthLeft = 10, DamageTaken = 5, Cuts = 4 });
             Assert.AreEqual("q-savustur", outcome.ReadyQuests.Single().Id);
             var gold = game.Gold;
             Assert.AreEqual(50, game.TurnInQuest("q-savustur"));
@@ -281,7 +290,7 @@ namespace Gyroslash.Tests
         {
             var game = NewGame();
             var fight = game.StoryFight;
-            var outcome = game.CompleteFight(fight, new FightReport { Won = false, Parries = 9 });
+            var outcome = game.CompleteFight(fight, new FightReport { Won = false, Cuts = 9 });
             Assert.AreEqual(0, outcome.Gold);
             Assert.AreSame(fight, game.StoryFight);
         }

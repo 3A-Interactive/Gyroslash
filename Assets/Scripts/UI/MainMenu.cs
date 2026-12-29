@@ -38,6 +38,7 @@ namespace Gyroslash.Round
         private float _confirmUntil;
         private bool _started;
         private bool _transitioning;
+        private GameObject _tutorialQuestion;
         private bool _phoneAligned;
 
         public bool IsOpen { get; private set; }
@@ -118,6 +119,12 @@ namespace Gyroslash.Round
             }
 
             var inSettings = _settingsPanel != null && _settingsPanel.IsOpen;
+            if (_tutorialQuestion.activeSelf)
+            {
+                if (Pressed(menuKey)) CloseQuestion();
+                else if (Pressed(Key.Enter)) StartNewStory(true);
+                return;
+            }
             if (inSettings && Pressed(menuKey)) _settingsPanel.Close(true);
             else if (!inSettings && Pressed(Key.Enter)) Play();
         }
@@ -132,6 +139,7 @@ namespace Gyroslash.Round
             if (_root != null) _root.SetActive(true);
             if (_canvasGroup != null && _canvasGroup.alpha < 0.01f) _canvasGroup.alpha = 0.01f;
             if (_leftColumn != null) _leftColumn.SetActive(true);
+            if (_tutorialQuestion != null) _tutorialQuestion.SetActive(false);
             if (_settingsPanel != null) _settingsPanel.Close(false);
             ResetConfirm();
             RefreshButtons();
@@ -154,14 +162,34 @@ namespace Gyroslash.Round
 
         private void Play()
         {
-            if (!UiPreferences.TutorialSeen) StartTutorial();
-            else if (StorySession.HasSave) EnterStory(_flow.ContinueStory);
-            else EnterStory(_flow.StartNewStory);
+            if (StorySession.HasSave) EnterStory(_flow.ContinueStory);
+            else AskForTutorial();
         }
 
         private void NewStoryClicked()
         {
-            if (Confirmed(_newStoryButton)) EnterStory(_flow.StartNewStory);
+            if (Confirmed(_newStoryButton)) AskForTutorial();
+        }
+
+        /// <summary>Yeni oyunda her seferinde sorulur.</summary>
+        private void AskForTutorial()
+        {
+            if (_transitioning || _phoneSetup.IsOpen) return;
+            _leftColumn.SetActive(false);
+            _tutorialQuestion.SetActive(true);
+        }
+
+        private void CloseQuestion()
+        {
+            _tutorialQuestion.SetActive(false);
+            _leftColumn.SetActive(true);
+        }
+
+        private void StartNewStory(bool withTutorial)
+        {
+            CloseQuestion();
+            if (withTutorial) StartTutorial(() => EnterStory(_flow.StartNewStory));
+            else EnterStory(_flow.StartNewStory);
         }
 
         private void EnterStory(System.Action start)
@@ -184,13 +212,14 @@ namespace Gyroslash.Round
             if (_settingsPanel != null) _settingsPanel.Close(false);
         }
 
-        /// <summary>Eğitim arenada geçer; bitince menüye dönülür, düğme artık hikâyeyi açar.</summary>
-        private void StartTutorial()
+        /// <summary>Eğitim arenada geçer; bitince ya da atlanınca menüye dönülür.</summary>
+        /// <param name="next">Eğitimden sonra yapılacak iş; menüde kalınacaksa null.</param>
+        private void StartTutorial(System.Action next)
         {
             if (_transitioning || _phoneSetup.IsOpen) return;
             if (!HasPhone && !CombatInputGate.IsFakePhoneActiveOrRestorable)
             {
-                OpenPhoneSetup(StartTutorial);
+                OpenPhoneSetup(() => StartTutorial(next));
                 return;
             }
             Close();
@@ -206,12 +235,10 @@ namespace Gyroslash.Round
                     Open();
                     if (result == TutorialResult.PhoneLost)
                     {
-                        OpenPhoneSetup(StartTutorial);
+                        OpenPhoneSetup(() => StartTutorial(next));
                         return;
                     }
-                    var first = !UiPreferences.TutorialSeen;
-                    UiPreferences.MarkTutorialSeen();
-                    if (first) Play();
+                    next?.Invoke();
                 });
             });
         }
@@ -330,6 +357,21 @@ namespace Gyroslash.Round
             BuildLeftColumn(leftCol);
             _storyCard = StoryCard.Create(leftCol);
             _settingsPanel = SettingsPanel.Create(canvasRect, OnSettingsClosed);
+            BuildTutorialQuestion(canvasRect);
+        }
+
+        private void BuildTutorialQuestion(RectTransform canvas)
+        {
+            var root = HudStyle.MakeRect(canvas, "TutorialQuestion");
+            HudStyle.Stretch(root);
+            _tutorialQuestion = root.gameObject;
+            UiKit.Dim(root, 0.55f);
+            var panel = UiKit.Panel(root, "Panel", UiKit.Center, Vector2.zero, new Vector2(900f, 420f)).rectTransform;
+            UiKit.Label(panel, "Title", "Eğitim ister misin?", 68, HudStyle.WitcherBrightGold, UiKit.Center, new Vector2(0f, 110f), new Vector2(820f, 90f));
+            UiKit.Label(panel, "Body", "Savurmayı, okları ve ölümden dönmeyi iki dakikada öğrenirsin.", 32, HudStyle.WitcherBone, UiKit.Center, new Vector2(0f, 25f), new Vector2(800f, 90f));
+            UiKit.Button(panel, "Yes", UiKit.Center, new Vector2(-205f, -105f), 330f, "Evet, öğret", 36, () => StartNewStory(true));
+            UiKit.Button(panel, "No", UiKit.Center, new Vector2(205f, -105f), 330f, "Hayır, başla", 36, () => StartNewStory(false));
+            _tutorialQuestion.SetActive(false);
         }
 
         private void BuildLeftColumn(RectTransform column)
@@ -342,7 +384,7 @@ namespace Gyroslash.Round
             _playButton = AddButton(column, "PlayButton", 330f, "Hikâyeye Başla", 38, Play);
             _newStoryButton = AddButton(column, "NewStoryButton", 270f, "Yeni Hikâye", 32, NewStoryClicked);
             AddButton(column, "CalibrateButton", 270f, "Kalibrasyon", 32, () => OpenPhoneSetup(null));
-            AddButton(column, "TutorialButton", 270f, "Eğitim", 32, StartTutorial);
+            AddButton(column, "TutorialButton", 270f, "Eğitim", 32, () => StartTutorial(null));
             AddButton(column, "SettingsButton", 270f, "Ayarlar", 32, OpenSettings);
             _quitButton = AddButton(column, "QuitButton", 270f, "Çıkış", 32, QuitClicked);
 

@@ -8,21 +8,31 @@ namespace EnemyDefense.Tests.Combatants
     public class EnemyProfileTests
     {
         [Test]
-        public void EveryTierStaysBeatable()
+        public void EveryKindStaysBeatable()
         {
-            foreach (var profile in new[] { EnemyProfile.Warrior, EnemyProfile.Gladiator, EnemyProfile.Champion, EnemyProfile.Boss })
+            for (var kind = 1; kind <= EnemyProfile.KindCount; kind++)
+            foreach (var profile in new[] { EnemyProfile.For(kind), EnemyProfile.BossOf(kind) })
             {
                 Assert.That(profile.PreparedRatioFor(1f), Is.LessThanOrEqualTo(EnemyProfile.PreparedRatioCeiling));
                 Assert.That(profile.GuardMax, Is.GreaterThan(0f));
                 Assert.That(profile.GuardBreakSeconds, Is.GreaterThan(0f));
                 Assert.That(profile.AttackInterval, Is.GreaterThan(0f));
-                Assert.That(profile.HeavyDamage, Is.GreaterThan(profile.LightDamage));
-                Assert.That(profile.HeavyGuardCost, Is.GreaterThan(profile.LightGuardCost));
-                Assert.That(profile.WindupFor(false, 0.1f), Is.EqualTo(EnemyProfile.MinWindupSeconds), "Hazırlık tepki verilemeyecek kadar kısalmasın.");
-                Assert.That(profile.WindupFor(true, 1f), Is.GreaterThan(profile.WindupFor(false, 1f)));
+                Assert.That(profile.MaxCombo, Is.GreaterThanOrEqualTo(profile.MinCombo));
+                Assert.That(profile.PromptFor(false, 0.1f), Is.EqualTo(EnemyProfile.MinPromptSeconds), "Ok tepki verilemeyecek kadar kısalmasın.");
+                Assert.That(profile.LeadFor(1f, 0.99f), Is.GreaterThanOrEqualTo(profile.LeadFor(1f, 0f)));
             }
             Assert.That(EnemyProfile.WaveReactionScale(1000), Is.EqualTo(0.8f));
             Assert.That(EnemyProfile.WaveReactionScale(0), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void DaggerIsFastAndWeak_HammerIsSlowAndHurts()
+        {
+            var dagger = EnemyProfile.Dagger;
+            var hammer = EnemyProfile.Hammer;
+            Assert.That(dagger.AttackInterval, Is.LessThan(hammer.AttackInterval));
+            Assert.That(dagger.MinCombo, Is.GreaterThan(hammer.MaxCombo));
+            Assert.That(hammer.HeavyDamage, Is.GreaterThan(dagger.LightDamage * dagger.MaxCombo));
         }
 
         [Test]

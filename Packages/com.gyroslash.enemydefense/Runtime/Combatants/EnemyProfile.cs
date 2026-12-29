@@ -28,30 +28,42 @@ namespace EnemyDefense.Combatants
         public float GuardMax { get; private set; }
         public float GuardBreakSeconds { get; private set; }
 
+        /// <summary>Tipin canı, dövüşün verdiği canın çarpanı.</summary>
+        public float HealthScale { get; private set; } = 1f;
+
         /// <summary>İki saldırı arasındaki bekleme, saniye.</summary>
         public float AttackInterval { get; private set; }
-        /// <summary>Kolunu kaldırmasıyla vuruşun inmesi arasındaki süre: oyuncunun savunma payı.</summary>
-        public float WindupSeconds { get; private set; }
+        /// <summary>Silahını kaldırmasıyla okun çıkması arasındaki süre.</summary>
+        public float LeadSeconds { get; private set; }
+        /// <summary>Ok çıkmadan önce en çok bu kadar daha bekler; her seferinde değişir, ezberlenmez.</summary>
+        public float MaxHoldSeconds { get; private set; }
+        /// <summary>Okun ekranda kalma süresi: bitince vuruş iner.</summary>
+        public float PromptSeconds { get; private set; }
+        /// <summary>Zincirin sonraki oklarının süresi, ilk okun oranı.</summary>
+        public float ComboPromptScale { get; private set; } = 0.9f;
+        /// <summary>Zincirin iki vuruşu arasındaki boşluk.</summary>
+        public float ComboPauseSeconds { get; private set; } = 0.25f;
         public int LightDamage { get; private set; }
         public int HeavyDamage { get; private set; }
-        /// <summary>Vuruş bloklanırsa oyuncunun gardından götürdüğü.</summary>
-        public float LightGuardCost { get; private set; }
-        public float HeavyGuardCost { get; private set; }
+        /// <summary>Tek vuruşun ağır olma ihtimali; 1 ise zincirdekiler de ağırdır.</summary>
         public float HeavyChance { get; private set; }
-        public float FeintChance { get; private set; }
-        public float ChainChance { get; private set; }
+        /// <summary>Tek saldırıda art arda en az ve en çok kaç vuruş gelir.</summary>
+        public int MinCombo { get; private set; } = 1;
+        public int MaxCombo { get; private set; } = 1;
         /// <summary>Oyuncunun savuruşunu blokladıktan ya da boşa çıkardıktan sonra hemen karşı saldırma ihtimali.</summary>
         public float RiposteChance { get; private set; }
 
-        /// <summary>Hiçbir zorlukta hazırlık bundan kısa olmaz: insan görüp tepki verebilsin.</summary>
-        public const float MinWindupSeconds = 0.6f;
-        public const float HeavyWindupScale = 1.3f;
+        /// <summary>Hiçbir zorlukta ok bundan kısa kalmaz: insan görüp savurabilsin.</summary>
+        public const float MinPromptSeconds = 0.56f;
 
-        /// <summary>Zorluk çarpanıyla vuruşun hazırlık süresi. Ağır vuruş daha uzun gelir.</summary>
-        public float WindupFor(bool heavy, float scale) =>
-            Math.Max(MinWindupSeconds, WindupSeconds * scale * (heavy ? HeavyWindupScale : 1f));
+        /// <param name="pace">Zorluğun tempo çarpanı; küçüldükçe zorlaşır.</param>
+        public float PromptFor(bool followUp, float pace) =>
+            Math.Max(MinPromptSeconds, PromptSeconds * pace * (followUp ? ComboPromptScale : 1f));
 
-        /// <summary>Dengeli, okunaklı. Oyuncu temel kuralları bunda öğrenir.</summary>
+        /// <param name="random01">[0, 1) aralığında; bekleyişin ne kadar uzayacağı.</param>
+        public float LeadFor(float pace, float random01) => LeadSeconds * pace + MaxHoldSeconds * random01;
+
+        /// <summary>Balta ve yuvarlak kalkan. Dengeli, okunaklı; oyuncu temel kuralları bunda öğrenir.</summary>
         public static EnemyProfile Warrior { get; } = new EnemyProfile
         {
             Title = "Savaşçı",
@@ -60,17 +72,16 @@ namespace EnemyDefense.Combatants
             LockdownStreak = 4,
             GuardMax = 100f,
             GuardBreakSeconds = 2.0f,
-            AttackInterval = 2.2f,
-            WindupSeconds = 0.95f,
+            AttackInterval = 1.9f,
+            LeadSeconds = 0.25f,
+            PromptSeconds = 1.25f,
             LightDamage = 12,
             HeavyDamage = 22,
-            LightGuardCost = 22f,
-            HeavyGuardCost = 45f,
             HeavyChance = 0.25f,
             RiposteChance = 0.25f
         };
 
-        /// <summary>Duvar gibi: kaçmaz, gardı kalın, vuruşu yavaş ama ağır. Gardını kırmak gerekir.</summary>
+        /// <summary>Kılıç ve büyük kalkan. Duvar gibi: kaçmaz, gardı çok kalın. Gardını kırmak gerekir.</summary>
         public static EnemyProfile Gladiator { get; } = new EnemyProfile
         {
             Title = "Zırhlı Gladyatör",
@@ -80,71 +91,132 @@ namespace EnemyDefense.Combatants
             PreparedRatioBonus = 0.08f,
             LockdownWindowCount = 5,
             LockdownStreak = 3,
-            GuardMax = 150f,
+            HealthScale = 1.1f,
+            GuardMax = 170f,
             GuardBreakSeconds = 2.8f,
-            AttackInterval = 2.6f,
-            WindupSeconds = 1.15f,
+            AttackInterval = 2.3f,
+            LeadSeconds = 0.35f,
+            PromptSeconds = 1.2f,
             LightDamage = 14,
-            HeavyDamage = 28,
-            LightGuardCost = 28f,
-            HeavyGuardCost = 60f,
-            HeavyChance = 0.5f,
+            HeavyDamage = 26,
+            HeavyChance = 0.4f,
+            MaxCombo = 2,
             RiposteChance = 0.35f
         };
 
-        /// <summary>Çevik ve hileci: hızlı savuruştan kaçar, yanıltır, art arda vurur. Gardı incedir.</summary>
-        public static EnemyProfile Champion { get; } = new EnemyProfile
+        /// <summary>Uzun mızrak, kalkansız. Vurmadan önce her seferinde başka süre bekler: ok ezbere kesilmez.</summary>
+        public static EnemyProfile Spearman { get; } = new EnemyProfile
         {
-            Title = "Arena Şampiyonu",
+            Title = "Mızrakçı",
+            Mapping = DefenseMapping.NoLowDodge,
+            ReactionScale = 0.95f,
+            LockdownWindowCount = 5,
+            LockdownStreak = 4,
+            DodgeSpeedThreshold = 0.6f,
+            HealthScale = 0.9f,
+            GuardMax = 75f,
+            GuardBreakSeconds = 1.8f,
+            AttackInterval = 1.7f,
+            LeadSeconds = 0.3f,
+            MaxHoldSeconds = 1.2f,
+            PromptSeconds = 1.0f,
+            ComboPauseSeconds = 0.35f,
+            LightDamage = 16,
+            HeavyDamage = 24,
+            MaxCombo = 2,
+            RiposteChance = 0.4f
+        };
+
+        /// <summary>İki hançer, kalkansız. Az acıtır ama durmadan vurur: üç dört ok peş peşe, kısacık sürelerle.</summary>
+        public static EnemyProfile Dagger { get; } = new EnemyProfile
+        {
+            Title = "Hançerci",
             Mapping = DefenseMapping.NoLowDodge,
             ReactionScale = 0.9f,
             PreparedReactionScale = 0.85f,
             PreparedRatioBonus = -0.05f,
             LockdownWindowCount = 5,
             LockdownStreak = 4,
-            DodgeSpeedThreshold = 0.5f,
-            GuardMax = 75f,
-            GuardBreakSeconds = 1.7f,
-            AttackInterval = 1.7f,
-            WindupSeconds = 0.78f,
-            LightDamage = 11,
-            HeavyDamage = 20,
-            LightGuardCost = 20f,
-            HeavyGuardCost = 40f,
-            HeavyChance = 0.2f,
-            FeintChance = 0.3f,
-            ChainChance = 0.45f,
-            RiposteChance = 0.5f
+            DodgeSpeedThreshold = 0.45f,
+            HealthScale = 0.75f,
+            GuardMax = 50f,
+            GuardBreakSeconds = 1.6f,
+            AttackInterval = 1.0f,
+            LeadSeconds = 0.12f,
+            PromptSeconds = 0.88f,
+            ComboPromptScale = 0.88f,
+            ComboPauseSeconds = 0.16f,
+            LightDamage = 6,
+            HeavyDamage = 10,
+            MinCombo = 3,
+            MaxCombo = 4,
+            RiposteChance = 0.55f
         };
 
-        /// <summary>Patron: kalın gard, aldatma, zincir ve riposte bir arada. Tek zayıflığı uzun açılan gardı.</summary>
-        public static EnemyProfile Boss { get; } = new EnemyProfile
+        /// <summary>İki elli balyoz, kalkansız. Uzun uzun kaldırır, ok geç ve kısa çıkar. Yerse inletir.</summary>
+        public static EnemyProfile Hammer { get; } = new EnemyProfile
         {
-            Title = "Arena Efendisi",
-            Mapping = DefenseMapping.NoLowDodge,
-            PreparedReactionScale = 0.9f,
-            PreparedRatioBonus = 0.05f,
-            LockdownWindowCount = 5,
-            LockdownStreak = 3,
-            DodgeSpeedThreshold = 0.6f,
-            GuardMax = 170f,
-            GuardBreakSeconds = 3.2f,
-            AttackInterval = 1.7f,
-            WindupSeconds = 0.8f,
-            LightDamage = 15,
-            HeavyDamage = 28,
-            LightGuardCost = 26f,
-            HeavyGuardCost = 55f,
-            HeavyChance = 0.35f,
-            FeintChance = 0.3f,
-            ChainChance = 0.5f,
-            RiposteChance = 0.5f
+            Title = "Balyozcu",
+            Mapping = DefenseMapping.GuardOnly,
+            ReactionScale = 1.25f,
+            PreparedReactionScale = 1.1f,
+            LockdownWindowCount = 6,
+            LockdownStreak = 4,
+            HealthScale = 1.3f,
+            GuardMax = 110f,
+            GuardBreakSeconds = 2.4f,
+            AttackInterval = 2.4f,
+            LeadSeconds = 1.1f,
+            MaxHoldSeconds = 0.5f,
+            PromptSeconds = 0.8f,
+            LightDamage = 38,
+            HeavyDamage = 38,
+            HeavyChance = 1f,
+            RiposteChance = 0.1f
         };
 
-        /// <summary>Görünüm seviyesi (1-3) → tip.</summary>
-        public static EnemyProfile ForTier(int tier)
+        // Sıra kasaba ve hikâyedeki EnemyKind ile aynı.
+        private static readonly EnemyProfile[] Kinds = { Warrior, Gladiator, Spearman, Dagger, Hammer };
+
+        private static readonly EnemyProfile[] Bosses =
         {
-            return tier >= 3 ? Champion : tier == 2 ? Gladiator : Warrior;
+            Warrior.AsBoss(200f, 3.0f, 3, 5, b => { b.PromptSeconds = 1.05f; b.AttackInterval = 1.5f; }),
+            Gladiator.AsBoss(240f, 3.4f, 3, 4, b => { b.PromptSeconds = 1.1f; b.LightDamage = 12; b.AttackInterval = 1.9f; }),
+            Spearman.AsBoss(150f, 2.6f, 3, 5, b => { b.PromptSeconds = 0.95f; b.LightDamage = 13; b.AttackInterval = 1.4f; }),
+            Dagger.AsBoss(110f, 2.4f, 4, 6, b => { b.PromptSeconds = 0.9f; b.LightDamage = 5; b.AttackInterval = 0.9f; }),
+            Hammer.AsBoss(150f, 2.8f, 3, 3, b =>
+            {
+                b.LeadSeconds = 0.7f;
+                b.PromptSeconds = 0.95f;
+                b.ComboPauseSeconds = 0.4f;
+                b.HeavyDamage = 24;
+                b.AttackInterval = 1.9f;
+            })
+        };
+
+        public static int KindCount => Kinds.Length;
+
+        /// <param name="kind">1 savaşçı, 2 gladyatör, 3 mızrakçı, 4 hançerci, 5 balyozcu.</param>
+        public static EnemyProfile For(int kind) => Kinds[IndexOf(kind)];
+
+        /// <summary>Aynı tarzın patronu: gardı kalın, zinciri uzun.</summary>
+        public static EnemyProfile BossOf(int kind) => Bosses[IndexOf(kind)];
+
+        private static int IndexOf(int kind) => Math.Max(1, Math.Min(Kinds.Length, kind)) - 1;
+
+        private EnemyProfile AsBoss(float guard, float breakSeconds, int minCombo, int maxCombo, Action<EnemyProfile> tune)
+        {
+            var boss = (EnemyProfile)MemberwiseClone();
+            boss.HealthScale = 1f;
+            boss.GuardMax = guard;
+            boss.GuardBreakSeconds = breakSeconds;
+            boss.MinCombo = minCombo;
+            boss.MaxCombo = maxCombo;
+            boss.LockdownStreak = 3;
+            boss.PreparedRatioBonus += 0.05f;
+            boss.RiposteChance = Math.Max(0.4f, boss.RiposteChance);
+            tune(boss);
+            return boss;
         }
 
         /// <summary>Kaçıncı düşman olduğuna göre tepki çarpanı: her düşmanda %3 hızlanır, en fazla %20.</summary>

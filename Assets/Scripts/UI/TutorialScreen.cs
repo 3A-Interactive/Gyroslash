@@ -22,7 +22,8 @@ namespace Gyroslash.Round
     /// </summary>
     public sealed class TutorialScreen : MonoBehaviour
     {
-        private const float DoneSeconds = 1.7f;
+        private const float DoneSeconds = 2.4f;
+        private const float SuccessSeconds = 0.25f;
         private const float LostAfterMs = 2000f;
         private static readonly Vector2 ArrowRest = new Vector2(0f, -60f);
 
@@ -62,11 +63,11 @@ namespace Gyroslash.Round
         {
             if (_canvas == null) Build();
             _done = done;
-            _flow = new TutorialFlow();
             _doneAt = 0f;
             _successUntil = 0f;
             _feedbackUntil = 0f;
             _withPhone = _receiver != null && _receiver.HasRealPhone;
+            _flow = new TutorialFlow(_withPhone ? 0f : 0.6f);
             _group.alpha = 0f;
             _canvas.gameObject.SetActive(true);
             _detector.AttackEmitted += OnAttack;
@@ -118,7 +119,12 @@ namespace Gyroslash.Round
                 return;
             }
 
-            if (_flow.Tick(dt)) Say("Kaçırdın, bir daha geliyor", UiKit.Bad);
+            var step = _flow.Step;
+            if (_flow.Tick(dt))
+            {
+                Say(step == TutorialStep.Finisher ? "Kaçtı, sıradaki!" : step == TutorialStep.LastStand ? "Biri kaçtı, baştan!" : "Kaçırdın, bir daha geliyor", UiKit.Bad);
+                ShowStep();
+            }
             if (now >= _feedbackUntil) _feedback.text = string.Empty;
             AnimateArrow(now, dt);
         }
@@ -131,15 +137,12 @@ namespace Gyroslash.Round
             {
                 case TutorialFeedback.Progress:
                     RoundAudio.PlayClick();
+                    if (angle.HasValue) MarkSuccess(angle.Value);
                     ShowStep();
                     break;
                 case TutorialFeedback.StepDone:
                     RoundAudio.PlayClick();
-                    if (angle.HasValue)
-                    {
-                        _successAngle = angle.Value;
-                        _successUntil = Time.unscaledTime + 0.3f;
-                    }
+                    if (angle.HasValue) MarkSuccess(angle.Value);
                     ShowStep();
                     Say("Güzel!", UiKit.Good);
                     break;
@@ -147,6 +150,12 @@ namespace Gyroslash.Round
                     Say("Ters gitti, okun gösterdiği yöne kes", UiKit.Warn);
                     break;
             }
+        }
+
+        private void MarkSuccess(float angle)
+        {
+            _successAngle = angle;
+            _successUntil = Time.unscaledTime + SuccessSeconds;
         }
 
         private void Say(string message, Color color)
@@ -177,15 +186,31 @@ namespace Gyroslash.Round
                     break;
                 case TutorialStep.CutDown:
                     _title.text = "Yukarıdan Aşağı";
-                    _body.text = "Farklı yönlerden vurmak düşmanın gardını yıpratır.";
+                    _body.text = "Durmadan sallarsan hepsi gardına çarpar. Vur, bekle, açığını kolla.";
                     break;
-                case TutorialStep.Parry:
-                    _title.text = "Savuştur!";
-                    _body.text = "Ok, vuruşun geldiği yön. O yöne savur ya da kılıcı orada tutup blokla.";
+                case TutorialStep.CutDiagonal:
+                    _title.text = "Çapraz: Sol Üste";
+                    _body.text = "Çaprazlar da var. Sağ alttan başla, sol üste kes.";
+                    break;
+                case TutorialStep.Prompt:
+                    _title.text = "Düşman Saldırıyor!";
+                    _body.text = "Ok çıkınca o yöne savur. Tek hakkın var: geç kalırsan ya da yanlış yöne savurursan darbeyi yersin.";
+                    break;
+                case TutorialStep.Combo:
+                    _title.text = $"Zincir  {_flow.ArrowNumber} / {_flow.ArrowCount}";
+                    _body.text = "Bazıları peş peşe vurur. Hepsini kesersen uzun süre sersemler.";
+                    break;
+                case TutorialStep.Finisher:
+                    _title.text = $"Bitir Onu!  {_flow.ArrowNumber} / {_flow.ArrowCount}";
+                    _body.text = "Düşmanın canı bitince oklar hızlanır. Kaçırmanın cezası yok, kes geç.";
+                    break;
+                case TutorialStep.LastStand:
+                    _title.text = $"Ölmeden Önce  {_flow.ArrowNumber} / {_flow.ArrowCount}";
+                    _body.text = "Canın bitince son şansın: hepsini tuttur, ayağa kalk. Oyunda çok daha hızlı.";
                     break;
                 case TutorialStep.Done:
                     _title.text = "Arenaya Hazırsın!";
-                    _body.text = "Gerisini dövüşürken öğrenirsin.";
+                    _body.text = "Her düşman başka dövüşür: kimi hızlı vurur, kimi bir vurur pir vurur.";
                     _doneAt = Time.unscaledTime + DoneSeconds;
                     break;
             }
@@ -195,7 +220,7 @@ namespace Gyroslash.Round
         {
             if (now < _successUntil)
             {
-                var t = 1f - (_successUntil - now) / 0.3f;
+                var t = 1f - (_successUntil - now) / SuccessSeconds;
                 _arrow.localRotation = Quaternion.Euler(0f, 0f, _successAngle);
                 _arrow.localScale = new Vector3(1f + 0.35f * t, Mathf.Lerp(1.7f, 0.1f, t), 1f);
                 _arrowGroup.alpha = 1f - t;
@@ -203,11 +228,11 @@ namespace Gyroslash.Round
                 return;
             }
 
-            var parry = _flow.Step == TutorialStep.Parry;
+            var timed = _flow.IsTimed;
             var angle = _flow.TargetAngle;
-            var visible = angle.HasValue && (!parry || _flow.ParryOpen);
+            var visible = angle.HasValue && (!timed || _flow.ArrowOpen);
             _arrowGroup.alpha = Mathf.MoveTowards(_arrowGroup.alpha, visible ? 1f : 0f, 7f * dt);
-            _timerTrack.enabled = _timer.enabled = parry && visible;
+            _timerTrack.enabled = _timer.enabled = timed && visible;
             if (!visible) return;
 
             // Ok kesme yönünde akar, hareketi göstererek anlatır.
@@ -215,10 +240,10 @@ namespace Gyroslash.Round
             _arrow.localRotation = Quaternion.Euler(0f, 0f, angle.Value);
             _arrow.localScale = Vector3.one;
             _arrowTip.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-260f, 330f, slide), 0f);
-            var urgent = parry && _flow.ParryProgress > 0.65f;
+            var urgent = timed && _flow.ArrowProgress > 0.65f;
             _arrowLine.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
             _arrowTip.color = HudStyle.WithAlpha(HudStyle.Cream, Mathf.Clamp01(Mathf.Sin(slide * Mathf.PI) * 1.6f));
-            _timer.fillAmount = 1f - _flow.ParryProgress;
+            _timer.fillAmount = 1f - _flow.ArrowProgress;
             _timer.color = urgent ? HudStyle.Ruby : HudStyle.Gold;
         }
 

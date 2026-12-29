@@ -62,6 +62,9 @@ namespace Gyroslash.Combat
         public CombatResult LastResult { get; private set; }
         public AttackEventResult LastAttackEventResult { get; private set; }
         public bool DefensePaused { get; set; }
+        /// <summary>Ekranda ok varken kılıcın teması sayılmaz; sonucu ok belirler. O sırada savrulan kılıç ok kapandıktan sonra değse de sayılmaz.</summary>
+        public bool IgnoreContacts { get; set; }
+        private long _ignoredAttackId = -1;
 
         /// <summary>Karşıdaki düşmanın tipi. Verilmemişse Inspector'daki ayarlar geçerlidir.</summary>
         public EnemyProfile Profile { get; private set; }
@@ -228,6 +231,7 @@ namespace Gyroslash.Combat
 
         private void OnAttack(AttackEvent e)
         {
+            if (IgnoreContacts) _ignoredAttackId = e.AttackId;
             var closing = e.Phase == AttackPhase.Ended || e.Phase == AttackPhase.Cancelled;
             var delay = closing ? closeDelayMs : attackDelayMs;
             // Sırayı bozma: bekleyen olay varken yenisi önüne geçmesin.
@@ -245,6 +249,7 @@ namespace Gyroslash.Combat
 
         private void OnContact(long attackId, SwordTarget target)
         {
+            if (IgnoreContacts || attackId == _ignoredAttackId) return;
             if (DefensePaused)
             {
                 if (Fsm == null || Fsm.CurrentState == DefenseState.Inactive || Fsm.CurrentState == DefenseState.KnockedOut)

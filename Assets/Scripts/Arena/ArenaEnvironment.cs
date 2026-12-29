@@ -70,7 +70,9 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied += OnCombatResult;
-                round.ParryResolved += OnParryResolved;
+                round.PromptCut += OnPromptCut;
+                round.PlayerStruck += OnPlayerStruck;
+                round.EnemyFell += OnEnemyFell;
             }
         }
 
@@ -79,7 +81,9 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied -= OnCombatResult;
-                round.ParryResolved -= OnParryResolved;
+                round.PromptCut -= OnPromptCut;
+                round.PlayerStruck -= OnPlayerStruck;
+                round.EnemyFell -= OnEnemyFell;
             }
             foreach (var mesh in _createdMeshes)
                 if (mesh != null) Destroy(mesh);
@@ -224,14 +228,8 @@ namespace Gyroslash.Round
         }
 
         // Kıvılcım ve kesik izi CombatImpactFx'te; burası sadece arenanın tepkisi.
-        private void OnCombatResult(CombatResult result, int points, bool defeated)
+        private void OnCombatResult(CombatResult result, int points)
         {
-            if (defeated)
-            {
-                Celebrate(EnemyCenter());
-                return;
-            }
-
             switch (result.Outcome)
             {
                 case CombatOutcome.Hit:
@@ -249,21 +247,15 @@ namespace Gyroslash.Round
             }
         }
 
-        private void OnParryResolved(bool success, int points, bool defeated)
+        private void OnPromptCut(QteKind kind, float angle, int points)
         {
-            if (!success)
-            {
-                _crowdExcitement *= 0.3f;
-                return;
-            }
-            if (defeated)
-            {
-                Celebrate(EnemyCenter());
-                return;
-            }
-            _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + 1.35f);
-            Flare(0.8f);
+            _crowdExcitement = Mathf.Min(1.5f, _crowdExcitement + (kind == QteKind.Attack ? 1f : 0.4f));
+            if (kind == QteKind.Attack) Flare(0.8f);
         }
+
+        private void OnPlayerStruck(StrikeReport report) => _crowdExcitement *= 0.3f;
+
+        private void OnEnemyFell() => Celebrate(EnemyCenter());
 
         private Vector3 EnemyCenter() => _enemy != null
             ? _enemy.position + Vector3.up * 1.15f
@@ -294,7 +286,7 @@ namespace Gyroslash.Round
             BuildBraziers();
             BuildWallTorches();
             BuildProps();
-            PolishFighters();
+            PoseEnemy();
             BuildCrowd();
             BuildParticles();
             CaptureReflections();
@@ -396,24 +388,12 @@ namespace Gyroslash.Round
             _reflections = probe;
         }
 
-        /// <summary>
-        /// Asset Store modellerinin materyalleri repoda olmadığı için ayarları burada, çalışma anındaki kopyada yapılır.
-        /// Kılıcın modeline, pivotuna ve ölçüsüne dokunulmaz.
-        /// </summary>
-        private static void PolishFighters()
+        /// <summary>Düşmana dövüş duruşu verir.</summary>
+        private static void PoseEnemy()
         {
             var enemy = FindAnyObjectByType<EnemyVisual>();
             if (enemy != null && enemy.GetComponent<EnemyStance>() == null)
                 enemy.gameObject.AddComponent<EnemyStance>();
-
-            var sword = FindAnyObjectByType<Gyroslash.Phone.SwordController>();
-            var model = sword != null ? sword.transform.Find("SwordModel") : null;
-            if (model == null) return;
-            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                r.material.SetFloat("_Metallic", 0.55f);
-                r.material.SetFloat("_Smoothness", 0.62f);
-            }
         }
 
         private void BuildColosseum()

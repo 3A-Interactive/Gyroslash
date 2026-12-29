@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace Gyroslash.Round
 {
     /// <summary>
-    /// Dövüşte düşmanın canı ve gardı, gelen vuruşun yönü ve (varsa) süre. Oyuncunun çubukları PlayerVitalsHud'da,
-    /// bütün yazılar FightMessageHud'da; buraya yeni yazı ekleme.
+    /// Dövüşte düşmanın canı ve gardı, kesilecek yönün oku ile yazısı ve (varsa) süre. Oyuncunun çubuğu PlayerVitalsHud'da,
+    /// öteki bütün yazılar FightMessageHud'da; buraya yeni yazı ekleme.
     /// </summary>
     public class RoundHud : MonoBehaviour
     {
@@ -16,6 +16,11 @@ namespace Gyroslash.Round
         private const float GuideScale = 1.45f;
         // Dik duran ok mesaj satırına değmesin.
         private const float GuideY = -115f;
+        // Okun yazısı mesaj satırının yerinde: ok varken o satır susar.
+        private const float GuideLabelY = 232f;
+        /// <summary>Sürenin bu kadarından sonra ok kızarır.</summary>
+        private const float HurryFrom = 0.65f;
+        private const float GuideSuccessSeconds = 0.2f;
         private const float HoleXMin = 0.153f;
         private const float HoleXMax = 0.850f;
         private const float HoleYMin = 0.307f;
@@ -32,11 +37,11 @@ namespace Gyroslash.Round
         private RectTransform _content;
         private CanvasGroup _contentGroup;
         private PauseMenu _pauseMenu;
-        private RectTransform _parryGuideRoot;
+        private RectTransform _guideRoot;
         private Image _flash;
-        private Image _parryGuideGlow;
-        private Image _parryGuideCore;
-        private Image _parryGuideTip;
+        private Image _guideGlow;
+        private Image _guideCore;
+        private Image _guideTip;
         private Image _healthFront;
         private Image _healthTrail;
         private Image _guardFill;
@@ -44,8 +49,10 @@ namespace Gyroslash.Round
         private Text _nameText;
         private Text _timerText;
         private GameObject _timerRoot;
-        private CanvasGroup _parryGuideGroup;
+        private CanvasGroup _guideGroup;
+        private Text _guideLabel;
         private EnemyCombatTelegraph _telegraph;
+        private QteRunner _qte;
 
         private RoundState _state = RoundState.NotStarted;
         private Color _flashColor;
@@ -63,10 +70,12 @@ namespace Gyroslash.Round
             if (round == null) round = FindAnyObjectByType<RoundManager>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             _telegraph = FindAnyObjectByType<EnemyCombatTelegraph>();
+            _qte = FindAnyObjectByType<QteRunner>();
             HudStyle.EnsureEventSystem();
             Build();
             round.ResultApplied += OnResult;
-            round.ParryResolved += OnParryResolved;
+            round.PromptCut += OnPromptCut;
+            round.PlayerStruck += OnPlayerStruck;
         }
 
         private void ApplyScale() => UiPreferences.ApplyHudScale(_scaler);
@@ -77,7 +86,8 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied -= OnResult;
-                round.ParryResolved -= OnParryResolved;
+                round.PromptCut -= OnPromptCut;
+                round.PlayerStruck -= OnPlayerStruck;
             }
         }
 
@@ -102,7 +112,7 @@ namespace Gyroslash.Round
             }
 
             AnimateHealth(model, dt);
-            AnimateParryGuide(model, dt);
+            AnimateGuide(model, dt);
             AnimateTimer(model);
             AnimateFlashAndShake(dt);
         }
@@ -148,7 +158,7 @@ namespace Gyroslash.Round
             HudStyle.Stretch(_content);
             _contentGroup = _content.gameObject.AddComponent<CanvasGroup>();
             BuildHealth();
-            BuildParryGuide();
+            BuildGuide();
             BuildTimer();
         }
 
@@ -190,24 +200,29 @@ namespace Gyroslash.Round
             _nameText.text = value;
         }
 
-        private void BuildParryGuide()
+        private void BuildGuide()
         {
-            _parryGuideRoot = HudStyle.MakeRect(_content, "ParryGuide");
-            HudStyle.Place(_parryGuideRoot, Center, Center, new Vector2(0f, GuideY), new Vector2(400f, 72f));
-            _parryGuideGroup = _parryGuideRoot.gameObject.AddComponent<CanvasGroup>();
-            _parryGuideGroup.alpha = 0f;
+            _guideRoot = HudStyle.MakeRect(_content, "Guide");
+            HudStyle.Place(_guideRoot, Center, Center, new Vector2(0f, GuideY), new Vector2(400f, 72f));
+            _guideGroup = _guideRoot.gameObject.AddComponent<CanvasGroup>();
+            _guideGroup.alpha = 0f;
 
-            _parryGuideGlow = HudStyle.MakeImage(_parryGuideRoot, "Glow", HudStyle.SlashLine, HudStyle.Gold);
-            HudStyle.Place(_parryGuideGlow.rectTransform, Center, Center, Vector2.zero, new Vector2(400f, 48f));
+            _guideGlow = HudStyle.MakeImage(_guideRoot, "Glow", HudStyle.SlashLine, HudStyle.Gold);
+            HudStyle.Place(_guideGlow.rectTransform, Center, Center, Vector2.zero, new Vector2(400f, 48f));
 
-            _parryGuideCore = HudStyle.MakeImage(_parryGuideRoot, "Core", HudStyle.SlashLine, HudStyle.Cream);
-            _parryGuideCore.type = Image.Type.Filled;
-            _parryGuideCore.fillMethod = Image.FillMethod.Horizontal;
-            _parryGuideCore.fillOrigin = (int)Image.OriginHorizontal.Left;
-            HudStyle.Place(_parryGuideCore.rectTransform, Center, Center, Vector2.zero, new Vector2(368f, 14f));
+            _guideCore = HudStyle.MakeImage(_guideRoot, "Core", HudStyle.SlashLine, HudStyle.Cream);
+            _guideCore.type = Image.Type.Filled;
+            _guideCore.fillMethod = Image.FillMethod.Horizontal;
+            _guideCore.fillOrigin = (int)Image.OriginHorizontal.Left;
+            HudStyle.Place(_guideCore.rectTransform, Center, Center, Vector2.zero, new Vector2(368f, 14f));
 
-            _parryGuideTip = HudStyle.MakeImage(_parryGuideRoot, "Tip", HudStyle.SlashArrow, HudStyle.Gold);
-            HudStyle.Place(_parryGuideTip.rectTransform, Center, Center, new Vector2(182f, 0f), new Vector2(52f, 52f));
+            _guideTip = HudStyle.MakeImage(_guideRoot, "Tip", HudStyle.SlashArrow, HudStyle.Gold);
+            HudStyle.Place(_guideTip.rectTransform, Center, Center, new Vector2(182f, 0f), new Vector2(52f, 52f));
+
+            _guideLabel = HudStyle.MakeText(_content, "GuideLabel", 78, HudStyle.Cream, TextAnchor.MiddleCenter);
+            HudStyle.Place(_guideLabel.rectTransform, Center, Center, new Vector2(0f, GuideLabelY), new Vector2(1000f, 100f));
+            HudStyle.AddOutline(_guideLabel, TagOutline, 3f);
+            _guideLabel.enabled = false;
         }
 
         private void BuildTimer()
@@ -241,27 +256,27 @@ namespace Gyroslash.Round
             _guideSuccessTimer = 0f;
             _flashAlpha = 0f;
             _shake = 0f;
-            if (_parryGuideGroup != null) _parryGuideGroup.alpha = 0f;
+            if (_guideGroup != null) _guideGroup.alpha = 0f;
+            if (_guideLabel != null) _guideLabel.enabled = false;
         }
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
             if (result.Outcome == CombatOutcome.Hit) _trailHold = 0.35f;
         }
 
-        private void OnParryResolved(bool success, int points, bool defeated)
+        private void OnPromptCut(QteKind kind, float angle, int points)
         {
-            if (success)
-            {
-                _guideSuccessTimer = 0.28f;
-                _trailHold = 0.35f;
-            }
-            else
-            {
-                // Ekran yalnızca oyuncu darbe yiyince parlar ve titrer.
-                Flash(HudStyle.Ruby, 0.5f);
-                _shake = Mathf.Max(_shake, 0.7f);
-            }
+            _guideSuccessTimer = GuideSuccessSeconds;
+            _trailHold = 0.35f;
+        }
+
+        /// <summary>Ekran yalnızca oyuncu darbe yiyince parlar ve titrer; ağır darbede daha çok.</summary>
+        private void OnPlayerStruck(StrikeReport report)
+        {
+            var weight = Mathf.InverseLerp(5f, 40f, report.Damage);
+            Flash(HudStyle.Ruby, Mathf.Lerp(0.35f, 0.8f, weight));
+            _shake = Mathf.Max(_shake, Mathf.Lerp(0.4f, 1.3f, weight));
         }
 
         private void Flash(Color color, float alpha)
@@ -303,56 +318,58 @@ namespace Gyroslash.Round
             var pulse = low ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f) : 0f;
             _healthFront.color = Color.Lerp(Color.white, new Color(1f, 0.6f, 0.6f), pulse);
             _healthText.text = model.State == RoundState.Running && model.EnemyHealth <= 0
-                ? "Yeniden doğuyor..."
+                ? model.EnemyDowned || model.TargetReached ? string.Empty : "Sıradaki geliyor"
                 : $"{model.EnemyHealth} / {model.EnemyMaxHealth}";
         }
 
-        private void AnimateParryGuide(RoundModel model, float dt)
+        private void AnimateGuide(RoundModel model, float dt)
         {
-            if (_parryGuideGroup == null) return;
+            if (_guideGroup == null) return;
 
-            var active = model.State == RoundState.Running && _telegraph != null && _telegraph.IsCounterActive;
+            var active = model.State == RoundState.Running && _qte != null && _qte.IsOpen;
+            _guideLabel.enabled = active;
             if (active)
             {
                 _guideSuccessTimer = 0f;
-                _lastGuideAngle = _telegraph.TargetSwingAngle;
-                _parryGuideRoot.localRotation = Quaternion.Euler(0f, 0f, _lastGuideAngle);
+                _lastGuideAngle = _qte.Angle;
+                _guideRoot.localRotation = Quaternion.Euler(0f, 0f, _lastGuideAngle);
                 // Ağır vuruşun oku kalındır.
-                _parryGuideRoot.localScale = new Vector3(1f, _telegraph.IsHeavyAttack ? 1.7f : 1f, 1f) * GuideScale;
-                _parryGuideRoot.anchoredPosition = new Vector2(0f, GuideY);
-                _parryGuideGroup.alpha = Mathf.MoveTowards(_parryGuideGroup.alpha, 1f, 14f * dt);
+                var heavy = _qte.Kind == QteKind.Attack && _telegraph != null && _telegraph.IsHeavy;
+                _guideRoot.localScale = new Vector3(1f, heavy ? 1.7f : 1f, 1f) * GuideScale;
+                _guideRoot.anchoredPosition = new Vector2(0f, GuideY);
+                // Kısa süreli okta belirme beklenmez.
+                _guideGroup.alpha = 1f;
 
-                // Mavi: kılıç doğru yerde, blok hazır. Kırmızı: şimdi savurursan kusursuz.
-                var tint = _telegraph.IsPlayerCovering ? GuardColor
-                    : _telegraph.CounterProgress > EnemyCombatTelegraph.PerfectParryProgress ? HudStyle.Ruby : HudStyle.Gold;
-                _parryGuideGlow.color = tint;
-                _parryGuideCore.color = HudStyle.Cream;
-                // Beyaz çizgi uca varınca vuruş iner.
-                _parryGuideCore.fillAmount = _telegraph.CounterProgress;
-                _parryGuideTip.color = tint;
-                var tipPulse = 1f + 0.14f * Mathf.Sin(Time.unscaledTime * 16f);
-                _parryGuideTip.rectTransform.localScale = Vector3.one * tipPulse;
+                var tint = _qte.Kind == QteKind.LastStand || _qte.Progress > HurryFrom ? HudStyle.Ruby : HudStyle.Gold;
+                _guideGlow.color = tint;
+                _guideTip.color = tint;
+                _guideCore.color = HudStyle.Cream;
+                // Beyaz çizgi uca varınca süre biter.
+                _guideCore.fillAmount = _qte.Progress;
+                _guideTip.rectTransform.localScale = Vector3.one * (1f + 0.14f * Mathf.Sin(Time.unscaledTime * 16f));
 
+                var text = _qte.Count > 1 ? $"{_qte.Label}  {_qte.Number}/{_qte.Count}" : _qte.Label;
+                if (_guideLabel.text != text) _guideLabel.text = text;
                 return;
             }
 
             if (_guideSuccessTimer > 0f)
             {
                 _guideSuccessTimer = Mathf.Max(0f, _guideSuccessTimer - dt);
-                var t = 1f - (_guideSuccessTimer / 0.28f);
-                _parryGuideRoot.localRotation = Quaternion.Euler(0f, 0f, _lastGuideAngle);
-                _parryGuideRoot.anchoredPosition = new Vector2(0f, GuideY);
-                _parryGuideRoot.localScale = new Vector3(1.15f + 0.25f * t, Mathf.Lerp(1.9f, 0f, t), 1f) * GuideScale;
-                _parryGuideGroup.alpha = 1f - t;
-                _parryGuideGlow.color = HudStyle.Cream;
-                _parryGuideCore.color = HudStyle.Cream;
-                _parryGuideCore.fillAmount = 1f;
+                var t = 1f - (_guideSuccessTimer / GuideSuccessSeconds);
+                _guideRoot.localRotation = Quaternion.Euler(0f, 0f, _lastGuideAngle);
+                _guideRoot.anchoredPosition = new Vector2(0f, GuideY);
+                _guideRoot.localScale = new Vector3(1.15f + 0.25f * t, Mathf.Lerp(1.9f, 0f, t), 1f) * GuideScale;
+                _guideGroup.alpha = 1f - t;
+                _guideGlow.color = HudStyle.Cream;
+                _guideCore.color = HudStyle.Cream;
+                _guideCore.fillAmount = 1f;
                 return;
             }
 
-            _parryGuideRoot.localScale = Vector3.one * GuideScale;
-            _parryGuideRoot.anchoredPosition = new Vector2(0f, GuideY);
-            _parryGuideGroup.alpha = Mathf.MoveTowards(_parryGuideGroup.alpha, 0f, 14f * dt);
+            _guideRoot.localScale = Vector3.one * GuideScale;
+            _guideRoot.anchoredPosition = new Vector2(0f, GuideY);
+            _guideGroup.alpha = Mathf.MoveTowards(_guideGroup.alpha, 0f, 14f * dt);
         }
 
         private void AnimateTimer(RoundModel model)
@@ -369,7 +386,10 @@ namespace Gyroslash.Round
         private void AnimateFlashAndShake(float dt)
         {
             _flashAlpha = Mathf.MoveTowards(_flashAlpha, 0f, 1.6f * dt);
-            _flash.color = HudStyle.WithAlpha(_flashColor, _flashAlpha);
+            // Son şansta kenarlar kırmızı nabız gibi atar.
+            var dying = round.Model.State == RoundState.Running && round.Model.InLastStand;
+            var pulse = dying ? 0.5f + 0.18f * Mathf.Sin(Time.unscaledTime * 9f) : 0f;
+            _flash.color = pulse > _flashAlpha ? HudStyle.WithAlpha(HudStyle.Ruby, pulse) : HudStyle.WithAlpha(_flashColor, _flashAlpha);
 
             _shake = Mathf.MoveTowards(_shake, 0f, 2.2f * dt);
             _content.anchoredPosition = Random.insideUnitCircle * (_shake * 14f);

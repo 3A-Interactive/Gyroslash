@@ -122,8 +122,8 @@ InitTestScene*.unity*
 Thumbs.db
 desktop.ini
 
-# Asset Store paketleri: lisans kişiye özel, public repoya konmaz.
-# Herkes kendi Unity hesabından import eder (Package Manager → My Assets), sonra menü: Gyroslash → Asset'leri Sahneye Tak
+# Eskiden kullanılan Asset Store paketleri. Artık gerekmiyor, ama birinin bilgisayarında duruyorsa
+# lisanslı dosyalar yanlışlıkla public repoya gitmesin diye burada kalıyor.
 /[Aa]ssets/Axe Warrior/
 /[Aa]ssets/Axe Warrior.meta
 /[Aa]ssets/Korzanowski/
@@ -132,3 +132,6 @@ desktop.ini
 /[Aa]ssets/OtherworldForge.meta
 /[Aa]ssets/SwordSoundPack/
 /[Aa]ssets/SwordSoundPack.meta
+
+# Python
+__pycache__/

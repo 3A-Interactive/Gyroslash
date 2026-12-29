@@ -3,14 +3,12 @@ using UnityEngine;
 namespace Gyroslash.Enemy
 {
     /// <summary>
-    /// Düşmanın sadece duruşu: parmakları baltanın ve kalkanın sapına kapatır, bacakları dövüş duruşuna açar.
+    /// Düşmanın sadece duruşu: bacakları dövüş duruşuna açar (eller modelde zaten yumruk).
     /// Bir kez uygulanır. Kolları ve gövdeyi her karede EnemyVisual sürer, burada dokunulan kemiklere o karışmaz.
     /// </summary>
     [DefaultExecutionOrder(290)] // EnemyVisual (300) kök konumunu kaydetmeden önce
     public class EnemyStance : MonoBehaviour
     {
-        private static readonly string[] Fingers = { "Index", "Middle", "Ring", "Pinky" };
-
         private void Start()
         {
             var visual = GetComponent<EnemyVisual>();
@@ -18,22 +16,7 @@ namespace Gyroslash.Enemy
             if (animator == null || !animator.isHuman) return;
             animator.enabled = false;
 
-            CurlHand(animator.GetBoneTransform(HumanBodyBones.LeftHand));
-            CurlHand(animator.GetBoneTransform(HumanBodyBones.RightHand));
             SetLegs(animator);
-        }
-
-        private static void CurlHand(Transform hand)
-        {
-            if (hand == null) return;
-            foreach (var bone in hand.GetComponentsInChildren<Transform>(true))
-            {
-                foreach (var finger in Fingers)
-                    if (bone.name.StartsWith(finger, System.StringComparison.OrdinalIgnoreCase))
-                        bone.localRotation *= Quaternion.Euler(62f, 0f, 0f); // +X: parmak ucundan avuca doğru
-                if (bone.name.StartsWith("Thumb", System.StringComparison.OrdinalIgnoreCase))
-                    bone.localRotation *= Quaternion.Euler(22f, 0f, 0f);
-            }
         }
 
         private void SetLegs(Animator animator)

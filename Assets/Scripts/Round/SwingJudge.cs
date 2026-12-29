@@ -22,6 +22,8 @@ namespace Gyroslash.Round
         // Kısa bir bilek hareketi yetsin; titreme ve çevirme yine zayıf sayılsın.
         private const float MinPeakSpeed = 3.6f;
         private const float MinArcDegrees = 11f;
+        /// <summary>İki isabet arası en az bu kadar, saniye: açık düşman titretilen kılıçla erimesin.</summary>
+        private const float MinHitGap = 0.32f;
         /// <summary>El bu kadar yol aldıysa bıçak dönmese de gerçek bir kesiktir, metre.</summary>
         private const float ArmCutMeters = 0.12f;
 
@@ -130,7 +132,7 @@ namespace Gyroslash.Round
         public SwingVerdict EvaluateHit(long attackId)
         {
             var now = Time.unscaledTime;
-            if (now - _lastValidHitAt < 0.18f)
+            if (now - _lastValidHitAt < MinHitGap)
                 return SwingVerdict.WeakOrCircular;
 
             if (!_samples.TryGetValue(attackId, out var sample))

@@ -14,12 +14,14 @@ namespace Gyroslash.Story
         Oracle
     }
 
+    /// <summary>Dövüş tarzı. Sayılar EnemyProfile.For ve düşman modelleriyle aynı.</summary>
     public enum EnemyKind
     {
         Warrior = 1,
         Gladiator = 2,
-        Champion = 3,
-        Boss = 4
+        Spearman = 3,
+        Dagger = 4,
+        Hammer = 5
     }
 
     public readonly struct StoryLine
@@ -80,7 +82,9 @@ namespace Gyroslash.Story
         public int Reward { get; }
         /// <summary>Sırayla çıkacak düşmanlar.</summary>
         public IReadOnlyList<EnemyKind> Enemies { get; }
-        public bool IsBoss => Enemies[0] == EnemyKind.Boss;
+        public bool IsBoss { get; internal set; }
+        /// <summary>Patron yaralandıkça sırayla geçtiği tarzlar; boşsa hep aynı dövüşür.</summary>
+        public IReadOnlyList<EnemyKind> Phases { get; internal set; } = Array.Empty<EnemyKind>();
         /// <summary>Saniye; 0 ise süre sınırı yok.</summary>
         public float TimeLimit { get; internal set; }
         /// <summary>Düşman adı; boşsa tipinin adı kullanılır.</summary>
@@ -131,8 +135,8 @@ namespace Gyroslash.Story
                 Fights = new[]
                 {
                     new FightDefinition("1a", "Kapıdaki Adam", "Varro'nun bir adamı arenaya çıkanı deniyor.", 40, EnemyKind.Warrior) { EnemyName = "Kapıcı Tito" },
-                    new FightDefinition("1b", "İki Tahsildar", "Haraç toplayan iki kişi. Arada dinlenmek yok.", 50, EnemyKind.Warrior, EnemyKind.Gladiator),
-                    new FightDefinition("1c", "Kasap Varro", "Haracı o topluyor. Düşerse haraç günleri biter.", 120, EnemyKind.Boss) { EnemyName = "Kasap Varro" },
+                    new FightDefinition("1b", "İki Tahsildar", "Haraç toplayan iki kişi. Arada dinlenmek yok.", 50, EnemyKind.Warrior, EnemyKind.Dagger),
+                    new FightDefinition("1c", "Kasap Varro", "Satırı ağır, yersen inletir. Düşerse haraç günleri biter.", 120, EnemyKind.Hammer) { EnemyName = "Kasap Varro", IsBoss = true },
                 },
                 InnkeeperTalk = new[]
                 {
@@ -147,7 +151,7 @@ namespace Gyroslash.Story
                 },
                 OracleTalk = new[]
                 {
-                    "Kasap satırını kaldırınca yavaşlar. O an ya sav ya kaç, arası yok.",
+                    "Kasap satırını uzun tutar, sonra birden indirir. Ok çıkınca düşünme, kes.",
                     "Beş günde bir gelen uğursuzluk, bir dövüşle bitecek.",
                 },
                 Opening = Scene("1-acilis",
@@ -167,8 +171,8 @@ namespace Gyroslash.Story
                 Fights = new[]
                 {
                     new FightDefinition("2a", "Ocak Bekçisi", "Drusus'un ocağını bekleyen zırhlı bir gladyatör.", 60, EnemyKind.Gladiator) { EnemyName = "Ocakçı Gallus" },
-                    new FightDefinition("2b", "Gün Batmadan", "Kapılar gün batınca kapanır. 90 saniyen var.", 80, EnemyKind.Warrior, EnemyKind.Champion) { TimeLimit = 90f },
-                    new FightDefinition("2c", "Demir Drusus", "Zırhı kalın. Gardını kırmadan işin zor.", 180, EnemyKind.Boss) { EnemyName = "Demir Drusus" },
+                    new FightDefinition("2b", "Gün Batmadan", "Kapılar gün batınca kapanır. 90 saniyen var.", 80, EnemyKind.Spearman, EnemyKind.Dagger) { TimeLimit = 90f },
+                    new FightDefinition("2c", "Demir Drusus", "Zırhı kalın. Gardını kırmadan işin zor.", 180, EnemyKind.Gladiator) { EnemyName = "Demir Drusus", IsBoss = true },
                 },
                 InnkeeperTalk = new[]
                 {
@@ -200,9 +204,9 @@ namespace Gyroslash.Story
                 Goal = "Kızıl Nerva'yı devir, ustana ne olduğunu öğren",
                 Fights = new[]
                 {
-                    new FightDefinition("3a", "Gölgeler", "Nerva'nın iki çırağı. Aldatmayı severler.", 90, EnemyKind.Champion, EnemyKind.Champion),
-                    new FightDefinition("3b", "Üç Kapı", "Üç kapıdan üç düşman, ara yok.", 110, EnemyKind.Warrior, EnemyKind.Gladiator, EnemyKind.Champion),
-                    new FightDefinition("3c", "Kızıl Nerva", "Gösterdiği yönden vurmaz. İlk harekete kanma.", 240, EnemyKind.Boss) { EnemyName = "Kızıl Nerva" },
+                    new FightDefinition("3a", "Gölgeler", "Nerva'nın iki çırağı. Az acıtırlar ama hiç durmazlar.", 90, EnemyKind.Dagger, EnemyKind.Dagger),
+                    new FightDefinition("3b", "Üç Kapı", "Üç kapıdan üç düşman, ara yok.", 110, EnemyKind.Warrior, EnemyKind.Spearman, EnemyKind.Hammer),
+                    new FightDefinition("3c", "Kızıl Nerva", "Bıçakları göz açtırmaz. Oklar peş peşe gelir, kolunu durdurma.", 240, EnemyKind.Dagger) { EnemyName = "Kızıl Nerva", IsBoss = true },
                 },
                 InnkeeperTalk = new[]
                 {
@@ -212,11 +216,11 @@ namespace Gyroslash.Story
                 SmithTalk = new[]
                 {
                     "Örs yerinde. Bak bakalım, tezgâhta yeni ne var.",
-                    "Nerva'nın kılıcı hafiftir. Beklersen açık verir.",
+                    "Nerva'nın bıçakları hafiftir. Biri acıtmaz, onu bitirir.",
                 },
                 OracleTalk = new[]
                 {
-                    "Kızıl olan yalan söyler, bileği bile. İkinci hareketini bekle.",
+                    "Kızıl olan bir nefeste beş kere vurur. İlkini kesip rahatlama.",
                     "Bir yüz görüyorum. Üstünde başka bir yüz var.",
                 },
                 Opening = Scene("3-acilis",
@@ -233,9 +237,9 @@ namespace Gyroslash.Story
                 Goal = "Maskeli Cellat'ın karşısına çık",
                 Fights = new[]
                 {
-                    new FightDefinition("4a", "Brutus'un Muhafızları", "Cellat'a giden yolu tutuyorlar.", 120, EnemyKind.Gladiator, EnemyKind.Gladiator),
-                    new FightDefinition("4b", "Son Uyarı", "Üç usta dövüşçü. 150 saniyen var.", 150, EnemyKind.Champion, EnemyKind.Gladiator, EnemyKind.Champion) { TimeLimit = 150f },
-                    new FightDefinition("4c", "Maskeli Cellat", "Bildiğin her numarayı biliyor. Sana o öğretti.", 300, EnemyKind.Boss) { EnemyName = "Maskeli Cellat" },
+                    new FightDefinition("4a", "Brutus'un Muhafızları", "Cellat'a giden yolu tutuyorlar.", 120, EnemyKind.Gladiator, EnemyKind.Hammer),
+                    new FightDefinition("4b", "Son Uyarı", "Üç usta dövüşçü. 150 saniyen var.", 150, EnemyKind.Spearman, EnemyKind.Gladiator, EnemyKind.Dagger) { TimeLimit = 150f },
+                    new FightDefinition("4c", "Maskeli Cellat", "Mızrağını bekletir, seni erken savurtur. Sana da o öğretti.", 300, EnemyKind.Spearman) { EnemyName = "Maskeli Cellat", IsBoss = true },
                 },
                 InnkeeperTalk = new[]
                 {
@@ -269,9 +273,12 @@ namespace Gyroslash.Story
                 Goal = "Dört mühür sende. Brutus'u devir",
                 Fights = new[]
                 {
-                    new FightDefinition("5a", "Tribünün Sustuğu Gün", "Brutus son adamlarını peş peşe yolluyor.", 180, EnemyKind.Gladiator, EnemyKind.Champion, EnemyKind.Gladiator),
-                    new FightDefinition("5b", "Efendinin Kapısı", "Kapıdaki iki şampiyon. Ötesi Brutus.", 200, EnemyKind.Champion, EnemyKind.Champion),
-                    new FightDefinition("5c", "Brutus", "Taşova'yı yıllardır tutan adam. Son dövüş.", 500, EnemyKind.Boss) { EnemyName = "Efendi Brutus" },
+                    new FightDefinition("5a", "Tribünün Sustuğu Gün", "Brutus son adamlarını peş peşe yolluyor.", 180, EnemyKind.Dagger, EnemyKind.Hammer, EnemyKind.Spearman),
+                    new FightDefinition("5b", "Efendinin Kapısı", "Kapıda bir duvar, bir balyoz. Ötesi Brutus.", 200, EnemyKind.Gladiator, EnemyKind.Hammer),
+                    new FightDefinition("5c", "Brutus", "Yaralandıkça başka türlü dövüşür. Son dövüş.", 500, EnemyKind.Warrior)
+                    {
+                        EnemyName = "Efendi Brutus", IsBoss = true, Phases = new[] { EnemyKind.Dagger, EnemyKind.Hammer }
+                    },
                 },
                 InnkeeperTalk = new[]
                 {
@@ -285,7 +292,7 @@ namespace Gyroslash.Story
                 },
                 OracleTalk = new[]
                 {
-                    "Brutus'un gölgesi büyük ama tek. Acele eden kaybeder.",
+                    "Brutus yaralandıkça başka biri olur. Önce hızlanır, sonra ağırlaşır.",
                     "Yarını göremiyorum. İyiye işaret, demek ki yazılmamış.",
                 },
                 Opening = Scene("5-acilis",
@@ -311,15 +318,15 @@ namespace Gyroslash.Story
 
         private static readonly QuestDefinition[] QuestList =
         {
-            new QuestDefinition("q-savustur", 0, "Safiye'nin Bahsi", "Üç darbeyi savuştur, bahsi kazanayım.", QuestStat.Parries, 3, 50),
+            new QuestDefinition("q-savustur", 0, "Safiye'nin Bahsi", "Düşman saldırırken üç oku tuttur, bahsi kazanayım.", QuestStat.Cuts, 3, 50),
             new QuestDefinition("q-tahsil", 0, "Geri Ödeme", "Haraç toplayan üç adamı devir.", QuestStat.Defeats, 3, 45),
             new QuestDefinition("q-kombo", 0, "Gösteri", "Tribün coşsun: 6'lık kombo yap.", QuestStat.BestCombo, 6, 45),
             new QuestDefinition("q-gard", 1, "Zırh Kıran", "Düşman gardını iki kez kır.", QuestStat.GuardBreaks, 2, 70),
             new QuestDefinition("q-guclu", 1, "Mira'nın Denemesi", "Yeni çeliği dene: 8 güçlü kesik.", QuestStat.PowerHits, 8, 70),
             new QuestDefinition("q-temiz", 2, "Gölgeye Dokunma", "Bir dövüşü hiç yara almadan kazan.", QuestStat.FlawlessWins, 1, 110),
-            new QuestDefinition("q-kusursuz", 2, "Son An", "Üç kusursuz savuşturma yap.", QuestStat.PerfectParries, 3, 100),
+            new QuestDefinition("q-kusursuz", 2, "Son An", "İki düşmanı hiç ok kaçırmadan bitir.", QuestStat.PerfectFinishes, 2, 100),
             new QuestDefinition("q-muhafiz", 3, "Yolu Aç", "Brutus'un altı adamını devir.", QuestStat.Defeats, 6, 130),
-            new QuestDefinition("q-ustalik", 3, "Ustanın Dersi", "On darbeyi savuştur.", QuestStat.Parries, 10, 150),
+            new QuestDefinition("q-ustalik", 3, "Ustanın Dersi", "Düşman saldırırken on oku tuttur.", QuestStat.Cuts, 10, 150),
             new QuestDefinition("q-son", 4, "Taşova'nın Şerefine", "12'lik kombo yap, bunu anlatacağız.", QuestStat.BestCombo, 12, 180),
         };
 
@@ -330,7 +337,7 @@ namespace Gyroslash.Story
         /// <summary>Günde bir kez para için yapılan dövüş. Bölümle birlikte zorlaşır.</summary>
         public static FightDefinition Sparring(int chapter, int day)
         {
-            var kind = (EnemyKind)(1 + Math.Max(0, day) % 3);
+            var kind = (EnemyKind)(1 + Math.Max(0, day) % 5);
             return new FightDefinition("antrenman", "Meydan Dövüşü", "Hikâyeye saymaz, cebe sayar. Günde bir kez.", 25 + 15 * chapter, kind)
             {
                 IsSparring = true
@@ -346,8 +353,8 @@ namespace Gyroslash.Story
     public enum QuestStat
     {
         Defeats,
-        Parries,
-        PerfectParries,
+        Cuts,
+        PerfectFinishes,
         GuardBreaks,
         PowerHits,
         FlawlessWins,

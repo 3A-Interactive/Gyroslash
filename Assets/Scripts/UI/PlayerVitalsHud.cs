@@ -1,25 +1,21 @@
-using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Gyroslash.Round
 {
     /// <summary>
-    /// Oyuncunun can ve gard çubukları, ekranın altında ortada: göz düşmandayken de görünsün.
-    /// Gard kırılınca çubuk yanıp söner. Vuruşun sonucunu FightMessageHud yazar.
+    /// Oyuncunun can çubuğu, ekranın altında ortada: göz düşmandayken de görünsün. Vuruşun sonucunu FightMessageHud yazar.
     /// </summary>
     public sealed class PlayerVitalsHud : MonoBehaviour
     {
         private const float Width = 640f;
         private const float LowHealth = 0.3f;
 
-        private static readonly Color GuardColor = new Color(0.27f, 0.48f, 0.72f);
         private static readonly Color HealthColor = new Color(0.80f, 0.20f, 0.17f);
         private static readonly Color Back = new Color(0.08f, 0.05f, 0.03f, 0.78f);
         private static readonly Color Outline = new Color(0.16f, 0.06f, 0.05f, 0.9f);
         private static readonly Vector2 Bottom = new Vector2(0.5f, 0f);
         private static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);
-        private static readonly CultureInfo Culture = new CultureInfo("tr-TR");
 
         private RoundManager _round;
         private PauseMenu _pauseMenu;
@@ -28,9 +24,7 @@ namespace Gyroslash.Round
         private RectTransform _group;
         private Image _health;
         private Image _trail;
-        private Image _guard;
         private Text _healthText;
-        private Text _guardText;
         private float _shownHealth = 1f;
         private float _trailHealth = 1f;
         private float _trailHold;
@@ -56,7 +50,7 @@ namespace Gyroslash.Round
         private void OnStruck(StrikeReport report)
         {
             if (report.Damage > 0) _trailHold = 0.35f;
-            if (report.Landed) _punch = 1f;
+            _punch = Mathf.Clamp(report.Damage / 20f, 0.5f, 2f);
         }
 
         private void Update()
@@ -84,13 +78,6 @@ namespace Gyroslash.Round
             var pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
             _health.color = player.HealthFraction <= LowHealth ? Color.Lerp(HealthColor, new Color(1f, 0.45f, 0.35f), pulse) : HealthColor;
 
-            var broken = player.IsGuardBroken;
-            SetFill(_guard, broken ? player.BreakRemaining / PlayerVitals.BreakSeconds : player.GuardFraction);
-            _guard.color = broken
-                ? Color.Lerp(HudStyle.Ruby, HudStyle.Gold, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 14f))
-                : Color.Lerp(HudStyle.Amber, GuardColor, Mathf.Clamp01(player.GuardFraction * 2.5f));
-            _guardText.text = broken ? $"GARD KIRIK · {player.BreakRemaining.ToString("0.0", Culture)}" : "GARD";
-
             _punch = Mathf.MoveTowards(_punch, 0f, 3f * dt);
             _group.localScale = Vector3.one * (1f + 0.12f * _punch);
         }
@@ -113,16 +100,13 @@ namespace Gyroslash.Round
             UiPreferences.Changed += ApplyScale;
 
             _group = HudStyle.MakeRect(_root.transform, "Bars");
-            HudStyle.Place(_group, Bottom, Middle, new Vector2(0f, 62f), new Vector2(Width, 72f));
+            HudStyle.Place(_group, Bottom, Middle, new Vector2(0f, 62f), new Vector2(Width, 48f));
 
-            var health = Bar("Health", 13f, 42f);
+            var health = Bar("Health", 0f, 42f);
             _trail = Fill(health, "Trail", new Color(1f, 0.85f, 0.55f, 0.9f));
             _health = Fill(health, "Fill", HealthColor);
             _healthText = BarText(health, 30);
 
-            var guard = Bar("Guard", -23f, 24f);
-            _guard = Fill(guard, "Fill", GuardColor);
-            _guardText = BarText(guard, 19);
             _root.SetActive(false);
         }
 

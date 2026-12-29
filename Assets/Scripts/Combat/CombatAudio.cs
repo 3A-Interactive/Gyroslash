@@ -8,8 +8,7 @@ namespace Gyroslash.Combat
     /// Savaş sesleri: saldırı başlayınca "vuuş", sonuç HIT ise vuruş, BLOCKED ise metal çınlaması.
     /// Her listeden rastgele biri çalar (hep aynı ses sıkıcı olmasın). Listeleri Inspector'dan değiştir.
     ///
-    /// Sword Sound Pack dosyalarının başında 0.1-0.4 sn sessizlik var; olduğu gibi çalınca ses geç gelir.
-    /// O yüzden her klibin ilk duyulur örneğini bir kere bulup oradan başlatıyoruz.
+    /// Başında sessizlik olan bir klip konursa ses geç gelir. O yüzden her klibin ilk duyulur örneğini bir kere bulup oradan başlatıyoruz.
     /// </summary>
     public class CombatAudio : MonoBehaviour
     {

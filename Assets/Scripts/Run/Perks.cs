@@ -45,12 +45,12 @@ namespace Gyroslash.Round
         {
             new PerkDefinition(PerkId.SharpSteel, "Keskin Çelik", "Her isabet +5 hasar", 4, 0),
             new PerkDefinition(PerkId.HeavyWrist, "Ağır Bilek", "Güçlü kesikler +10 hasar", 3, 0),
-            new PerkDefinition(PerkId.Riposte, "Karşılık", "Savuşturma +25 hasar", 3, 0),
+            new PerkDefinition(PerkId.Riposte, "Karşılık", "Saldırıyı okla karşılayınca +25 hasar", 3, 0),
             new PerkDefinition(PerkId.Vitality, "Boğa Yüreği", "En fazla can +25", 2, 0),
-            new PerkDefinition(PerkId.SteadyCombo, "Çelik Sinir", "Her dövüşte ilk blok komboyu düşürmez", 1, 0),
+            new PerkDefinition(PerkId.SteadyCombo, "Çelik Sinir", "Her dövüşte kalkana çarpan ilk vuruş komboyu düşürmez", 1, 0),
             new PerkDefinition(PerkId.Showman, "Şovmen", "Kombo çarpanı sınırı +2", 2, 1),
             new PerkDefinition(PerkId.BloodDebt, "Kan Borcu", "Her 3 düşmanda canın çeyreği dolar", 1, 2),
-            new PerkDefinition(PerkId.LastBreath, "Son Nefes", "Canın bitince her dövüşte bir kez çeyrek canla ayağa kalk", 1, 3),
+            new PerkDefinition(PerkId.LastBreath, "Son Nefes", "Her dövüşte bir kez, canın bitince son şansa kalmadan çeyrek canla kalk", 1, 3),
         };
 
         /// <summary>Birbirinden farklı yetenek seçenekleri; hepsi alındıysa boş. nextIndex(n) 0 ile n-1 arası sayı verir.</summary>
@@ -77,7 +77,7 @@ namespace Gyroslash.Round
     {
         public int BonusDamage;
         public int PowerBonusDamage;
-        public int ParryBonusDamage;
+        public int CutBonusDamage;
         public int ExtraComboMultiplier;
         public int HealEveryKills;
         public bool ForgiveFirstBlock;
@@ -104,7 +104,7 @@ namespace Gyroslash.Round
             {
                 BonusDamage = 5 * TakenCount(PerkId.SharpSteel),
                 PowerBonusDamage = 10 * TakenCount(PerkId.HeavyWrist),
-                ParryBonusDamage = 25 * TakenCount(PerkId.Riposte),
+                CutBonusDamage = 25 * TakenCount(PerkId.Riposte),
                 ExtraComboMultiplier = 2 * TakenCount(PerkId.Showman),
                 HealEveryKills = TakenCount(PerkId.BloodDebt) > 0 ? 3 : 0,
                 ForgiveFirstBlock = TakenCount(PerkId.SteadyCombo) > 0,
