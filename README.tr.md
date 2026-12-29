@@ -76,3 +76,10 @@ Klasör yapısı ve belge listesi [İngilizce README](README.md#project-layout)'
 | Latif ([@AbdullatifCengiz](https://github.com/AbdullatifCengiz)) | Arena, raunt, skor ve arayüz |
 | Enes ([@nagodyasene](https://github.com/nagodyasene)) | Telefon uygulaması: bağlantı ve kalibrasyon |
 | Alkan ([@arukandesu](https://github.com/arukandesu)) | Telefon uygulaması: sensör akışı |
+
+## Lisans
+
+Kendi kodumuz ve asset'lerimiz [MIT lisansı](LICENSE) altında. Üçüncü taraf içerik kendi lisansında kalır:
+
+- EB Garamond yazı tipi [SIL Open Font License](Assets/Resources/Hud/Fonts/LICENSE-EBGaramond.txt) altında.
+- Asset Store modelleri ve sesleri, ekran görüntülerinde ve build'lerde göründükleri yerler dahil, yayıncılarının lisansına tabidir.

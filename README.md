@@ -129,3 +129,10 @@ Made by **3A Interactive**.
 | Latif ([@AbdullatifCengiz](https://github.com/AbdullatifCengiz)) | Arena, rounds, scoring and UI |
 | Enes ([@nagodyasene](https://github.com/nagodyasene)) | Phone app: connection and calibration |
 | Alkan ([@arukandesu](https://github.com/arukandesu)) | Phone app: sensor streaming |
+
+## License
+
+Our own code and assets are under the [MIT License](LICENSE). Third-party content keeps its own terms:
+
+- The EB Garamond font is under the [SIL Open Font License](Assets/Resources/Hud/Fonts/LICENSE-EBGaramond.txt).
+- Asset Store models and sounds, including where they appear in screenshots and builds, remain under their publishers' licenses.
