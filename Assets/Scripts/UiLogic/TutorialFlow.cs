@@ -8,7 +8,15 @@ namespace Gyroslash.UiLogic
         CutRight,
         CutLeft,
         CutDown,
-        Parry,
+        CutDiagonal,
+        /// <summary>Süreli tek ok: düşmanın saldırısı.</summary>
+        Prompt,
+        /// <summary>Peş peşe üç ok; kaçan ok yeniden gelir.</summary>
+        Combo,
+        /// <summary>Bitiriş: hızlı oklar, kaçırmanın cezası yok.</summary>
+        Finisher,
+        /// <summary>Son şans: biri kaçarsa baştan.</summary>
+        LastStand,
         Done
     }
 
@@ -28,29 +36,65 @@ namespace Gyroslash.UiLogic
     {
         public const int FreeSwingsNeeded = 3;
         private const float DirectionTolerance = 45f;
-        // Oyundaki savuşturma ~34 dereceye kadar affeder; burada öğretirken biraz daha geniş.
-        private const float ParryTolerance = 40f;
-        private const float ParryAngle = 145f;
         // Başarıdan sonra kılıcı geri getirme hareketi yeni bir kesik sayılmasın.
         private const float SettleSeconds = 0.7f;
         private const float RetryPauseSeconds = 1.1f;
+        private const float ArrowGapSeconds = 0.35f;
+        /// <summary>Adımın yazısı okunsun diye ilk ok bu kadar bekler.</summary>
+        private const float ReadSeconds = 2.8f;
 
+        private static readonly float[] PromptArrows = { 135f };
+        private static readonly float[] ComboArrows = { 0f, 180f, 45f };
+        private static readonly float[] FinisherArrows = { 225f, 45f, 180f, 0f, 135f };
+        private static readonly float[] LastStandArrows = { 0f, 180f, 45f, 270f };
+
+        private readonly float _extraSeconds;
         private float _ignoreUntil;
         private float _now;
-        private float _parryStartedAt;
-        private int _parryMisses;
+        private float _opensAt;
+        private int _index;
+        private int _misses;
+
+        /// <param name="extraSeconds">Her okun süresine eklenir; fareyle savurmak daha uzun sürer.</param>
+        public TutorialFlow(float extraSeconds = 0f) => _extraSeconds = extraSeconds;
 
         public TutorialStep Step { get; private set; } = TutorialStep.FreeSwing;
         public int FreeSwings { get; private set; }
 
-        /// <summary>Savuşturma oku şu an ekranda mı?</summary>
-        public bool ParryOpen => Step == TutorialStep.Parry && _now >= _parryStartedAt;
+        private float[] Arrows
+        {
+            get
+            {
+                switch (Step)
+                {
+                    case TutorialStep.Prompt: return PromptArrows;
+                    case TutorialStep.Combo: return ComboArrows;
+                    case TutorialStep.Finisher: return FinisherArrows;
+                    case TutorialStep.LastStand: return LastStandArrows;
+                    default: return null;
+                }
+            }
+        }
 
-        /// <summary>Savuşturma süresinin geçen kısmı, 0-1.</summary>
-        public float ParryProgress => ParryOpen ? Mathf.Clamp01((_now - _parryStartedAt) / ParryWindow) : 0f;
+        /// <summary>Bu adımın okları süreli mi?</summary>
+        public bool IsTimed => Arrows != null;
+        /// <summary>Süreli ok şu an ekranda mı?</summary>
+        public bool ArrowOpen => IsTimed && _now >= _opensAt;
+        /// <summary>Okun geçen süresi, 0-1.</summary>
+        public float ArrowProgress => ArrowOpen ? Mathf.Clamp01((_now - _opensAt) / ArrowWindow) : 0f;
+        /// <summary>Kaçıncı ok, 1'den başlar.</summary>
+        public int ArrowNumber => _index + 1;
+        public int ArrowCount => IsTimed ? Arrows.Length : 0;
 
         /// <summary>Kaçırdıkça süre uzar, kimse eğitimde takılıp kalmasın.</summary>
-        public float ParryWindow => 2.4f + 1.2f * Mathf.Min(_parryMisses, 3);
+        public float ArrowWindow
+        {
+            get
+            {
+                var window = Step == TutorialStep.Prompt ? 2.2f : Step == TutorialStep.Combo ? 1.7f : Step == TutorialStep.Finisher ? 1.2f : 1.1f;
+                return window + _extraSeconds + 0.4f * Mathf.Min(_misses, 5);
+            }
+        }
 
         /// <summary>Bu adımda gösterilecek ok; yönsüz adımlarda null.</summary>
         public float? TargetAngle
@@ -62,19 +106,25 @@ namespace Gyroslash.UiLogic
                     case TutorialStep.CutRight: return 0f;
                     case TutorialStep.CutLeft: return 180f;
                     case TutorialStep.CutDown: return 270f;
-                    case TutorialStep.Parry: return ParryAngle;
-                    default: return null;
+                    case TutorialStep.CutDiagonal: return 135f;
+                    default: return IsTimed ? Arrows[_index] : (float?)null;
                 }
             }
         }
 
-        /// <returns>Savuşturma süresi bu adımda dolduysa true.</returns>
+        /// <returns>Okun süresi bu adımda dolduysa true. Bitirişin son okuysa adım da ilerlemiştir.</returns>
         public bool Tick(float dt)
         {
             _now += dt;
-            if (!ParryOpen || ParryProgress < 1f) return false;
-            _parryMisses++;
-            _parryStartedAt = _now + RetryPauseSeconds;
+            if (!ArrowOpen || ArrowProgress < 1f) return false;
+            if (Step == TutorialStep.Finisher)
+            {
+                NextArrow();
+                return true;
+            }
+            _misses++;
+            if (Step == TutorialStep.LastStand) _index = 0;
+            _opensAt = _now + RetryPauseSeconds;
             return true;
         }
 
@@ -90,21 +140,35 @@ namespace Gyroslash.UiLogic
                 return TutorialFeedback.StepDone;
             }
 
-            if (Step == TutorialStep.Parry && !ParryOpen) return TutorialFeedback.None;
-
-            var tolerance = Step == TutorialStep.Parry ? ParryTolerance : DirectionTolerance;
-            if (Mathf.Abs(Mathf.DeltaAngle(swingAngle, TargetAngle.Value)) > tolerance)
+            if (IsTimed && !ArrowOpen) return TutorialFeedback.None;
+            if (Mathf.Abs(Mathf.DeltaAngle(swingAngle, TargetAngle.Value)) > DirectionTolerance)
                 return TutorialFeedback.WrongDirection;
 
+            if (IsTimed) return NextArrow() ? TutorialFeedback.StepDone : TutorialFeedback.Progress;
             Advance();
             return TutorialFeedback.StepDone;
+        }
+
+        /// <returns>Adım bittiyse true.</returns>
+        private bool NextArrow()
+        {
+            if (_index + 1 >= Arrows.Length)
+            {
+                Advance();
+                return true;
+            }
+            _index++;
+            _opensAt = _now + ArrowGapSeconds;
+            return false;
         }
 
         private void Advance()
         {
             Step++;
+            _index = 0;
+            _misses = 0;
             _ignoreUntil = _now + SettleSeconds;
-            if (Step == TutorialStep.Parry) _parryStartedAt = _now + 2.2f;
+            _opensAt = _now + ReadSeconds;
         }
     }
 }

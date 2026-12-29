@@ -7,7 +7,7 @@ Gövde uzaklık alanından (SDF) çıkar: kaslar yumuşak birleşir, sonra az ü
 giydirildiği için gövdeye tam oturur. Oyunun aradığı adlar:
   - A1_/A2_/A3_ ile başlayanlar: Savaşçı / Zırhlı Gladyatör / Şampiyon (EnemyCombatTelegraph.ApplyArmorTier)
   - Beard: miğferi kapalı olan A2'de gizlenir
-  - Kemik adları Unity'nin Humanoid eşlemesiyle aynı; poz verilen kemikler EnemyVisual, EnemyStance, EnemySteps'te
+  - Kemik adları Unity'nin Humanoid eşlemesiyle aynı; poz verilen kemikler EnemyVisual ve EnemyStance'te
 """
 import math
 import os

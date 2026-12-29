@@ -68,7 +68,9 @@ namespace Gyroslash.Round
             if (_round == null) return;
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
-            _round.ParryResolved += OnParry;
+            _round.PromptCut += OnPromptCut;
+            _round.PlayerStruck += OnStruck;
+            _round.EnemyFell += KnockOut;
         }
 
         private void OnDestroy()
@@ -76,22 +78,21 @@ namespace Gyroslash.Round
             if (_round == null) return;
             _round.SpecialHitTriggered -= OnSpecialHit;
             _round.ResultApplied -= OnResult;
-            _round.ParryResolved -= OnParry;
+            _round.PromptCut -= OnPromptCut;
+            _round.PlayerStruck -= OnStruck;
+            _round.EnemyFell -= KnockOut;
         }
 
         private void OnSpecialHit(bool power, bool guardBreak) => _powerFrame = Time.frameCount;
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
-            if (defeated) KnockOut();
-            else if (result.Outcome == CombatOutcome.Hit) _heat.Add(_powerFrame == Time.frameCount ? 0.18f : 0.11f);
+            if (result.Outcome == CombatOutcome.Hit) _heat.Add(_powerFrame == Time.frameCount ? 0.18f : 0.11f);
         }
 
-        private void OnParry(bool success, int points, bool defeated)
-        {
-            _heat.Add(success ? 0.30f : -0.35f);
-            if (defeated) KnockOut();
-        }
+        private void OnPromptCut(QteKind kind, float angle, int points) => _heat.Add(kind == QteKind.Attack ? 0.30f : 0.12f);
+
+        private void OnStruck(StrikeReport report) => _heat.Add(-0.35f);
 
         private void KnockOut()
         {
@@ -128,7 +129,7 @@ namespace Gyroslash.Round
             Fade(4, mix.tension, dt);
 
             var slow = Time.timeScale > 0f && Time.timeScale < 0.9f && CombatImpactFx.IsSlowMotion;
-            var cutoff = _round != null && _round.IsPlayerStunned ? 520f : slow ? 1100f : OpenCutoff;
+            var cutoff = running && model.InLastStand ? 520f : slow ? 1100f : OpenCutoff;
             var closing = cutoff < _filter.cutoffFrequency;
             var k = 1f - Mathf.Exp(-(closing ? 14f : 4f) * dt);
             _filter.cutoffFrequency = Mathf.Exp(Mathf.Lerp(Mathf.Log(_filter.cutoffFrequency), Mathf.Log(cutoff), k));

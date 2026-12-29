@@ -46,7 +46,9 @@ namespace Gyroslash.Round
             {
                 var report = _report;
                 report.Defeats = _round.Model.Defeats;
-                report.Parries = _round.Model.Parries;
+                report.Cuts = _round.Model.Cuts;
+                report.FinisherCuts = _round.Model.FinisherCuts;
+                report.PerfectFinishes = _round.Model.PerfectFinishes;
                 report.BestCombo = _round.Model.BestCombo;
                 return report;
             }
@@ -83,7 +85,6 @@ namespace Gyroslash.Round
             CombatInputGate.Suspend(Blocker);
             _round.FightEnded += OnFightEnded;
             _round.HealthChanged += OnHealthChanged;
-            _round.PlayerStruck += OnPlayerStruck;
             _round.SpecialHitTriggered += OnSpecialHit;
         }
 
@@ -95,7 +96,6 @@ namespace Gyroslash.Round
             if (_round == null) return;
             _round.FightEnded -= OnFightEnded;
             _round.HealthChanged -= OnHealthChanged;
-            _round.PlayerStruck -= OnPlayerStruck;
             _round.SpecialHitTriggered -= OnSpecialHit;
         }
 
@@ -223,11 +223,7 @@ namespace Gyroslash.Round
             LeaveTownFor(FlowState.Training, () =>
             {
                 CombatInputGate.Release(Blocker);
-                TutorialScreen.Ensure(gameObject).Open(result =>
-                {
-                    if (result != TutorialResult.PhoneLost) UiPreferences.MarkTutorialSeen();
-                    OpenTown();
-                });
+                TutorialScreen.Ensure(gameObject).Open(_ => OpenTown());
             });
             return true;
         }
@@ -271,8 +267,10 @@ namespace Gyroslash.Round
 
         private void KeepWounds()
         {
-            if (State == FlowState.Fight && _round.Model.State == RoundState.Running)
-                StorySession.Current.Flee(_round.Player.Health);
+            if (State != FlowState.Fight || _round.Model.State != RoundState.Running) return;
+            // Son şansın ortasında kaçmak ölümü silmesin.
+            if (_round.Model.InLastStand) StorySession.LoadCheckpoint();
+            else StorySession.Current.Flee(_round.Player.Health);
         }
 
         /// <summary>Dövüşten kaçar: ödül yok, yaralar kalır, dövüş yerinde bekler.</summary>
@@ -293,11 +291,6 @@ namespace Gyroslash.Round
         private void OnHealthChanged(int health, int delta)
         {
             if (delta < 0) _report.DamageTaken -= delta;
-        }
-
-        private void OnPlayerStruck(StrikeReport strike)
-        {
-            if (strike.Result == StrikeResult.PerfectParried) _report.PerfectParries++;
         }
 
         private void OnSpecialHit(bool power, bool guardBreak)

@@ -5,6 +5,9 @@ namespace Gyroslash.Round
 {
     public class RoundAudio : MonoBehaviour
     {
+        /// <summary>Bu kadar ve üstü can götüren darbe kulakla da ağır duyulur.</summary>
+        private const int HeavyDamage = 20;
+
         private static RoundAudio _instance;
 
         public RoundManager round;
@@ -43,9 +46,8 @@ namespace Gyroslash.Round
         private AudioSource _crowdSource;
         private int _startCount;
         private int _powerFrame = -1;
-        private int _perfectFrame = -1;
         private float _crowdLevel = 0.5f;
-        private EnemyCombatTelegraph _telegraph;
+        private QteRunner _qte;
         private int _lastCountdownSecond;
         private float _lastWeakAudioAt = -10f;
         private bool _hadLockedSector;
@@ -99,17 +101,19 @@ namespace Gyroslash.Round
             }
             if (round == null) round = FindAnyObjectByType<RoundManager>();
             _arena = FindAnyObjectByType<ArenaEnvironment>();
-            _telegraph = FindAnyObjectByType<EnemyCombatTelegraph>();
-            if (_telegraph != null)
+            _qte = FindAnyObjectByType<QteRunner>();
+            if (_qte != null)
             {
-                _telegraph.CounterStarted += OnCounterStarted;
-                _telegraph.CounterRedirected += OnRedirect;
-                _telegraph.PerfectParried += OnPerfectParry;
+                _qte.Opened += OnPromptOpened;
+                _qte.Missed += OnPromptMissed;
             }
             if (round == null) return;
             round.ResultApplied += OnResult;
             round.RoundFinished += OnRoundFinished;
-            round.ParryResolved += OnParryResolved;
+            round.PromptCut += OnPromptCut;
+            round.EnemyFell += KnockOut;
+            round.LastStandStarted += OnLastStand;
+            round.LastStandEnded += OnLastStandEnded;
             round.SpecialHitTriggered += OnSpecialHit;
             round.WeakSwingRejected += OnWeakSwing;
             round.HealthChanged += OnHealth;
@@ -163,16 +167,18 @@ namespace Gyroslash.Round
         {
             AudioPreferences.Changed -= ApplyAudioVolumes;
             if (_instance == this) _instance = null;
-            if (_telegraph != null)
+            if (_qte != null)
             {
-                _telegraph.CounterStarted -= OnCounterStarted;
-                _telegraph.CounterRedirected -= OnRedirect;
-                _telegraph.PerfectParried -= OnPerfectParry;
+                _qte.Opened -= OnPromptOpened;
+                _qte.Missed -= OnPromptMissed;
             }
             if (round == null) return;
             round.ResultApplied -= OnResult;
             round.RoundFinished -= OnRoundFinished;
-            round.ParryResolved -= OnParryResolved;
+            round.PromptCut -= OnPromptCut;
+            round.EnemyFell -= KnockOut;
+            round.LastStandStarted -= OnLastStand;
+            round.LastStandEnded -= OnLastStandEnded;
             round.SpecialHitTriggered -= OnSpecialHit;
             round.WeakSwingRejected -= OnWeakSwing;
             round.HealthChanged -= OnHealth;
@@ -180,12 +186,12 @@ namespace Gyroslash.Round
             round.OvertimeStarted -= OnOvertime;
         }
 
-        /// <summary>Tribün uğultusu coşkuyla kabarır; ağır çekimde ve sersemken geri çekilir.</summary>
+        /// <summary>Tribün uğultusu coşkuyla kabarır; oyuncunun son şansında nefesini tutar.</summary>
         private void SwellCrowd()
         {
             var excitement = _arena != null ? Mathf.Clamp(_arena.CrowdExcitement, 0f, 1.5f) : 0f;
             var target = 0.45f + 0.65f * excitement;
-            if (round != null && round.IsPlayerStunned) target *= 0.35f;
+            if (round != null && round.Model != null && round.Model.InLastStand) target *= 0.35f;
             _crowdLevel = Mathf.Lerp(_crowdLevel, target, 1f - Mathf.Exp(-(target > _crowdLevel ? 7f : 1.6f) * Time.unscaledDeltaTime));
             _ambienceSource.pitch = 1f + 0.05f * excitement;
             ApplyAudioVolumes();
@@ -235,15 +241,9 @@ namespace Gyroslash.Round
             _instance._uiSource.PlayOneShot(_instance._cameraSwoop, _instance.volume * 0.60f);
         }
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
             var power = _powerFrame == Time.frameCount;
-            if (defeated)
-            {
-                KnockOut();
-                return;
-            }
-
             if (result.Outcome == CombatOutcome.Blocked) Thump(_impactLight, 0.35f);
             if (result.Outcome != CombatOutcome.Hit) return;
 
@@ -302,16 +302,10 @@ namespace Gyroslash.Round
 
         private void OnStruck(StrikeReport report)
         {
-            if (report.Result == StrikeResult.Blocked)
-            {
-                Thump(report.Strike.Heavy ? _impactHeavy : _impactLight, 0.9f);
-                Play(_eventSource, _weakSwing, 0.5f);
-            }
-            else if (report.Result == StrikeResult.GuardBroken)
-            {
-                Play(_eventSource, _guardBreak, 1f);
-                Crowd(_crowdGasp, 0.9f);
-            }
+            var heavy = report.Damage >= HeavyDamage;
+            Play(_eventSource, _parryFail, heavy ? 1f : 0.7f);
+            Thump(heavy ? _koBoom : _impactHeavy, heavy ? 0.9f : 0.7f);
+            if (heavy || report.Downed) Crowd(_crowdGasp, 0.9f);
         }
 
         private void OnOvertime()
@@ -321,15 +315,6 @@ namespace Gyroslash.Round
             Crowd(_crowdGasp, 0.7f);
         }
 
-        // ParryResolved'dan hemen önce gelir.
-        private void OnPerfectParry() => _perfectFrame = Time.frameCount;
-
-        private void OnRedirect(string _)
-        {
-            _comboSource.pitch = 1.3f;     // ilk uyarıdan ayrılsın
-            Play(_comboSource, _parryWarn, 1f);
-        }
-
         private void OnWeakSwing()
         {
             if (Time.unscaledTime - _lastWeakAudioAt < 0.6f) return;
@@ -337,30 +322,35 @@ namespace Gyroslash.Round
             if (_weakSwing != null) _eventSource.PlayOneShot(_weakSwing, volume * 0.70f);
         }
 
-        private void OnCounterStarted(string _)
+        /// <summary>Ok çıktı. Dizide ilerledikçe tizleşir: kaçıncı okta olduğun kulakla da duyulsun.</summary>
+        private void OnPromptOpened()
         {
-            if (_parryWarn != null) _eventSource.PlayOneShot(_parryWarn, volume);
+            _comboSource.pitch = _qte.Kind == QteKind.LastStand ? 1.25f : 1f + 0.05f * Mathf.Min(_qte.Number - 1, 8);
+            Play(_comboSource, _parryWarn, 1f);
         }
 
-        private void OnParryResolved(bool success, int points, bool defeated)
+        private void OnPromptMissed(QteKind kind) => Play(_eventSource, _weakSwing, 0.8f);
+
+        private void OnPromptCut(QteKind kind, float angle, int points)
         {
-            if (success)
-            {
-                Play(_eventSource, _parrySuccess, 1f);
-                if (defeated)
-                {
-                    KnockOut();
-                    return;
-                }
-                Thump(_impactHeavy, 0.7f);
-                var perfect = _perfectFrame == Time.frameCount;
-                if (perfect) Play(_eventSource, _gong, 0.55f);
-                Crowd(perfect ? _crowdRoar : _crowdOle, 0.8f, perfect ? 1.05f : 0.95f);
-                return;
-            }
-            Play(_eventSource, _parryFail, 0.95f);
-            Thump(_impactHeavy, 1f);
-            Crowd(_crowdGasp, 0.9f);
+            Play(_eventSource, _parrySuccess, kind == QteKind.Attack ? 1f : 0.7f);
+            Thump(_impactHeavy, 0.7f);
+            if (kind == QteKind.Attack) Crowd(_crowdOle, 0.7f, 0.95f);
+            else if (kind == QteKind.Finisher) Crowd(_crowdOle, 0.45f, 1f + 0.03f * _qte.Number);
+        }
+
+        private void OnLastStand()
+        {
+            _impactSource.pitch = 0.8f;
+            Play(_impactSource, _koBoom, 1f);
+            Crowd(_crowdGasp, 1f, 0.9f);
+        }
+
+        private void OnLastStandEnded(bool survived)
+        {
+            if (!survived) return;
+            Play(_eventSource, _gong, 0.8f);
+            Crowd(_crowdRoar, 1f, 1.05f);
         }
 
         private AudioSource CreateSource(bool ignorePause)

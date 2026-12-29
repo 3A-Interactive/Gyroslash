@@ -9,6 +9,7 @@ namespace Gyroslash.Round
     /// <summary>
     /// Dövüşteki bütün yazılar tek satırda, düşmanın çubuklarının altında: vuruşun sonucu, haberler ve öğretilen
     /// hareket. Aynı anda biri görünür (MessageQueue); boşken sıradaki dersin ipucu durur (FightLessons).
+    /// Ekranda ok varken satır susar: okunacak tek yazı okun kendi yazısı olsun (RoundHud).
     /// </summary>
     public sealed class FightMessageHud : MonoBehaviour
     {
@@ -23,6 +24,7 @@ namespace Gyroslash.Round
         private FightLessons _lessons;
         private RoundManager _round;
         private EnemyCombatTelegraph _telegraph;
+        private QteRunner _qte;
         private PhoneReceiver _receiver;
         private PauseMenu _pauseMenu;
         private CanvasScaler _scaler;
@@ -56,6 +58,7 @@ namespace Gyroslash.Round
         {
             _round = GetComponent<RoundManager>();
             _telegraph = FindAnyObjectByType<EnemyCombatTelegraph>();
+            _qte = FindAnyObjectByType<QteRunner>();
             _receiver = FindAnyObjectByType<PhoneReceiver>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             _lessons = new FightLessons(UiPreferences.Lessons);
@@ -63,19 +66,29 @@ namespace Gyroslash.Round
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
             _round.WeakSwingRejected += OnWeakSwing;
-            _round.ParryResolved += OnParry;
+            _round.PromptCut += OnPromptCut;
+            _round.EnemyDowned += OnEnemyDowned;
+            _round.EnemyFell += OnEnemyFell;
+            _round.LastStandStarted += OnLastStand;
+            _round.LastStandEnded += OnLastStandEnded;
             _round.PlayerStruck += OnStruck;
             _round.OvertimeStarted += OnOvertime;
+            if (_telegraph != null) _telegraph.BossPhaseChanged += OnBossPhase;
         }
 
         private void OnDestroy()
         {
             UiPreferences.Changed -= ApplyScale;
+            if (_telegraph != null) _telegraph.BossPhaseChanged -= OnBossPhase;
             if (_round == null) return;
             _round.SpecialHitTriggered -= OnSpecialHit;
             _round.ResultApplied -= OnResult;
             _round.WeakSwingRejected -= OnWeakSwing;
-            _round.ParryResolved -= OnParry;
+            _round.PromptCut -= OnPromptCut;
+            _round.EnemyDowned -= OnEnemyDowned;
+            _round.EnemyFell -= OnEnemyFell;
+            _round.LastStandStarted -= OnLastStand;
+            _round.LastStandEnded -= OnLastStandEnded;
             _round.PlayerStruck -= OnStruck;
             _round.OvertimeStarted -= OnOvertime;
         }
@@ -93,14 +106,13 @@ namespace Gyroslash.Round
             _queue.Post("Gardı kırıldı, şimdi vur!", MessageTone.Good, MessageKind.Urgent);
         }
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
             switch (result.Outcome)
             {
                 case CombatOutcome.Hit:
                     Learn(FightLesson.Strike);
-                    if (defeated) TellDefeat();
-                    else if (_guardBreakFrame != Time.frameCount)
+                    if (_guardBreakFrame != Time.frameCount)
                     {
                         var combo = _round.Model.Combo;
                         var word = _powerFrame == Time.frameCount ? "Güçlü kesik!" : "İsabet!";
@@ -108,7 +120,7 @@ namespace Gyroslash.Round
                     }
                     break;
                 case CombatOutcome.Blocked:
-                    _queue.Post("Kalkanına çarptı", MessageTone.Guard, MessageKind.Result);
+                    _queue.Post("Gardına çarptı", MessageTone.Guard, MessageKind.Result);
                     break;
                 case CombatOutcome.Missed:
                     _queue.Post("Iskaladın", MessageTone.Neutral, MessageKind.Result);
@@ -123,47 +135,36 @@ namespace Gyroslash.Round
             _queue.Post("Daha geniş savur", MessageTone.Neutral, MessageKind.Result);
         }
 
-        private void OnParry(bool success, int points, bool defeated)
+        private void OnPromptCut(QteKind kind, float angle, int points)
         {
-            if (success && defeated) TellDefeat();
+            if (kind != QteKind.Attack) return;
+            Learn(FightLesson.Cut);
+            if (_telegraph != null && _telegraph.IsStaggered) _queue.Post("Sersemledi, vur!", MessageTone.Good, MessageKind.Result);
         }
 
         private void OnStruck(StrikeReport report)
         {
-            switch (report.Result)
-            {
-                case StrikeResult.Hit:
-                    _queue.Post("Vuruldun!", MessageTone.Bad, MessageKind.Result);
-                    break;
-                case StrikeResult.Critical:
-                    _queue.Post("Gardın açıktı, ağır yedin!", MessageTone.Bad, MessageKind.Urgent);
-                    break;
-                case StrikeResult.GuardBroken:
-                    _queue.Post("Gardın kırıldı, geri kaç!", MessageTone.Bad, MessageKind.Urgent);
-                    break;
-                case StrikeResult.Blocked:
-                    Learn(FightLesson.Block);
-                    _queue.Post("Blokladın", MessageTone.Guard, MessageKind.Result);
-                    break;
-                case StrikeResult.Evaded:
-                    Learn(FightLesson.Evade);
-                    _queue.Post("Kaçtın!", MessageTone.Good, MessageKind.Result);
-                    break;
-                case StrikeResult.Parried:
-                case StrikeResult.PerfectParried:
-                    Learn(FightLesson.Parry);
-                    _queue.Post(report.Result == StrikeResult.Parried ? "Savuşturdun!" : "Kusursuz savuşturma!", MessageTone.Good, MessageKind.Result);
-                    break;
-            }
+            if (!report.Downed) _queue.Post(report.Damage >= 20 ? "Fena yedin!" : "Vuruldun!", MessageTone.Bad, MessageKind.Result);
         }
 
-        private void OnOvertime() => _queue.Post("Süre doldu, canın azaldı!", MessageTone.Bad, MessageKind.Notice);
+        private void OnEnemyDowned() => _queue.Post("Bitir onu!", MessageTone.Good, MessageKind.Urgent);
 
-        private void TellDefeat()
+        private void OnEnemyFell()
         {
             var left = _round.Model.TargetDefeats - _round.Model.Defeats;
             _queue.Post(left > 0 ? $"Düştü! {left} kişi kaldı" : "Düştü!", MessageTone.Good, MessageKind.Urgent);
         }
+
+        private void OnLastStand() => _queue.Post("Ölüyorsun! Hepsini tuttur, ayağa kalk", MessageTone.Bad, MessageKind.Urgent);
+
+        private void OnLastStandEnded(bool survived)
+        {
+            if (survived) _queue.Post("Ayağa kalktın!", MessageTone.Good, MessageKind.Urgent);
+        }
+
+        private void OnBossPhase() => _queue.Post($"{_round.EnemyTitle} tarz değiştirdi!", MessageTone.Bad, MessageKind.Urgent);
+
+        private void OnOvertime() => _queue.Post("Süre doldu, canın azaldı!", MessageTone.Bad, MessageKind.Notice);
 
         private void Learn(FightLesson lesson)
         {
@@ -203,9 +204,6 @@ namespace Gyroslash.Round
             var known = _lessons.Learned;
             // Dövüşün adı ekrandayken ders süresi işlemesin.
             if (_queue.Current == null || _queue.Current.Kind == MessageKind.Result) _lessons.Tick(dt);
-            var movement = PlayerMovement.Instance;
-            if (movement != null && _lessons.Walk(movement.PlayerVelocity.magnitude * Time.deltaTime))
-                _queue.Post("Güzel, böyle yürürsün", MessageTone.Good, MessageKind.Notice);
             if (_lessons.Learned != known) UiPreferences.SaveLessons(_lessons.Learned);
 
             var strategy = _round.defense != null ? _round.defense.AdaptiveStrategy : null;
@@ -216,6 +214,11 @@ namespace Gyroslash.Round
 
         private void Draw()
         {
+            if (_qte != null && (_qte.IsOpen || (_qte.IsSequenceRunning && _qte.Number > 0)))
+            {
+                _group.alpha = 0f;
+                return;
+            }
             var message = _queue.Current;
             if (message != null)
             {
@@ -247,11 +250,8 @@ namespace Gyroslash.Round
             var phone = _receiver != null && _receiver.HasRealPhone;
             switch (lesson)
             {
-                case FightLesson.Move: return phone ? "Başparmağınla joystick'i geri çek: geri yürürsün" : "S tuşuna basılı tut: geri yürürsün";
                 case FightLesson.Strike: return phone ? "Şimdi telefonu geniş savur, düşmana vur" : "Şimdi sol tıkla, düşmana vur";
-                case FightLesson.Block: return "Ok çıkınca kılıcını okun gösterdiği yöne tut: bloklarsın";
-                case FightLesson.Evade: return phone ? "Vuruş gelirken joystick'i geri çek: kaçarsın" : "Vuruş gelirken S'ye bas: kaçarsın";
-                default: return "Ok kızarınca okun yönüne savur: savuşturursun";
+                default: return "Saldırınca ok çıkar: süre bitmeden o yöne savur";
             }
         }
 

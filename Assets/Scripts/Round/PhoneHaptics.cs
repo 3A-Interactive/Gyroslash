@@ -29,7 +29,8 @@ namespace Gyroslash.Round
             if (_round == null) return;
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
-            _round.ParryResolved += OnParry;
+            _round.PromptCut += OnPromptCut;
+            _round.EnemyFell += OnEnemyFell;
             _round.PlayerStruck += OnStruck;
         }
 
@@ -38,28 +39,25 @@ namespace Gyroslash.Round
             if (_round == null) return;
             _round.SpecialHitTriggered -= OnSpecialHit;
             _round.ResultApplied -= OnResult;
-            _round.ParryResolved -= OnParry;
+            _round.PromptCut -= OnPromptCut;
+            _round.EnemyFell -= OnEnemyFell;
             _round.PlayerStruck -= OnStruck;
         }
 
         private void OnSpecialHit(bool isPower, bool isGuardBreak) =>
             _queue.Add(isGuardBreak ? HapticKind.GuardBreak : HapticKind.PowerHit);
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
-            if (defeated) _queue.Add(HapticKind.KnockOut);
-            else if (result.Outcome == CombatOutcome.Hit) _queue.Add(HapticKind.Hit);
+            if (result.Outcome == CombatOutcome.Hit) _queue.Add(HapticKind.Hit);
             else if (result.Outcome == CombatOutcome.Blocked) _queue.Add(HapticKind.Block);
         }
 
-        private void OnParry(bool success, int points, bool defeated) =>
-            _queue.Add(!success ? HapticKind.PlayerHit : defeated ? HapticKind.KnockOut : HapticKind.Parry);
+        private void OnPromptCut(QteKind kind, float angle, int points) => _queue.Add(HapticKind.Cut);
 
-        private void OnStruck(StrikeReport report)
-        {
-            if (report.Result == StrikeResult.Blocked) _queue.Add(HapticKind.Block);
-            else if (report.Result == StrikeResult.GuardBroken) _queue.Add(HapticKind.GuardBreak);
-        }
+        private void OnEnemyFell() => _queue.Add(HapticKind.KnockOut);
+
+        private void OnStruck(StrikeReport report) => _queue.Add(HapticKind.PlayerHit);
 
         // Karenin bütün olayları toplandıktan sonra, aynı kare içinde.
         private void LateUpdate()

@@ -23,7 +23,6 @@ namespace Gyroslash.Round
         private Quaternion _modelRestRot = Quaternion.identity;
         private Vector3 _recoilOffset;
         private Vector3 _recoilEuler;
-        private Vector3 _stunOffset;
         // Bıçak kılıç objesinin +Z'si boyunca uzanır.
         private const float BladeStart = 0.30f;
         private const float BladeTip = 0.94f;
@@ -76,7 +75,7 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied += OnResult;
-                round.ParryResolved += OnParryResolved;
+                round.PromptCut += OnPromptCut;
             }
         }
 
@@ -85,7 +84,7 @@ namespace Gyroslash.Round
             if (round != null)
             {
                 round.ResultApplied -= OnResult;
-                round.ParryResolved -= OnParryResolved;
+                round.PromptCut -= OnPromptCut;
             }
             if (_trailMaterial != null) Destroy(_trailMaterial);
             if (_trailMesh != null) Destroy(_trailMesh);
@@ -93,18 +92,11 @@ namespace Gyroslash.Round
 
         private void Update()
         {
-            var stunned = round != null && round.IsPlayerStunned;
-            UpdateFlame(stunned);
+            UpdateFlame();
 
             if (_swordModel == null) return;
 
             var dt = Time.deltaTime;
-            var targetStun = stunned
-                ? new Vector3(Mathf.Sin(Time.time * 34f) * 0.025f, -0.14f, -0.10f)
-                : Vector3.zero;
-            _stunOffset = Vector3.Lerp(_stunOffset, targetStun, 1f - Mathf.Exp(-(stunned ? 18f : 12f) * dt));
-            if (!stunned && _stunOffset.sqrMagnitude < 0.000004f) _stunOffset = Vector3.zero;
-
             if (_recoilOffset.sqrMagnitude > 0.000001f)
             {
                 _recoilOffset = Vector3.Lerp(_recoilOffset, Vector3.zero, 1f - Mathf.Exp(-18f * dt));
@@ -118,23 +110,22 @@ namespace Gyroslash.Round
             }
 
             // Canlı takipte kılıç kendi kendine oynamasın, elden kopuk duruyor.
-            var idleBob = stunned || (_sword != null && _sword.HasLiveData)
+            var idleBob = _sword != null && _sword.HasLiveData
                 ? Vector3.zero
                 : new Vector3(0f, Mathf.Sin(Time.time * 1.8f) * 0.006f, 0f);
-            _swordModel.localPosition = _modelRestPos + idleBob + _recoilOffset + _stunOffset;
+            _swordModel.localPosition = _modelRestPos + idleBob + _recoilOffset;
 
-            var stunRoll = stunned ? Quaternion.Euler(14f, 0f, -18f) : Quaternion.identity;
-            _swordModel.localRotation = _modelRestRot * stunRoll * Quaternion.Euler(_recoilEuler);
+            _swordModel.localRotation = _modelRestRot * Quaternion.Euler(_recoilEuler);
         }
 
         private void LateUpdate()
         {
             if (_trailMesh != null && _detector != null)
-                UpdateTrail(round != null && round.IsPlayerStunned);
+                UpdateTrail();
         }
 
         /// <summary>İz savurmanın hızını gösterir: "Güçlü Kesik" hızında beyazlaşır, kılıç yanıyorsa ateş rengine döner.</summary>
-        private void UpdateTrail(bool stunned)
+        private void UpdateTrail()
         {
             var swingMode = _swing != null && _swing.IsModeActive;
             var cutting = swingMode
@@ -150,7 +141,7 @@ namespace Gyroslash.Round
             if (Time.deltaTime > 0f)
             {
                 var sword = _sword.transform;
-                _trail.Step(now, cutting && !stunned,
+                _trail.Step(now, cutting,
                     sword.TransformPoint(0f, 0f, TrailStart), sword.TransformPoint(0f, 0f, BladeTip));
             }
             _trailRenderer.enabled = _trail.SampleCount > 1;
@@ -178,12 +169,12 @@ namespace Gyroslash.Round
         }
 
         /// <summary>4. komboda tutuşur, kombo uzadıkça büyür, kombo bozulunca söner.</summary>
-        private void UpdateFlame(bool stunned)
+        private void UpdateFlame()
         {
             if (_flame == null) return;
             var model = round != null ? round.Model : null;
             var running = model != null && model.State == RoundState.Running;
-            var target = running && !stunned ? FightHeat.Flame(model.Combo) : 0f;
+            var target = running ? FightHeat.Flame(model.Combo) : 0f;
             if (target > 0f != _burning)
             {
                 _burning = target > 0f;
@@ -199,7 +190,7 @@ namespace Gyroslash.Round
             _flameLight.enabled = _flameLevel > 0.01f;
         }
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
             // Savurma modunda sekmeyi animasyonun kendisi oynatır.
             if (_swing != null && _swing.IsModeActive) return;
@@ -210,9 +201,9 @@ namespace Gyroslash.Round
             }
         }
 
-        private void OnParryResolved(bool success, int points, bool defeated)
+        private void OnPromptCut(QteKind kind, float angle, int points)
         {
-            if (success && _swordModel != null)
+            if (_swordModel != null)
             {
                 _recoilOffset = new Vector3(0f, 0.045f, -0.15f);
                 _recoilEuler = new Vector3(-22f, -12f, 24f);

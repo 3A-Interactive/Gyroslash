@@ -38,6 +38,12 @@ namespace Gyroslash.Round
     /// <summary>Bir dövüşün kuralları: can, skor, kombo, hedef, süre.</summary>
     public sealed class RoundModel
     {
+        /// <summary>Son şansı tutturan bu kadar canla kalkar.</summary>
+        public const float ReviveShare = 0.4f;
+        /// <summary>Hiç kaçırmadan bitirmek bu kadar can verir.</summary>
+        public const float PerfectFinishHealShare = 0.1f;
+        private const int PointsPerFinisherCut = 100;
+
         private readonly RoundSettings _settings;
         private bool _blockForgiven;
         private int _killsSinceHeal;
@@ -64,9 +70,9 @@ namespace Gyroslash.Round
         public int Combo { get; private set; }
         /// <summary>Bu dövüşün en yüksek kombosu.</summary>
         public int BestCombo { get; private set; }
-        /// <summary>Ekipmandan gelen değerler. Can ve gard koşu başlarken okunur, hasar her vuruşta.</summary>
+        /// <summary>Ekipmandan gelen değerler. Can koşu başlarken okunur, hasar her vuruşta.</summary>
         public PlayerCombatStats Stats { get; set; }
-        /// <summary>Oyuncunun canı ve gardı.</summary>
+        /// <summary>Oyuncunun canı.</summary>
         public PlayerVitals Player { get; }
 
         // Bu rauntun sayaçları.
@@ -74,8 +80,19 @@ namespace Gyroslash.Round
         public int Hits { get; private set; }
         public int Blocks { get; private set; }
         public int Misses { get; private set; }
-        public int Parries { get; private set; }
-        /// <summary>Bu rauntta savunulamayan vuruş ve dolan süre sayısı.</summary>
+        /// <summary>Düşman saldırırken tutturulan ok.</summary>
+        public int Cuts { get; private set; }
+        /// <summary>Bitirişlerde tutturulan ok.</summary>
+        public int FinisherCuts { get; private set; }
+        /// <summary>Hiç ok kaçırmadan bitirilen düşman.</summary>
+        public int PerfectFinishes { get; private set; }
+        /// <summary>Bu dövüşte son şansla kaç kez ayağa kalktı.</summary>
+        public int Revives { get; private set; }
+        /// <summary>Canı bitti, son şansın okları bekleniyor. Süre ve vuruşlar durur.</summary>
+        public bool InLastStand { get; private set; }
+        /// <summary>Düşmanın canı bitti ama daha düşmedi: bitiriş okları sürüyor.</summary>
+        public bool EnemyDowned { get; private set; }
+        /// <summary>Bu rauntta yenen vuruş ve dolan süre sayısı.</summary>
         public int HitsTaken { get; private set; }
 
         public int EnemyHealth { get; private set; }
@@ -103,14 +120,12 @@ namespace Gyroslash.Round
         private void BeginRound(RoundPlan plan)
         {
             Plan = plan;
-            Player.RefillGuard();
             RoundNumber = plan.RoundNumber;
             State = RoundState.Running;
             Outcome = RoundOutcome.None;
             StartCount++;
             ClearRoundCounters();
-            EnemyMaxHealth = Math.Max(1, plan.EnemyHealth);
-            EnemyHealth = EnemyMaxHealth;
+            BringEnemy();
             TimeRemaining = Math.Max(0f, plan.DurationSeconds);
         }
 
@@ -136,15 +151,20 @@ namespace Gyroslash.Round
             Hits = 0;
             Blocks = 0;
             Misses = 0;
-            Parries = 0;
+            Cuts = 0;
+            FinisherCuts = 0;
+            PerfectFinishes = 0;
+            Revives = 0;
+            InLastStand = false;
+            EnemyDowned = false;
             HitsTaken = 0;
             _blockForgiven = false;
         }
 
-        /// <summary>Temasın sonucunu işler. Düşman düştüyse true. damageScale: sıyıran darbe için 1'den küçük.</summary>
-        public bool Resolve(CombatOutcome outcome, int bonusDamage = 0, int bonusPoints = 0, float damageScale = 1f)
+        /// <summary>Temasın sonucunu işler. Düşmanın canı bittiyse true; sırada bitiriş ve FinishEnemy var.</summary>
+        public bool Resolve(CombatOutcome outcome, int bonusDamage = 0, int bonusPoints = 0)
         {
-            if (State != RoundState.Running || EnemyHealth <= 0)
+            if (State != RoundState.Running || EnemyHealth <= 0 || InLastStand)
                 return false;
 
             if (outcome != CombatOutcome.Hit)
@@ -163,19 +183,52 @@ namespace Gyroslash.Round
             Hits++;
             RaiseCombo();
             Score += _settings.pointsPerHit * Math.Min(Combo, MaxComboMultiplier) + Math.Max(0, bonusPoints);
-            var damage = Stats.damage + Perks.Modifiers.BonusDamage + Math.Max(0, bonusDamage);
-            return Damage(Math.Max(1, (int)Math.Round(damage * damageScale)));
+            return Damage(Math.Max(1, Stats.damage + Perks.Modifiers.BonusDamage + Math.Max(0, bonusDamage)));
         }
 
-        public bool ApplyParrySuccess(int bonusDamage = 20, int bonusPoints = 300)
+        /// <summary>Düşmanın saldırısı okla karşılandı. Düşmanın canı bittiyse true.</summary>
+        /// <param name="full">Tek vuruş ya da zincirin sonu: ekipman ve yetenek hasarı eklenir.</param>
+        public bool ApplyCut(int damage, int points, bool full)
         {
-            if (State != RoundState.Running || EnemyHealth <= 0)
+            if (State != RoundState.Running || EnemyHealth <= 0 || InLastStand)
                 return false;
 
-            Parries++;
+            Cuts++;
             RaiseCombo();
-            Score += Math.Max(0, bonusPoints);
-            return Damage(Math.Max(0, bonusDamage) + Stats.parryBonusDamage + Perks.Modifiers.ParryBonusDamage);
+            Score += Math.Max(0, points);
+            return Damage(Math.Max(0, damage) + (full ? Stats.cutBonusDamage + Perks.Modifiers.CutBonusDamage : 0));
+        }
+
+        /// <summary>Bitirişte tutan ok; kazandırdığı puanı döndürür.</summary>
+        public int ApplyFinisherCut()
+        {
+            if (!EnemyDowned) return 0;
+            FinisherCuts++;
+            RaiseCombo();
+            var points = PointsPerFinisherCut * Math.Min(Combo, MaxComboMultiplier);
+            Score += points;
+            return points;
+        }
+
+        /// <summary>Bitiriş bitti, düşman düştü.</summary>
+        public void FinishEnemy(bool perfect)
+        {
+            if (!EnemyDowned) return;
+            EnemyDowned = false;
+            Defeats++;
+            Score += _settings.defeatBonus * (Plan.IsBoss ? 3 : 1);
+            if (perfect)
+            {
+                PerfectFinishes++;
+                Player.Heal(Player.ShareOfMax(PerfectFinishHealShare));
+            }
+
+            var every = Perks.Modifiers.HealEveryKills;
+            if (every > 0 && ++_killsSinceHeal >= every)
+            {
+                _killsSinceHeal = 0;
+                Player.Heal(Player.ShareOfMax(PerkCatalog.BloodDebtHealShare));
+            }
         }
 
         private void RaiseCombo()
@@ -190,49 +243,39 @@ namespace Gyroslash.Round
             if (EnemyHealth > 0)
                 return false;
 
-            Defeats++;
-            Score += _settings.defeatBonus * (Plan.IsBoss ? 3 : 1);
-
-            var every = Perks.Modifiers.HealEveryKills;
-            if (every > 0 && ++_killsSinceHeal >= every)
-            {
-                _killsSinceHeal = 0;
-                Player.Heal(Player.ShareOfMax(PerkCatalog.BloodDebtHealShare));
-            }
+            EnemyDowned = true;
             return true;
         }
 
         /// <summary>
-        /// Düşmanın vuruşunu işler. Can biterse raunt Defeated olarak kapanır ve raporda Died gelir.
-        /// Vuruş artık işlemiyorsa (hedef tutmuş, raunt bitmiş) false.
+        /// Düşmanın vuruşunu işler. Can biterse son şans başlar ve raporda Downed gelir.
+        /// Vuruş artık işlemiyorsa (düşman düşmüş, raunt bitmiş) false.
         /// </summary>
-        public bool TryTakeStrike(EnemyStrike strike, StrikeResponse response, out StrikeReport report)
+        public bool TryTakeStrike(EnemyStrike strike, out StrikeReport report)
         {
             report = default;
-            if (State != RoundState.Running || TargetReached)
+            if (State != RoundState.Running || TargetReached || InLastStand || EnemyDowned)
                 return false;
 
             var scaled = new EnemyStrike((int)Math.Round(strike.Damage * _settings.enemyDamageScale * Plan.EnemyDamageScale),
-                strike.GuardCost, strike.Heavy, strike.Side);
-            report = Player.Take(scaled, response);
-            if (report.Landed) CountHitTaken();
-            if (report.Died)
-                report = new StrikeReport(report.Result, scaled, report.Damage, !TrySurvive());
+                strike.Heavy, strike.Side);
+            report = Player.Take(scaled);
+            CountHitTaken();
+            if (report.Downed)
+                report = new StrikeReport(scaled, report.Damage, !TrySurvive());
             return true;
         }
 
-        /// <summary>Süre doldu: can gider, kaldıysa uzatma başlar. Oyuncu öldüyse true.</summary>
+        /// <summary>Süre doldu: can gider ve uzatma başlar. Oyuncunun canı bittiyse true, son şans başlar.</summary>
         public bool TimeUp()
         {
-            if (State != RoundState.Running || TargetReached)
+            if (State != RoundState.Running || TargetReached || InLastStand)
                 return false;
 
             CountHitTaken();
             Player.Lose(Player.ShareOfMax(_settings.timeUpHealthShare));
-            if (Player.IsDead && !TrySurvive())
-                return true;
             TimeRemaining += _settings.overtimeSeconds;
-            return false;
+            return Player.IsDead && !TrySurvive();
         }
 
         private void CountHitTaken()
@@ -241,7 +284,7 @@ namespace Gyroslash.Round
             Combo = 0;
         }
 
-        /// <summary>Can bitti. Son Nefes varsa bir kez kurtarır, yoksa koşuyu kapatır.</summary>
+        /// <summary>Can bitti. Son Nefes varsa bir kez kurtarır, yoksa son şansı başlatır.</summary>
         private bool TrySurvive()
         {
             if (Perks.TryConsume(PerkId.LastBreath))
@@ -249,9 +292,23 @@ namespace Gyroslash.Round
                 Player.Heal(Player.ShareOfMax(PerkCatalog.LastBreathShare));
                 return true;
             }
+            InLastStand = true;
+            return false;
+        }
+
+        /// <summary>Son şans bitti: hepsi tuttuysa oyuncu kalkar, yoksa dövüş Defeated olarak kapanır.</summary>
+        public void ResolveLastStand(bool survived)
+        {
+            if (!InLastStand) return;
+            InLastStand = false;
+            if (survived)
+            {
+                Revives++;
+                Player.Heal(Player.ShareOfMax(ReviveShare));
+                return;
+            }
             State = RoundState.Finished;
             Outcome = RoundOutcome.Defeated;
-            return false;
         }
 
         /// <summary>Hedef tutunca dövüşü kazanılmış olarak kapatır.</summary>
@@ -265,13 +322,19 @@ namespace Gyroslash.Round
         public void Respawn()
         {
             if (State == RoundState.Running && !TargetReached)
-                EnemyHealth = EnemyMaxHealth;
+                BringEnemy();
+        }
+
+        private void BringEnemy()
+        {
+            EnemyMaxHealth = Math.Max(1, Plan.HealthOf(Defeats));
+            EnemyHealth = EnemyMaxHealth;
         }
 
         /// <summary>Süreyi ilerletir. Süre bu karede bittiyse true (çağıran can düşürür).</summary>
         public bool Tick(float deltaSeconds)
         {
-            if (State != RoundState.Running || EnemyHealth <= 0 || !Plan.HasTimeLimit)
+            if (State != RoundState.Running || EnemyHealth <= 0 || InLastStand || !Plan.HasTimeLimit)
                 return false;
 
             TimeRemaining = Math.Max(0f, TimeRemaining - deltaSeconds);

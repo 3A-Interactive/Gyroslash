@@ -55,7 +55,7 @@ namespace Gyroslash.Tests
         /// </summary>
         [Test]
         public void VurusTitresimiSahteSavurmaUretmez(
-            [Values(HapticKind.Block, HapticKind.Hit, HapticKind.PowerHit, HapticKind.Parry, HapticKind.GuardBreak, HapticKind.KnockOut)] HapticKind kind,
+            [Values(HapticKind.Block, HapticKind.Hit, HapticKind.PowerHit, HapticKind.Cut, HapticKind.GuardBreak, HapticKind.KnockOut)] HapticKind kind,
             [Values(8f, 14f, 23f, 37f, 49f)] float hertz,
             [Values(0f, 90f)] float phase)
         {

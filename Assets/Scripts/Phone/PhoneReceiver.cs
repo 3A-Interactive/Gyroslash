@@ -280,8 +280,6 @@ namespace Gyroslash.Phone
                 sample.HasAcceleration = true;
                 sample.Ax = p.a[0]; sample.Ay = p.a[1]; sample.Az = p.a[2];
             }
-            if (p.j != null && p.j.Length >= 2)
-                sample.Stick = Vector2.ClampMagnitude(new Vector2(p.j[0], p.j[1]), 1f);
 
             lock (_lock)
             {

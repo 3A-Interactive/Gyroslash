@@ -9,7 +9,6 @@ namespace Gyroslash.Round
     {
         private const string HudSizeKey = "Gyroslash.HudSize";
         private const string SwordPointerKey = "Gyroslash.SwordPointer";
-        private const string TutorialSeenKey = "Gyroslash.TutorialSeen";
         private const string LessonsKey = "Gyroslash.Lessons";
 
         private static readonly float[] HudScales = { 1f, 1.1f, 1.2f };
@@ -18,7 +17,6 @@ namespace Gyroslash.Round
         private static bool _loaded;
         private static int _hudSize;
         private static bool _swordPointer = true;
-        private static bool _tutorialSeen;
         private static int _lessons;
 
         public static event Action Changed;
@@ -29,8 +27,6 @@ namespace Gyroslash.Round
 
         /// <summary>Menülerde telefonla düğme seçme.</summary>
         public static bool SwordPointer { get { EnsureLoaded(); return _swordPointer; } }
-
-        public static bool TutorialSeen { get { EnsureLoaded(); return _tutorialSeen; } }
 
         /// <summary>Dövüşte öğrenilen hareketler, bkz. FightLessons.Learned.</summary>
         public static int Lessons { get { EnsureLoaded(); return _lessons; } }
@@ -54,13 +50,6 @@ namespace Gyroslash.Round
             Save();
         }
 
-        public static void MarkTutorialSeen()
-        {
-            if (TutorialSeen) return;
-            _tutorialSeen = true;
-            Save();
-        }
-
         public static void ResetDefaults()
         {
             EnsureLoaded();
@@ -81,7 +70,6 @@ namespace Gyroslash.Round
             _loaded = true;
             _hudSize = Mathf.Clamp(PlayerPrefs.GetInt(HudSizeKey, 0), 0, HudScales.Length - 1);
             _swordPointer = PlayerPrefs.GetInt(SwordPointerKey, 1) != 0;
-            _tutorialSeen = PlayerPrefs.GetInt(TutorialSeenKey, 0) != 0;
             _lessons = PlayerPrefs.GetInt(LessonsKey, 0);
         }
 
@@ -89,7 +77,6 @@ namespace Gyroslash.Round
         {
             PlayerPrefs.SetInt(HudSizeKey, _hudSize);
             PlayerPrefs.SetInt(SwordPointerKey, _swordPointer ? 1 : 0);
-            PlayerPrefs.SetInt(TutorialSeenKey, _tutorialSeen ? 1 : 0);
             PlayerPrefs.SetInt(LessonsKey, _lessons);
             PlayerPrefs.Save();
             Changed?.Invoke();

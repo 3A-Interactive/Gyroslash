@@ -55,21 +55,22 @@ namespace Gyroslash.Story
     /// <summary>Oyuncunun dövüşe girerken sahip olduğu değerler. Dövüş sistemi bunları okur.</summary>
     public readonly struct FighterStats
     {
-        public FighterStats(int maxHealth, int startHealth, int maxGuard, int damage, int parryBonusDamage)
+        public FighterStats(int maxHealth, int startHealth, int promptTimePercent, int damage, int cutBonusDamage)
         {
             MaxHealth = maxHealth;
             StartHealth = startHealth;
-            MaxGuard = maxGuard;
+            PromptTimePercent = promptTimePercent;
             Damage = damage;
-            ParryBonusDamage = parryBonusDamage;
+            CutBonusDamage = cutBonusDamage;
         }
 
         public int MaxHealth { get; }
         /// <summary>Yaralar uyuyana kadar kalır; dövüş bu canla başlar.</summary>
         public int StartHealth { get; }
-        public int MaxGuard { get; }
+        /// <summary>Oklar ekranda yüzde kaç daha uzun kalır.</summary>
+        public int PromptTimePercent { get; }
         public int Damage { get; }
-        public int ParryBonusDamage { get; }
+        public int CutBonusDamage { get; }
     }
 
     /// <summary>Biten dövüşün dökümü.</summary>
@@ -79,8 +80,9 @@ namespace Gyroslash.Story
         public int HealthLeft;
         public int DamageTaken;
         public int Defeats;
-        public int Parries;
-        public int PerfectParries;
+        public int Cuts;
+        public int FinisherCuts;
+        public int PerfectFinishes;
         public int GuardBreaks;
         public int PowerHits;
         public int BestCombo;
@@ -417,9 +419,8 @@ namespace Gyroslash.Story
             {
                 var damage = GearValue(GearSlot.Sword);
                 if (Data.whetstone) damage += damage * Shop.WhetstoneDamagePercent / 100;
-                var guard = GearValue(GearSlot.Bracer);
-                if (Data.stew) guard += guard * Shop.StewGuardPercent / 100;
-                return new FighterStats(MaxHealth, Math.Max(1, Data.health), guard, damage, GearValue(GearSlot.Charm));
+                var promptTime = GearValue(GearSlot.Bracer) + (Data.stew ? Shop.StewPromptPercent : 0);
+                return new FighterStats(MaxHealth, Math.Max(1, Data.health), promptTime, damage, GearValue(GearSlot.Charm));
             }
         }
 
@@ -448,7 +449,7 @@ namespace Gyroslash.Story
             AdvanceQuests(report, outcome);
 
             outcome.BaseGold = fight.Reward;
-            outcome.StyleGold = Math.Min(8, report.Parries) * 5 + (report.DamageTaken == 0 ? fight.Reward / 4 : 0);
+            outcome.StyleGold = Math.Min(8, report.Cuts) * 5 + report.FinisherCuts + (report.DamageTaken == 0 ? fight.Reward / 4 : 0);
             Data.gold += outcome.Gold;
 
             if (fight.IsSparring) Data.sparredDay = Data.day;
@@ -515,8 +516,8 @@ namespace Gyroslash.Story
             switch (stat)
             {
                 case QuestStat.Defeats: return report.Defeats;
-                case QuestStat.Parries: return report.Parries;
-                case QuestStat.PerfectParries: return report.PerfectParries;
+                case QuestStat.Cuts: return report.Cuts;
+                case QuestStat.PerfectFinishes: return report.PerfectFinishes;
                 case QuestStat.GuardBreaks: return report.GuardBreaks;
                 case QuestStat.PowerHits: return report.PowerHits;
                 case QuestStat.FlawlessWins: return report.Won && report.DamageTaken == 0 ? 1 : 0;

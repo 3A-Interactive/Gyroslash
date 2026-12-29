@@ -11,10 +11,10 @@ namespace Gyroslash.Round
 {
     /// <summary>
     /// Vuruşun sonucunu ve yönünü hissettirir. Karar vermez, RoundManager'ın sonuçlarını dinler:
-    ///   - Vuruş duraklaması: isabet, güçlü isabet, blok ve savuşturma farklı uzunlukta durur.
-    ///   - Ağır çekim: düşman düşünce ve savuşturmada; duraklamanın hemen ardından.
+    ///   - Vuruş duraklaması: isabet, güçlü isabet, blok ve kesilen ok farklı uzunlukta durur.
+    ///   - Ağır çekim: düşman düşünce; duraklamanın hemen ardından.
     ///   - Yakınlaşma: vuruşta kısa bir sokulma, düşman karşı saldırıya hazırlanırken yavaş bir daralma.
-    ///   - Parlama: isabet alan düşman bir an aydınlanır; savuşturmada çelik halkası açılır, düşen düşman toz kaldırır.
+    ///   - Parlama: isabet alan düşman bir an aydınlanır; kesilen okta çelik halkası açılır, düşen düşman toz kaldırır.
     ///   - Kamera itmesi: isabette kesme yönüne, blokta ters yöne (kılıcın geri tepti).
     ///   - Kesik izi: düşmanın üstünde, tam savurma açısında.
     ///   - Kıvılcım: isabette kesme yönüne, blokta kalkandan geldiği tarafa saçılır.
@@ -52,7 +52,6 @@ namespace Gyroslash.Round
         private Texture2D _sparkTexture;
         private int _nextMark;
         private int _powerFrame = -1;
-        private int _perfectFrame = -1;
 
         private readonly TimeDip _dip = new TimeDip();
         private bool _ownsTime;
@@ -110,15 +109,14 @@ namespace Gyroslash.Round
                     if (r is SkinnedMeshRenderer || r is MeshRenderer) _enemyRenderers.Add(r);
 
             if (_detector != null) _detector.AttackEmitted += OnAttack;
-            if (_telegraph != null)
-            {
-                _telegraph.PerfectParried += OnPerfectParry;
-                _telegraph.CounterRedirected += OnRedirect;
-            }
             if (_round == null) return;
             _round.SpecialHitTriggered += OnSpecialHit;
             _round.ResultApplied += OnResult;
-            _round.ParryResolved += OnParry;
+            _round.PromptCut += OnPromptCut;
+            _round.EnemyDowned += OnEnemyDowned;
+            _round.EnemyFell += KnockOut;
+            _round.LastStandStarted += OnLastStand;
+            _round.LastStandEnded += OnLastStandEnded;
             _round.HealthChanged += OnHealth;
             _round.PlayerStruck += OnStruck;
         }
@@ -130,14 +128,13 @@ namespace Gyroslash.Round
             {
                 _round.SpecialHitTriggered -= OnSpecialHit;
                 _round.ResultApplied -= OnResult;
-                _round.ParryResolved -= OnParry;
+                _round.PromptCut -= OnPromptCut;
+                _round.EnemyDowned -= OnEnemyDowned;
+                _round.EnemyFell -= KnockOut;
+                _round.LastStandStarted -= OnLastStand;
+                _round.LastStandEnded -= OnLastStandEnded;
                 _round.HealthChanged -= OnHealth;
                 _round.PlayerStruck -= OnStruck;
-            }
-            if (_telegraph != null)
-            {
-                _telegraph.PerfectParried -= OnPerfectParry;
-                _telegraph.CounterRedirected -= OnRedirect;
             }
             if (_sparkMaterial != null) Destroy(_sparkMaterial);
             if (_sparkTexture != null) Destroy(_sparkTexture);
@@ -163,8 +160,8 @@ namespace Gyroslash.Round
             _kick *= decay;
             _kickRoll *= decay;
             _zoomPunch *= Mathf.Exp(-(IsSlowMotion ? 1.2f : 9f) * dt);
-            var counter = _telegraph != null && _telegraph.IsCounterActive && GamePreferences.ImpactShakeEnabled;
-            _tension = Mathf.Lerp(_tension, counter ? 2f + 4f * _telegraph.CounterProgress : 0f, 1f - Mathf.Exp(-(counter ? 4f : 14f) * dt));
+            var counter = _telegraph != null && _telegraph.IsAttacking && GamePreferences.ImpactShakeEnabled;
+            _tension = Mathf.Lerp(_tension, counter ? 2f + 4f * _telegraph.AttackProgress : 0f, 1f - Mathf.Exp(-(counter ? 4f : 14f) * dt));
             AnimateMarks(dt);
             AnimateRing(dt);
             AnimateFlash(dt);
@@ -208,32 +205,23 @@ namespace Gyroslash.Round
             Zoom(3.5f);
         }
 
-        // ParryResolved'dan hemen önce gelir.
-        private void OnPerfectParry() => _perfectFrame = Time.frameCount;
-
-        /// <summary>Düşman aldattı, yön değişti: küçük bir irkilme.</summary>
-        private void OnRedirect(string _) => Kick(new Vector2(0f, 0.9f));
-
         private void OnHealth(int health, int change)
         {
-            // Darbe yiyince OnParry zaten sallıyor; burası süre dolunca giden can için.
+            // Darbe yiyince OnStruck zaten sallıyor; burası süre dolunca giden can için.
             if (change < 0 && _kick.sqrMagnitude < 1f) Kick(new Vector2(0f, -2.4f));
         }
 
-        /// <summary>Blok ve kırılan gard. Temiz yenen vuruş ve savuşturma OnParry'de.</summary>
+        /// <summary>Darbeyi oyuncu yedi: baş geriye savrulur. Ağır darbe çok daha sert.</summary>
         private void OnStruck(StrikeReport report)
         {
-            if (report.Result != StrikeResult.Blocked && report.Result != StrikeResult.GuardBroken) return;
-            var broken = report.Result == StrikeResult.GuardBroken;
+            var weight = Mathf.Lerp(0.55f, 1.7f, Mathf.InverseLerp(5f, 40f, report.Damage));
             var from = Direction(report.Strike.Side);
-            Stop(broken ? 0.12f : 0.05f);
-            Kick(-from * (broken ? 4f : report.Strike.Heavy ? 2.6f : 1.5f));
-            var clash = Vector3.Lerp(BodyPoint(), _camera != null ? _camera.position : BodyPoint(), 0.45f);
-            Burst(clash, from, broken ? 44 : 26, broken ? new Color(1f, 0.45f, 0.25f) : new Color(0.70f, 0.88f, 1f));
-            if (broken) ShowRing(clash, new Color(1f, 0.5f, 0.3f));
+            Stop(0.07f * weight);
+            Kick((-from * 2f + Vector2.up * 3.4f) * weight);
+            if (GamePreferences.ImpactShakeEnabled) _kickRoll = 4f * weight;
         }
 
-        private void OnResult(CombatResult result, int points, bool defeated)
+        private void OnResult(CombatResult result, int points)
         {
             var power = _powerFrame == Time.frameCount;
             if (!_swingAngles.TryGetValue(result.AttackId, out var angle)) return;
@@ -242,14 +230,13 @@ namespace Gyroslash.Round
             switch (result.Outcome)
             {
                 case CombatOutcome.Hit:
-                    Stop(defeated ? 0.14f : power ? 0.10f : 0.06f);
-                    Kick(direction * (power || defeated ? 2.6f : 1.5f));
+                    Stop(power ? 0.10f : 0.06f);
+                    Kick(direction * (power ? 2.6f : 1.5f));
                     Zoom(power ? 3f : 1.4f);
                     Flash();
                     ShowMark(BodyPoint(), angle, power ? 1.5f : 1.15f, power ? 0.16f : 0.10f,
                         power ? new Color(1f, 0.93f, 0.72f) : new Color(1f, 0.55f, 0.38f));
                     Burst(BodyPoint(), direction, power ? 44 : 24, new Color(1f, 0.55f, 0.2f));
-                    if (defeated) KnockOut();
                     break;
                 case CombatOutcome.Blocked:
                     Stop(0.045f);
@@ -259,27 +246,41 @@ namespace Gyroslash.Round
             }
         }
 
-        private void OnParry(bool success, int points, bool defeated)
+        private void OnPromptCut(QteKind kind, float angle, int points)
         {
-            if (success)
-            {
-                var angle = _detector != null && _detector.LastEvent != null ? _detector.LastEvent.SwingAngle : 0f;
-                Stop(0.12f);
-                Kick(Direction(angle) * 2.2f);
-                Zoom(4f);
-                Flash();
-                ShowRing(BodyPoint(), new Color(1f, 0.88f, 0.58f));
-                ShowMark(BodyPoint(), angle, 1.6f, 0.14f, new Color(1f, 0.84f, 0.47f));
-                Burst(BodyPoint(), Direction(angle), 40, new Color(1f, 0.86f, 0.5f));
-                if (defeated) KnockOut();
-                else if (_perfectFrame == Time.frameCount) Slow(0.32f, 0.30f, 0.22f);
-                else Slow(0.10f, 0.22f, 0.35f);
-                return;
-            }
-            // Darbeyi oyuncu yedi: baş geriye savrulur.
-            Stop(0.08f);
-            Kick(new Vector2(-2f, 4.2f));
-            if (GamePreferences.ImpactShakeEnabled) _kickRoll = 4f;
+            var direction = Direction(angle);
+            // Son şansta düşmana değil, gelen darbelere vurulur.
+            var at = kind == QteKind.LastStand && _camera != null ? Vector3.Lerp(BodyPoint(), _camera.position, 0.45f) : BodyPoint();
+            // Ok dizilerinin ritmi bozulmasın: ağır çekim yalnızca düşman sersemleyince.
+            Stop(kind == QteKind.Attack ? 0.08f : 0.045f);
+            Kick(direction * 2.2f);
+            Zoom(kind == QteKind.Attack ? 4f : 2f);
+            ShowMark(at, angle, 1.6f, 0.14f, new Color(1f, 0.84f, 0.47f));
+            Burst(at, direction, 34, new Color(1f, 0.86f, 0.5f));
+            if (kind == QteKind.LastStand) return;
+            Flash();
+            if (kind != QteKind.Attack || _telegraph == null || !_telegraph.IsStaggered) return;
+            ShowRing(BodyPoint(), new Color(1f, 0.88f, 0.58f));
+            Slow(0.10f, 0.22f, 0.35f);
+        }
+
+        private void OnEnemyDowned()
+        {
+            Slow(0.22f, 0.25f, 0.30f);
+            Zoom(5f);
+        }
+
+        private void OnLastStand()
+        {
+            Slow(0.35f, 0.30f, 0.25f);
+            Zoom(6f);
+        }
+
+        private void OnLastStandEnded(bool survived)
+        {
+            if (!survived) return;
+            ShowRing(BodyPoint(), new Color(1f, 0.88f, 0.58f));
+            Zoom(5f);
         }
 
         private void KnockOut()

@@ -16,9 +16,9 @@ namespace Gyroslash.Round
             UiKit.Label(root, "Title", "Nasıl Oynanır", 68, HudStyle.WitcherBrightGold, UiKit.Center, new Vector2(0f, 400f), new Vector2(1000f, 90f));
 
             AddCard(root, 0, "Geniş savur", "Telefonu kılıç gibi savur. Ne kadar sert ve genişse o kadar çok can götürür.", 0f, HudStyle.Cream);
-            AddCard(root, 1, "Yönü değiştir", "Hep aynı yerden vurursan düşman alışır ve bloklar. Farklı yönlerden vur.", 90f, HudStyle.Sapphire);
-            AddCard(root, 2, "Blokla, savuştur, kaç", "Ok, vuruşun geldiği yön. Kılıcı orada tut: blok. Tam inerken oraya savur: savuşturma. Ya da joystick'le geri kaç.", 0f, HudStyle.Gold);
-            AddCard(root, 3, "Hayatta kal", "Blok ve boşa savuruş gardını yorar, kırılırsa kritik yersin. Yaralar uyuyana kadar kalır; ölürsen son uykuna dönersin.", 270f, HudStyle.Ruby);
+            AddCard(root, 1, "Yönü değiştir", "Hep aynı yerden vurursan düşman alışır ve bloklar. Farklı yönlerden vur, gardını kır.", 90f, HudStyle.Sapphire);
+            AddCard(root, 2, "Oku kes", "Düşman saldırınca ok çıkar. Süre bitmeden o yöne savur: hem vurmaz hem sersemler. Kaçırırsan yersin.", 180f, HudStyle.Gold);
+            AddCard(root, 3, "Bitir ya da kalk", "Düşman düşerken gelen okları kes, puan ve can topla. Sen düşerken hepsini tutturursan ayağa kalkarsın.", 270f, HudStyle.Ruby);
 
             UiKit.Button(root, "Back", UiKit.Center, new Vector2(0f, -400f), 240f, "Geri", 32, back);
             return root;

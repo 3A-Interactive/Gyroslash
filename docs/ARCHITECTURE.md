@@ -16,6 +16,13 @@ fight. They share one contract, the [protocol](PROTOCOL.md). The phone sends raw
 6. **`SwordContact`** reports when the blade touches the enemy. The AI package answers `Hit`, `Blocked` or `Missed`.
 7. **`RoundManager`** applies the result to health, guard and combo. The HUD, sound, effects and phone vibration react to it.
 
+### When the enemy attacks
+
+`EnemyCombatTelegraph` decides when and from where the enemy strikes. Each strike opens a prompt in `QteRunner`: swing the way
+the arrow points before time runs out, or take the hit. The rules are in `Scripts/Run/Qte.cs`, without Unity objects. While a
+prompt is open only the shown direction counts, and touching the enemy does nothing. The same runner plays the finisher after an
+enemy's health runs out and the last stand before the player dies, which revives the player only if no prompt is missed.
+
 `FakePhone` sends mouse input through the same network path as a real phone, so mouse mode exercises the whole chain.
 
 ## Enemy AI package
@@ -38,7 +45,7 @@ and prepared defences are capped. Repeating one direction too often is the excep
 
 `GameFlow` moves between menu, town, fight, result, game over and epilogue. The rules live apart from the scene:
 
-- `Scripts/Run` holds health, guard, combo and perks. `Scripts/Run/Story` holds chapters, money, gear, quests and saves.
+- `Scripts/Run` holds health, prompts, combo and perks. `Scripts/Run/Story` holds chapters, money, gear, quests and saves.
 - `Scripts/UiLogic` holds message ordering, tutorial steps and the mini-game rules.
 - `Scripts/Motion` holds the motion maths.
 
