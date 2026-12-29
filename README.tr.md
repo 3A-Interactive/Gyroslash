@@ -4,7 +4,7 @@
 
 [English](README.md) · [İndir](https://github.com/3A-Interactive/Gyroslash/releases/latest) · [Telefon uygulaması](https://github.com/3A-Interactive/mobile-v2) · [Mimari](docs/ARCHITECTURE.md)
 
-![Arenada kusursuz savuşturma](docs/images/perfect-parry.jpg)
+![Arenada patronla karşı karşıya](docs/images/arena-boss.jpg)
 
 Android telefonu kılıcın kabzası gibi tut ve savur. Telefon hareket sensörlerini yerel ağdan PC'ye yollar, ekrandaki kılıç
 elini takip eder. Düşman da en çok hangi yönden vurduğunu öğrenip oraları bloklamaya başlar.
@@ -16,8 +16,8 @@ karşısına çıkmak için dört şampiyonun mührünü topluyorsun: beş böl�
 
 | | |
 |---|---|
-| ![Gelen saldırı ve yön oku](docs/images/incoming-attack.jpg) | ![Düşmanın gardı kırıldı](docs/images/guard-break.jpg) |
-| **Saldırıyı oku.** Ok, bloklamak için kılıcı nasıl tutacağını gösterir. | **Gardı kır.** Yıprat, açık kalınca vur. |
+| ![Baltasını kaldıran şampiyon](docs/images/incoming-attack.jpg) | ![Düşmanın gardı kırıldı](docs/images/guard-break.jpg) |
+| **Saldırıyı oku**, kılıcı çevirip blokla ya da savuştur. | **Gardı kır.** Yıprat, açık kalınca vur. |
 | ![Kasaba haritası](docs/images/town.jpg) | ![Han](docs/images/inn.jpg) |
 | Dövüşler arasında **kasabada dolaş**. | Handa **dinlen, görev al, bilek güreşi yap**. |
 | ![Demirci mini oyunu](docs/images/forge.jpg) | ![Gece kasaba](docs/images/town-night.jpg) |
@@ -35,7 +35,8 @@ karşısına çıkmak için dört şampiyonun mührünü topluyorsun: beş böl�
 - **Motordan bağımsız AI çekirdeği.** Düşman AI'ı `UnityEngine` bilmeyen, düz C# ile yazılmış ayrı bir
   [paket](Packages/com.gyroslash.enemydefense): durum makinesi, değiştirilebilir stratejiler, dışarıdan verilen saat.
 - **500'den fazla otomatik test.** Koda dokunan her PR, GitHub Actions'ta Unity ile derlenip test edilir.
-- **Koddan kurulan dünya.** Kolezyum, seyirciler ve kasaba çalışma anında kodla kurulur.
+- **Kodla üretilen görseller ve sesler.** Kolezyum, seyirciler ve kasaba çalışma anında kurulur. Dövüşçüler, silahlar, müzik ve
+  seslerin çoğu [`Tools`](Tools) altındaki betiklerden çıkar, kurulacak asset paketi yok.
 
 ## Oyna
 
@@ -59,9 +60,8 @@ karşısına çıkmak için dört şampiyonun mührünü topluyorsun: beş böl�
 
 ## Kaynaktan derleme
 
-Unity **6000.6.10f1** ve [Git LFS](https://git-lfs.com) gerekir. Düşman, kalkan ve kılıç modelleriyle bazı sesler, yeniden
-dağıtılamayan Asset Store paketlerinden gelir. Adımlar: [docs/SETUP.md](docs/SETUP.md). Paketler olmadan da proje derlenir ve
-testler çalışır.
+Unity **6000.6.10f1** ve [Git LFS](https://git-lfs.com) gerekir. Repoyu klonla, `Assets/Scenes/SampleScene`'i aç,
+Play'e bas. Ayrıntılar: [docs/SETUP.md](docs/SETUP.md).
 
 Klasör yapısı ve belge listesi [İngilizce README](README.md#project-layout)'de.
 
@@ -79,7 +79,5 @@ Klasör yapısı ve belge listesi [İngilizce README](README.md#project-layout)'
 
 ## Lisans
 
-Kendi kodumuz ve asset'lerimiz [MIT lisansı](LICENSE) altında. Üçüncü taraf içerik kendi lisansında kalır:
-
-- EB Garamond yazı tipi [SIL Open Font License](Assets/Resources/Hud/Fonts/LICENSE-EBGaramond.txt) altında.
-- Asset Store modelleri ve sesleri, ekran görüntülerinde ve build'lerde göründükleri yerler dahil, yayıncılarının lisansına tabidir.
+[MIT lisansı](LICENSE). EB Garamond yazı tipi
+[SIL Open Font License](Assets/Resources/Hud/Fonts/LICENSE-EBGaramond.txt) altında.

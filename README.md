@@ -7,7 +7,7 @@
 ![Unity 6.6](https://img.shields.io/badge/Unity-6000.6.10f1-black?logo=unity)
 [![Tests](https://github.com/3A-Interactive/Gyroslash/actions/workflows/unity-testleri.yml/badge.svg?branch=main)](https://github.com/3A-Interactive/Gyroslash/actions/workflows/unity-testleri.yml)
 
-![A perfect parry in the arena](docs/images/perfect-parry.jpg)
+![Facing a boss in the arena](docs/images/arena-boss.jpg)
 
 Hold an Android phone like a sword hilt and swing it. The phone streams its motion sensors to the PC over your local
 network, the sword on screen follows your hand, and the enemy learns which directions you favour and starts blocking them.
@@ -22,8 +22,8 @@ fights and two endings.
 
 | | |
 |---|---|
-| ![An incoming attack with its direction arrow](docs/images/incoming-attack.jpg) | ![The enemy's guard is broken](docs/images/guard-break.jpg) |
-| **Read the attack.** The arrow shows how to hold the blade to block. | **Break the guard.** Wear it down, then strike while it is open. |
+| ![A champion raising an axe to strike](docs/images/incoming-attack.jpg) | ![The enemy's guard is broken](docs/images/guard-break.jpg) |
+| **Read the attack** and turn the blade to block or parry it. | **Break the guard.** Wear it down, then strike while it is open. |
 | ![The town map](docs/images/town.jpg) | ![The inn](docs/images/inn.jpg) |
 | **Live in the town** between fights. | **Rest, take quests, arm-wrestle** at the inn. |
 | ![The forging mini-game](docs/images/forge.jpg) | ![The town at night](docs/images/town-night.jpg) |
@@ -42,7 +42,8 @@ fights and two endings.
 - **Engine-free AI core.** The enemy AI is a separate [package](Packages/com.gyroslash.enemydefense) of plain C# with no
   `UnityEngine` reference: a state machine, swappable strategies and an injected clock.
 - **500+ automated tests.** Every pull request that touches code is compiled and tested in Unity on GitHub Actions.
-- **Procedural world.** The colosseum, its crowd and the town are built from code at runtime.
+- **Art made by code.** The colosseum, its crowd and the town are built at runtime. The fighters, weapons, music and most
+  sounds come from scripts in [`Tools`](Tools), so there are no asset packs to install.
 
 ```mermaid
 flowchart LR
@@ -83,14 +84,15 @@ flowchart LR
 
 ## Build from source
 
-You need Unity **6000.6.10f1** and [Git LFS](https://git-lfs.com). The enemy, shield and sword models and some sounds are
-Asset Store packages that cannot be redistributed, so import them yourself by following [docs/SETUP.md](docs/SETUP.md).
-The project compiles and its tests run without them.
+You need Unity **6000.6.10f1** and [Git LFS](https://git-lfs.com). Clone the repository, open
+`Assets/Scenes/SampleScene` and press Play. More in [docs/SETUP.md](docs/SETUP.md).
 
 ## Project layout
 
 ```text
 Assets/
+  Art/          Fighter, sword and shield models
+  Audio/        Sword sounds
   Scripts/
     Phone/      UDP receiver, axis conversion, sword control, mouse fallback
     Motion/     Hand position, swing tracking, smoothing, haptics
@@ -107,7 +109,7 @@ Assets/
   Sandbox/      Try the enemy AI with only a mouse
 Packages/com.gyroslash.enemydefense/   Enemy AI and its tests
 docs/           Architecture, protocol, decisions and setup
-Tools/          Sound generator and offline compile check
+Tools/          Model and sound generators, offline compile check
 ```
 
 ## Documentation
@@ -132,7 +134,5 @@ Made by **3A Interactive**.
 
 ## License
 
-Our own code and assets are under the [MIT License](LICENSE). Third-party content keeps its own terms:
-
-- The EB Garamond font is under the [SIL Open Font License](Assets/Resources/Hud/Fonts/LICENSE-EBGaramond.txt).
-- Asset Store models and sounds, including where they appear in screenshots and builds, remain under their publishers' licenses.
+[MIT License](LICENSE). The EB Garamond font is under the
+[SIL Open Font License](Assets/Resources/Hud/Fonts/LICENSE-EBGaramond.txt).
